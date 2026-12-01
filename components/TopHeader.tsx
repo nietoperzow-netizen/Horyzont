@@ -1,20 +1,29 @@
 'use client';
 
-import React from 'react';
-import { Download, Radio, Wifi, WifiOff } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Check,
+  Download,
+  Pencil,
+  ShieldCheck,
+  User,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import { APP_VERSION } from '@/lib/version';
-import type { Locale, OperatorProfile } from '@/lib/types/domain';
+import type { Locale, OperatorIdentity } from '@/lib/types/domain';
 
 interface TopHeaderProps {
   networkMode: 'online_hub' | 'offgrid';
   onToggleNetworkMode: () => void;
   pendingQueueCount: number;
-  operators: OperatorProfile[];
-  activeOperatorId: string;
-  onChangeOperator: (id: string) => void;
+  operatorIdentity: OperatorIdentity;
+  onUpdateOperatorIdentity: (displayName: string) => void;
   onExportJson: () => void;
   onOpenChangelog: () => void;
 }
@@ -23,9 +32,8 @@ export function TopHeader({
   networkMode,
   onToggleNetworkMode,
   pendingQueueCount,
-  operators,
-  activeOperatorId,
-  onChangeOperator,
+  operatorIdentity,
+  onUpdateOperatorIdentity,
   onExportJson,
   onOpenChangelog,
 }: TopHeaderProps) {
@@ -33,8 +41,41 @@ export function TopHeader({
   const { theme, setTheme } = useTheme();
   const isOnline = networkMode === 'online_hub';
 
+  const [identityOpen, setIdentityOpen] = useState(false);
+  const [draftDisplayName, setDraftDisplayName] = useState(
+    operatorIdentity.displayName
+  );
+
+  const hasCustomName = operatorIdentity.displayName.trim().length > 0;
+
+  const handleToggleIdentity = () => {
+    setDraftDisplayName(operatorIdentity.displayName);
+    setIdentityOpen((prev) => !prev);
+  };
+
+  useEffect(() => {
+    if (!identityOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIdentityOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [identityOpen]);
+
+  const handleSubmitIdentity = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = draftDisplayName.trim();
+    if (!trimmed) return;
+    onUpdateOperatorIdentity(trimmed);
+    setIdentityOpen(false);
+  };
+
   return (
-    <header className="h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-5 flex items-center justify-between gap-8 overflow-x-auto">
+    <header className="h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
       {/* Zone 1: Brand Wordmark (no icon) + Version trigger */}
       <div className="flex items-center gap-2.5 shrink-0">
         <span
@@ -56,14 +97,14 @@ export function TopHeader({
         </button>
       </div>
 
-      {/* Zone 2 & 3: Operational Status, Operator, Theme & Language Controls, Primary Export */}
-      <div className="flex items-center gap-3 shrink-0">
+      {/* Zone 2 & 3: Operational Status, User Profile, Theme & Language Controls, Primary Export */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Network / Offgrid Simulation Switch */}
         <button
           type="button"
           onClick={onToggleNetworkMode}
           title={isOnline ? t('header.toggleToOffgrid') : t('header.toggleToOnline')}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`min-h-[38px] md:min-h-0 flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             isOnline
               ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--status-clear)] hover:border-[var(--border-hover)]'
               : 'bg-[var(--surface-primary)] border-[var(--status-warning)]/50 text-[var(--status-warning)] hover:border-[var(--status-warning)]'
@@ -74,7 +115,9 @@ export function TopHeader({
           ) : (
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span>{isOnline ? t('header.onlineHub') : t('header.offgridMode')}</span>
+          <span className="hidden md:inline">
+            {isOnline ? t('header.onlineHub') : t('header.offgridMode')}
+          </span>
           {pendingQueueCount > 0 && (
             <span className="tabular-nums text-[var(--status-warning)]">
               · {pendingQueueCount} {t('header.queueCount')}
@@ -82,22 +125,28 @@ export function TopHeader({
           )}
         </button>
 
-        {/* Active Operator Selector (~30 team roster) */}
-        <label className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted)] whitespace-nowrap shrink-0">
-          <Radio className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
-          <span>{t('header.operatorLabel')}</span>
-          <select
-            value={activeOperatorId}
-            onChange={(e) => onChangeOperator(e.target.value)}
-            className="bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-          >
-            {operators.map((op) => (
-              <option key={op.id} value={op.id}>
-                {op.callsign} ({op.role})
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* User Profile / Username Trigger */}
+        <button
+          type="button"
+          onClick={handleToggleIdentity}
+          aria-expanded={identityOpen}
+          title={t('header.identityTitle')}
+          className={`min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-mono transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            identityOpen
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+              : hasCustomName
+                ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+          }`}
+        >
+          <User className="w-3.5 h-3.5 shrink-0" />
+          <span className="max-w-[120px] sm:max-w-[180px] truncate">
+            {hasCustomName
+              ? operatorIdentity.displayName
+              : t('header.setUsernameShort')}
+          </span>
+          <Pencil className="w-3 h-3 opacity-60 shrink-0" />
+        </button>
 
         {/* Segmented Light | Dark Theme Switcher */}
         <div
@@ -147,12 +196,99 @@ export function TopHeader({
         <button
           type="button"
           onClick={onExportJson}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('header.exportQuick')}</span>
+          <span className="hidden sm:inline">{t('header.exportQuick')}</span>
         </button>
       </div>
+
+      {/* Portal-mounted User Profile Dialog (avoids header backdrop-filter/overflow clipping) */}
+      {identityOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 bg-black/35 dark:bg-black/70 backdrop-blur-[2px] flex items-start justify-end pt-16 px-3 sm:px-5"
+            onClick={() => setIdentityOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('header.identityTitle')}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[340px] max-w-[calc(100vw-24px)] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <User className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
+                  <span className="font-[family-name:var(--font-display)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] truncate">
+                    {t('header.identityTitle')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIdentityOpen(false)}
+                  aria-label={t('app.closeLabel')}
+                  className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitIdentity} className="space-y-2.5">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {t('header.identityDisplayName')}
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={draftDisplayName}
+                    onChange={(e) => setDraftDisplayName(e.target.value)}
+                    placeholder={t('header.identityPlaceholder')}
+                    className="w-full min-h-[44px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={!draftDisplayName.trim()}
+                  className="w-full min-h-[44px] md:min-h-0 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{t('header.identitySave')}</span>
+                </button>
+              </form>
+
+              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] font-mono">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-muted)]">
+                    {t('header.identityUid')}
+                  </span>
+                  <span className="text-[var(--text-primary)] tabular-nums truncate">
+                    {operatorIdentity.uid}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[var(--text-muted)] shrink-0">
+                    {t('header.identityModeLabel')}
+                  </span>
+                  <span className="text-[var(--status-clear)] text-right flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 shrink-0" />
+                    <span>
+                      {t(`header.identityModes.${operatorIdentity.identityMode}`)}
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[var(--text-subtle)] leading-relaxed">
+                {t('header.identityFutureHint')}
+              </p>
+            </div>
+          </div>,
+          document.body
+        )}
     </header>
   );
 }

@@ -5,9 +5,33 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.5.2';
+export const APP_VERSION = '0.6.2';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.6.2',
+    date: '2026-12-01',
+    summaryPl:
+      'Poszerzono kolumnę Drzewa Przestrzeni do pełnego odczytu nazw plików i ukryto kolumnę podglądu jako wysuwany panel po prawej krawędzi ze strzałką w prawo, otwierany po kliknięciu pliku lub uchwytu krawędziowego.',
+    summaryEn:
+      'Widened Workspace Tree column for full filename visibility and converted file preview into a collapsible right-edge slide-out drawer with an edge arrow handle, opening on file click or handle toggle.',
+  },
+  {
+    version: '0.6.1',
+    date: '2026-12-01',
+    summaryPl:
+      'Naprawiono otwieranie panelu edycji nazwy użytkownika (renderowanie przez portal ponad paskiem nagłówka bez przycinania przez backdrop-filter) oraz zastąpiono mylący przełącznik OP-01 czytelnym przyciskiem profilu użytkownika bez listy demo.',
+    summaryEn:
+      'Fixed user profile edit dialog visibility (rendered via document.body portal outside header backdrop-filter/overflow clipping) and replaced the confusing OP-01 selector with a clean user profile button without the demo roster dropdown.',
+  },
+  {
+    version: '0.6.0',
+    date: '2026-12-01',
+    summaryPl:
+      'Wdrożono fundament Fazy A: edytowalny lokalny profil operatora w nagłówku (nazwa/kryptonim, stabilne UID, tryb weryfikacji gotowy pod Google Drive i bazę centralną), podpis autora warstwy, numer rewizji i hash SHA-256 w plikach .geojson, izolowany cykl sesji edycji warstwy (Edytuj -> Zatwierdź edycję / Odrzuć zmiany) z przesuwaniem obiektów na mapie przed zapisem, ciąg znaczników czasu i miękką deaktywację obiektów (createdAt, movedAt, deactivatedAt, lifecycleLog) oraz wskaźniki stanu synchronizacji i rezerwę folderu media/ w Drzewie Przestrzeni.',
+    summaryEn:
+      'Implemented Phase A foundation: editable local operator profile in the header (display name/callsign, persistent UID, verification readiness for Google Drive and central DB), layer author signatures, revision numbers, and SHA-256 content hashes in .geojson files, isolated layer edit sessions (Edit -> Commit edit / Discard) with live map object dragging/moving prior to commit, object lifecycle timestamps and soft-deactivation (createdAt, movedAt, deactivatedAt, lifecycleLog), plus sync status indicators and media/ folder placeholder in Workspace Tree.',
+  },
   {
     version: '0.5.2',
     date: '2026-12-01',

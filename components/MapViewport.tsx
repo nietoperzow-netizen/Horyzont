@@ -26,10 +26,17 @@ import type {
   VisibilityConfig,
 } from '@/lib/types/domain';
 
-export type MapPickMode = 'idle' | 'pick_observer' | 'pick_target' | 'pick_object';
+export type MapPickMode =
+  | 'idle'
+  | 'pick_observer'
+  | 'pick_target'
+  | 'pick_object'
+  | 'move_object';
 
 interface MapViewportProps {
   objects: MapObject[];
+  editingLayerId: string | null;
+  movingObjectId: string | null;
   visibilityConfig: VisibilityConfig;
   viewshedResult: ViewshedResult | null;
   losProfile: LosProfileResult | null;
@@ -40,6 +47,12 @@ interface MapViewportProps {
   onPickObserver: (lat: number, lon: number, elevM: number) => void;
   onPickTarget: (lat: number, lon: number) => void;
   onPickNewObjectCoords: (lat: number, lon: number, elevM: number) => void;
+  onMoveObjectCoords: (
+    objectId: string,
+    lat: number,
+    lon: number,
+    elevM: number
+  ) => void;
   onSelectObject: (obj: MapObject) => void;
   onChangeMapCamera?: (camera: SavedMapCamera) => void;
   flyToTarget: { lat: number; lon: number; ts: number } | null;
@@ -63,6 +76,41 @@ const KIND_COLOR_DARK: Record<MapObject['kind'], string> = {
   landmark: '#8a8a8a',
   hazard: '#f87171',
 };
+
+function buildObjectsFeatureCollection(
+  objects: MapObject[],
+  kindColors: Record<MapObject['kind'], string>,
+  editingLayerId: string | null,
+  movingObjectId: string | null,
+  overrideCoords?: { id: string; lat: number; lon: number }
+): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: objects.map((obj) => {
+      const isOverride = overrideCoords && overrideCoords.id === obj.id;
+      return {
+        type: 'Feature',
+        properties: {
+          id: obj.id,
+          layerId: obj.layerId,
+          name: obj.name,
+          kind: obj.kind,
+          status: obj.status,
+          isEditingLayer: obj.layerId === editingLayerId,
+          isMoving: obj.id === movingObjectId,
+          color: kindColors[obj.kind],
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [
+            isOverride ? overrideCoords.lon : obj.lon,
+            isOverride ? overrideCoords.lat : obj.lat,
+          ],
+        },
+      };
+    }),
+  };
+}
 
 function applyBasemapPaint(map: maplibregl.Map, basemapMode: 'osm' | 'dark'): void {
   if (basemapMode === 'dark') {
@@ -110,6 +158,8 @@ function applyBasemapPaint(map: maplibregl.Map, basemapMode: 'osm' | 'dark'): vo
 
 export function MapViewport({
   objects,
+  editingLayerId,
+  movingObjectId,
   visibilityConfig,
   viewshedResult,
   losProfile,
@@ -120,6 +170,7 @@ export function MapViewport({
   onPickObserver,
   onPickTarget,
   onPickNewObjectCoords,
+  onMoveObjectCoords,
   onSelectObject,
   onChangeMapCamera,
   flyToTarget,
@@ -144,11 +195,18 @@ export function MapViewport({
   // Keep latest callbacks/state accessible to MapLibre event listeners without recreating map
   const pickModeRef = useRef<MapPickMode>(pickMode);
   const objectsRef = useRef<MapObject[]>(objects);
+  const editingLayerIdRef = useRef<string | null>(editingLayerId);
+  const movingObjectIdRef = useRef<string | null>(movingObjectId);
   const basemapModeRef = useRef<'osm' | 'dark'>(basemapMode);
+  const draggingObjectIdRef = useRef<string | null>(null);
+  const didDragMoveRef = useRef(false);
+  const suppressClickUntilRef = useRef(0);
+
   const callbacksRef = useRef({
     onPickObserver,
     onPickTarget,
     onPickNewObjectCoords,
+    onMoveObjectCoords,
     onSelectObject,
     onChangeMapCamera,
   });
@@ -156,21 +214,27 @@ export function MapViewport({
   useEffect(() => {
     pickModeRef.current = pickMode;
     objectsRef.current = objects;
+    editingLayerIdRef.current = editingLayerId;
+    movingObjectIdRef.current = movingObjectId;
     basemapModeRef.current = basemapMode;
     callbacksRef.current = {
       onPickObserver,
       onPickTarget,
       onPickNewObjectCoords,
+      onMoveObjectCoords,
       onSelectObject,
       onChangeMapCamera,
     };
   }, [
     pickMode,
     objects,
+    editingLayerId,
+    movingObjectId,
     basemapMode,
     onPickObserver,
     onPickTarget,
     onPickNewObjectCoords,
+    onMoveObjectCoords,
     onSelectObject,
     onChangeMapCamera,
   ]);
@@ -316,10 +380,34 @@ export function MapViewport({
         type: 'circle',
         source: 'objects-points',
         paint: {
-          'circle-radius': 6.5,
+          'circle-radius': [
+            'case',
+            ['==', ['get', 'isMoving'], true],
+            9,
+            ['==', ['get', 'isEditingLayer'], true],
+            8,
+            6.5,
+          ],
           'circle-color': ['get', 'color'],
+          'circle-opacity': [
+            'case',
+            ['==', ['get', 'status'], 'inactive'],
+            0.35,
+            1,
+          ],
           'circle-stroke-color': isDarkInit ? '#121212' : '#ffffff',
-          'circle-stroke-width': 2,
+          'circle-stroke-width': [
+            'case',
+            ['==', ['get', 'isEditingLayer'], true],
+            2.5,
+            2,
+          ],
+          'circle-stroke-opacity': [
+            'case',
+            ['==', ['get', 'status'], 'inactive'],
+            0.4,
+            1,
+          ],
         },
       });
 
@@ -337,6 +425,12 @@ export function MapViewport({
           'text-color': isDarkInit ? '#f2f2f2' : '#171717',
           'text-halo-color': isDarkInit ? '#0a0a0a' : '#fafafa',
           'text-halo-width': 1.8,
+          'text-opacity': [
+            'case',
+            ['==', ['get', 'status'], 'inactive'],
+            0.45,
+            1,
+          ],
         },
       });
 
@@ -346,7 +440,9 @@ export function MapViewport({
         source: 'observer-point',
         paint: {
           'circle-radius': 10,
-          'circle-color': isDarkInit ? 'rgba(237, 237, 237, 0.16)' : 'rgba(23, 23, 23, 0.14)',
+          'circle-color': isDarkInit
+            ? 'rgba(237, 237, 237, 0.16)'
+            : 'rgba(23, 23, 23, 0.14)',
           'circle-stroke-color': isDarkInit ? '#ededed' : '#171717',
           'circle-stroke-width': 2,
         },
@@ -358,7 +454,9 @@ export function MapViewport({
         source: 'target-point',
         paint: {
           'circle-radius': 7,
-          'circle-color': isDarkInit ? 'rgba(103, 184, 204, 0.2)' : 'rgba(14, 116, 144, 0.18)',
+          'circle-color': isDarkInit
+            ? 'rgba(103, 184, 204, 0.2)'
+            : 'rgba(14, 116, 144, 0.18)',
           'circle-stroke-color': isDarkInit ? '#67b8cc' : '#0e7490',
           'circle-stroke-width': 2,
         },
@@ -368,18 +466,119 @@ export function MapViewport({
       applyBasemapPaint(map, basemapModeRef.current);
     });
 
+    // Drag & Drop support ONLY for objects on the actively edited layer
+    const finishObjectDrag = async (
+      endEvent: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent
+    ) => {
+      const dragId = draggingObjectIdRef.current;
+      draggingObjectIdRef.current = null;
+      map.dragPan.enable();
+      map.getCanvas().style.cursor = '';
+
+      if (!dragId || !didDragMoveRef.current) {
+        didDragMoveRef.current = false;
+        return;
+      }
+      didDragMoveRef.current = false;
+      suppressClickUntilRef.current = performance.now() + 80;
+
+      const { lat, lng } = endEvent.lngLat;
+      const sample = await sharedElevationProvider.getElevation(lat, lng);
+      callbacksRef.current.onMoveObjectCoords(dragId, lat, lng, sample.elevationM);
+    };
+
+    const startObjectDrag = (
+      e: (maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) & {
+        features?: maplibregl.MapGeoJSONFeature[];
+      }
+    ) => {
+      if (pickModeRef.current !== 'idle') return;
+      const feat = e.features?.[0];
+      const layerId = feat?.properties?.layerId;
+      const objId = feat?.properties?.id;
+      if (
+        !objId ||
+        !editingLayerIdRef.current ||
+        layerId !== editingLayerIdRef.current
+      ) {
+        return;
+      }
+      e.preventDefault();
+      draggingObjectIdRef.current = String(objId);
+      didDragMoveRef.current = false;
+      map.dragPan.disable();
+      map.getCanvas().style.cursor = 'grabbing';
+      map.once('mouseup', finishObjectDrag);
+      map.once('touchend', finishObjectDrag);
+    };
+
+    map.on('mouseenter', 'objects-circles', (e) => {
+      const feat = e.features?.[0];
+      if (
+        pickModeRef.current === 'idle' &&
+        editingLayerIdRef.current &&
+        feat?.properties?.layerId === editingLayerIdRef.current
+      ) {
+        map.getCanvas().style.cursor = 'grab';
+      } else if (pickModeRef.current === 'idle') {
+        map.getCanvas().style.cursor = 'pointer';
+      }
+    });
+
+    map.on('mouseleave', 'objects-circles', () => {
+      if (!draggingObjectIdRef.current && pickModeRef.current === 'idle') {
+        map.getCanvas().style.cursor = '';
+      }
+    });
+
+    map.on('mousedown', 'objects-circles', startObjectDrag);
+    map.on('touchstart', 'objects-circles', startObjectDrag);
+
+    const updateDraggedObjectPreview = (lngLat: maplibregl.LngLat) => {
+      const dragId = draggingObjectIdRef.current;
+      if (!dragId) return;
+      didDragMoveRef.current = true;
+      const objSrc = map.getSource('objects-points') as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      if (!objSrc) return;
+      const kindColors =
+        basemapModeRef.current === 'dark' ? KIND_COLOR_DARK : KIND_COLOR_LIGHT;
+      objSrc.setData(
+        buildObjectsFeatureCollection(
+          objectsRef.current,
+          kindColors,
+          editingLayerIdRef.current,
+          movingObjectIdRef.current,
+          { id: dragId, lat: lngLat.lat, lon: lngLat.lng }
+        )
+      );
+    };
+
     let lastMoveCheck = 0;
     map.on('mousemove', (e) => {
+      if (draggingObjectIdRef.current) {
+        updateDraggedObjectPreview(e.lngLat);
+      }
       const now = performance.now();
       if (now - lastMoveCheck < 75) return;
       lastMoveCheck = now;
-      const sample = sharedElevationProvider.getElevationSync(e.lngLat.lat, e.lngLat.lng);
+      const sample = sharedElevationProvider.getElevationSync(
+        e.lngLat.lat,
+        e.lngLat.lng
+      );
       setCursorReadout({
         lat: e.lngLat.lat,
         lon: e.lngLat.lng,
         elevM: sample.elevationM,
         source: sample.source,
       });
+    });
+
+    map.on('touchmove', (e) => {
+      if (draggingObjectIdRef.current) {
+        updateDraggedObjectPreview(e.lngLat);
+      }
     });
 
     map.on('moveend', () => {
@@ -392,10 +591,13 @@ export function MapViewport({
     });
 
     map.on('click', async (e) => {
+      if (performance.now() < suppressClickUntilRef.current) return;
       const mode = pickModeRef.current;
 
       if (mode === 'idle') {
-        const hit = map.queryRenderedFeatures(e.point, { layers: ['objects-circles'] });
+        const hit = map.queryRenderedFeatures(e.point, {
+          layers: ['objects-circles'],
+        });
         if (hit.length > 0) {
           const objId = hit[0].properties?.id;
           const found = objectsRef.current.find((o) => o.id === objId);
@@ -422,6 +624,13 @@ export function MapViewport({
         callbacksRef.current.onPickTarget(lat, lng);
       } else if (mode === 'pick_object') {
         callbacksRef.current.onPickNewObjectCoords(lat, lng, sample.elevationM);
+      } else if (mode === 'move_object' && movingObjectIdRef.current) {
+        callbacksRef.current.onMoveObjectCoords(
+          movingObjectIdRef.current,
+          lat,
+          lng,
+          sample.elevationM
+        );
       }
     });
 
@@ -454,10 +663,14 @@ export function MapViewport({
     const applySources = () => {
       if (!mapLoadedRef.current) return;
 
-      const visSrc = map.getSource('viewshed-visible') as maplibregl.GeoJSONSource | undefined;
+      const visSrc = map.getSource('viewshed-visible') as
+        | maplibregl.GeoJSONSource
+        | undefined;
       visSrc?.setData(viewshedResult ? viewshedResult.visiblePolygonGeoJson : EMPTY_FC);
 
-      const outSrc = map.getSource('viewshed-outline') as maplibregl.GeoJSONSource | undefined;
+      const outSrc = map.getSource('viewshed-outline') as
+        | maplibregl.GeoJSONSource
+        | undefined;
       outSrc?.setData(viewshedResult ? viewshedResult.sectorOutlineGeoJson : EMPTY_FC);
 
       const losSrc = map.getSource('los-line') as maplibregl.GeoJSONSource | undefined;
@@ -486,25 +699,21 @@ export function MapViewport({
         }
       }
 
-      const objSrc = map.getSource('objects-points') as maplibregl.GeoJSONSource | undefined;
-      objSrc?.setData({
-        type: 'FeatureCollection',
-        features: objects.map((obj) => ({
-          type: 'Feature',
-          properties: {
-            id: obj.id,
-            name: obj.name,
-            kind: obj.kind,
-            color: kindColors[obj.kind],
-          },
-          geometry: {
-            type: 'Point',
-            coordinates: [obj.lon, obj.lat],
-          },
-        })),
-      });
+      const objSrc = map.getSource('objects-points') as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      objSrc?.setData(
+        buildObjectsFeatureCollection(
+          objects,
+          kindColors,
+          editingLayerId,
+          movingObjectId
+        )
+      );
 
-      const obsSrc = map.getSource('observer-point') as maplibregl.GeoJSONSource | undefined;
+      const obsSrc = map.getSource('observer-point') as
+        | maplibregl.GeoJSONSource
+        | undefined;
       obsSrc?.setData({
         type: 'FeatureCollection',
         features: [
@@ -519,7 +728,9 @@ export function MapViewport({
         ],
       });
 
-      const tgtSrc = map.getSource('target-point') as maplibregl.GeoJSONSource | undefined;
+      const tgtSrc = map.getSource('target-point') as
+        | maplibregl.GeoJSONSource
+        | undefined;
       tgtSrc?.setData(
         losProfile
           ? {
@@ -544,7 +755,15 @@ export function MapViewport({
     } else {
       map.once('load', applySources);
     }
-  }, [objects, visibilityConfig, viewshedResult, losProfile, basemapMode]);
+  }, [
+    objects,
+    editingLayerId,
+    movingObjectId,
+    visibilityConfig,
+    viewshedResult,
+    losProfile,
+    basemapMode,
+  ]);
 
   // Fly to requested coordinates
   useEffect(() => {
@@ -649,18 +868,20 @@ export function MapViewport({
 
       {/* Picking Instruction Prompt */}
       {pickMode !== 'idle' && (
-        <div className="absolute top-14 left-3 z-10 flex items-center gap-2 bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--ring-card)]">
-          <span>
+        <div className="absolute top-14 left-3 z-10 flex items-center gap-2 bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--ring-card)] max-w-[calc(100%-24px)]">
+          <span className="truncate">
             {pickMode === 'pick_observer'
               ? t('map.pickingObserverHint')
               : pickMode === 'pick_target'
                 ? t('map.pickingTargetHint')
-                : t('map.pickingObjectHint')}
+                : pickMode === 'move_object'
+                  ? t('map.pickingMoveObjectHint')
+                  : t('map.pickingObjectHint')}
           </span>
           <button
             type="button"
             onClick={() => onChangePickMode('idle')}
-            className="opacity-75 hover:opacity-100 cursor-pointer"
+            className="opacity-75 hover:opacity-100 cursor-pointer shrink-0"
             title={t('map.cancelPickBtn')}
           >
             <X className="w-3.5 h-3.5" />

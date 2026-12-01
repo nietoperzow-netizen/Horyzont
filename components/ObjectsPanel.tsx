@@ -2,30 +2,45 @@
 
 import React, { useState } from 'react';
 import {
+  Archive,
+  Check,
   Crosshair,
   Eye,
   LocateFixed,
   Lock,
   MapPinPlus,
+  Move,
   Pencil,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { MapObject, MapObjectKind, VectorLayer } from '@/lib/types/domain';
 import { PanelFrame } from './panels/PanelFrame';
 
+type ObjectFormPayload = Pick<
+  MapObject,
+  'name' | 'kind' | 'lat' | 'lon' | 'groundElevationM' | 'heightOffsetM' | 'notesMd'
+>;
+
 interface ObjectsPanelProps {
   objects: MapObject[];
   layers: VectorLayer[];
   activeLayerId: string;
+  editingLayerId: string | null;
+  movingObjectId: string | null;
   selectedObjectId: string | null;
+  showInactive: boolean;
   draftCoords: { lat: number; lon: number; groundElevationM: number } | null;
+  onToggleShowInactive: () => void;
   onClearDraftCoords: () => void;
   onStartPickObjectOnMap: () => void;
-  onSaveObject: (
-    data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId' | 'layerId'>,
-    existingId?: string
-  ) => void;
+  onStartEditLayer: (layerId: string) => void;
+  onCommitEditLayer: () => void;
+  onDiscardEditLayer: () => void;
+  onStartMoveObjectOnMap: (obj: MapObject) => void;
+  onSaveObject: (data: ObjectFormPayload, existingId?: string) => void;
+  onToggleObjectStatus: (id: string) => void;
   onDeleteObject: (id: string) => void;
   onUseAsObserver: (obj: MapObject) => void;
   onCheckLosToObject: (obj: MapObject) => void;
@@ -42,10 +57,7 @@ const KIND_INDICATOR: Record<MapObjectKind, string> = {
 interface ObjectEditorFormProps {
   initialObject: MapObject | null;
   draftCoords: { lat: number; lon: number; groundElevationM: number } | null;
-  onSubmit: (
-    data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId' | 'layerId'>,
-    existingId?: string
-  ) => void;
+  onSubmit: (data: ObjectFormPayload, existingId?: string) => void;
   onCancel: () => void;
 }
 
@@ -110,7 +122,7 @@ function ObjectEditorForm({
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+          className="w-full min-h-[40px] md:min-h-0 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
         />
       </label>
 
@@ -120,7 +132,7 @@ function ObjectEditorForm({
           <select
             value={kind}
             onChange={(e) => setKind(e.target.value as MapObjectKind)}
-            className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            className="w-full min-h-[40px] md:min-h-0 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
           >
             <option value="observation_post">
               {t('objects.kinds.observation_post')}
@@ -140,7 +152,7 @@ function ObjectEditorForm({
             step="0.5"
             value={heightOffsetM}
             onChange={(e) => setHeightOffsetM(Number(e.target.value) || 0)}
-            className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            className="w-full min-h-[40px] md:min-h-0 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
           />
         </label>
       </div>
@@ -153,7 +165,7 @@ function ObjectEditorForm({
             step="0.00001"
             value={lat}
             onChange={(e) => setLat(Number(e.target.value))}
-            className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            className="w-full min-h-[40px] md:min-h-0 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
           />
         </label>
         <label className="space-y-1">
@@ -163,7 +175,7 @@ function ObjectEditorForm({
             step="0.00001"
             value={lon}
             onChange={(e) => setLon(Number(e.target.value))}
-            className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            className="w-full min-h-[40px] md:min-h-0 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
           />
         </label>
       </div>
@@ -182,13 +194,13 @@ function ObjectEditorForm({
         <button
           type="button"
           onClick={onCancel}
-          className="px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer"
+          className="min-h-[40px] md:min-h-0 px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer"
         >
           {t('objects.cancel')}
         </button>
         <button
           type="submit"
-          className="px-3.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
+          className="min-h-[40px] md:min-h-0 px-3.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
         >
           {t('objects.save')}
         </button>
@@ -201,11 +213,20 @@ export function ObjectsPanel({
   objects,
   layers,
   activeLayerId,
+  editingLayerId,
+  movingObjectId,
   selectedObjectId,
+  showInactive,
   draftCoords,
+  onToggleShowInactive,
   onClearDraftCoords,
   onStartPickObjectOnMap,
+  onStartEditLayer,
+  onCommitEditLayer,
+  onDiscardEditLayer,
+  onStartMoveObjectOnMap,
   onSaveObject,
+  onToggleObjectStatus,
   onDeleteObject,
   onUseAsObserver,
   onCheckLosToObject,
@@ -216,19 +237,31 @@ export function ObjectsPanel({
 
   const activeLayer =
     layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
-  const activeLayerLocked = Boolean(activeLayer?.locked);
+  const activeLayerEditing = Boolean(
+    activeLayer && activeLayer.id === editingLayerId
+  );
+  const anotherLayerEditing = Boolean(
+    editingLayerId && activeLayer && editingLayerId !== activeLayer.id
+  );
+  const editingSessionLayer = editingLayerId
+    ? layers.find((l) => l.id === editingLayerId) ?? null
+    : null;
 
-  const editingLayer = editingObject
-    ? layers.find((l) => l.id === editingObject.layerId)
-    : activeLayer;
-  const editingLocked = Boolean(editingLayer?.locked);
+  const targetObjectEditable = editingObject
+    ? editingObject.layerId === editingLayerId
+    : activeLayerEditing;
 
-  const formOpen = Boolean((draftCoords || editingObject) && !editingLocked);
+  const formOpen = Boolean((draftCoords || editingObject) && targetObjectEditable);
   const formKey = draftCoords
     ? `draft-${draftCoords.lat}-${draftCoords.lon}`
     : editingObject
       ? `edit-${editingObject.id}`
       : 'closed';
+
+  const inactiveCount = objects.filter((o) => o.status === 'inactive').length;
+  const displayedObjects = showInactive
+    ? objects
+    : objects.filter((o) => o.status !== 'inactive');
 
   return (
     <PanelFrame
@@ -237,13 +270,13 @@ export function ObjectsPanel({
       headerRight={
         <button
           type="button"
-          disabled={activeLayerLocked}
+          disabled={!activeLayerEditing}
           onClick={() => {
-            if (activeLayerLocked) return;
+            if (!activeLayerEditing) return;
             setEditingObject(null);
             onStartPickObjectOnMap();
           }}
-          className="min-h-[36px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--accent-primary-fg)] text-[11px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--accent-primary-fg)] text-[11px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <MapPinPlus className="w-3.5 h-3.5" />
           <span>{t('objects.addNew')}</span>
@@ -251,32 +284,133 @@ export function ObjectsPanel({
       }
     >
       <div className="space-y-4">
+        {/* Active Layer & Draft Edit Session Banner */}
         {activeLayer && (
-          <div className="px-3 py-2 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] space-y-1">
+          <div
+            className={`px-3 py-2.5 bg-[var(--canvas-bg)] border rounded-[6px] space-y-2 ${
+              activeLayerEditing
+                ? 'border-[var(--status-clear)]'
+                : 'border-[var(--border-subtle)]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
               <span className="text-[var(--text-muted)] shrink-0">
                 {t('layers.activeLayerLabel')}:
               </span>
               <span className="text-[var(--text-primary)] truncate flex items-center gap-1">
-                {activeLayer.locked && (
+                {!activeLayerEditing && (
                   <Lock className="w-3 h-3 text-[var(--status-warning)] shrink-0" />
                 )}
-                <span className="truncate">{activeLayer.name}</span>
+                <span className="truncate font-medium">{activeLayer.name}</span>
                 <span aria-hidden="true" className="text-[var(--text-subtle)]">
                   ·
                 </span>
                 <span className="text-[var(--text-muted)] truncate">
-                  {activeLayer.fileName}
+                  {activeLayer.author.displayName}
+                </span>
+                <span aria-hidden="true" className="text-[var(--text-subtle)]">
+                  ·
+                </span>
+                <span className="tabular-nums text-[var(--text-muted)]">
+                  {t('layers.revisionPrefix')}
+                  {activeLayer.revision}
                 </span>
               </span>
             </div>
-            {activeLayerLocked && (
-              <p className="text-[11px] text-[var(--status-warning)] leading-snug">
-                {t('layers.lockedNotice')}
-              </p>
+
+            {activeLayerEditing ? (
+              <div className="space-y-2">
+                <div className="text-[11px] font-mono font-medium text-[var(--status-clear)]">
+                  {t('layers.editSessionBanner')}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                  {t('layers.editSessionHint')}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingObject(null);
+                      onCommitEditLayer();
+                    }}
+                    className="flex-1 min-h-[40px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{t('layers.commitEditBtn')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingObject(null);
+                      onDiscardEditLayer();
+                    }}
+                    className="min-h-[40px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t('layers.discardEditBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            ) : anotherLayerEditing && editingSessionLayer ? (
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-[var(--status-warning)] leading-snug">
+                  {t('layers.otherLayerEditingNotice')} ({editingSessionLayer.name})
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onCommitEditLayer}
+                    className="flex-1 min-h-[38px] md:min-h-0 px-2.5 py-1 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>{t('layers.commitEditBtn')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDiscardEditLayer}
+                    className="min-h-[38px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-secondary)] flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>{t('layers.discardEditBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {t('layers.lockedNotice')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onStartEditLayer(activeLayer.id)}
+                  className="min-h-[40px] md:min-h-0 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>{t('layers.editLayerBtn')}</span>
+                </button>
+              </div>
             )}
           </div>
         )}
+
+        {/* Show Inactive Toggle Bar */}
+        <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+          <span className="tabular-nums">
+            {displayedObjects.length} / {objects.length} {t('layers.objectsCount')}
+          </span>
+          <label className="flex items-center gap-2 cursor-pointer select-none min-h-[36px] md:min-h-0">
+            <input
+              type="checkbox"
+              checked={showInactive}
+              onChange={onToggleShowInactive}
+              className="rounded-[4px] accent-[var(--accent-primary)] w-3.5 h-3.5"
+            />
+            <span>
+              {t('objects.showInactive')}
+              {inactiveCount > 0 ? ` (${inactiveCount})` : ''}
+            </span>
+          </label>
+        </div>
 
         {formOpen && (
           <ObjectEditorForm
@@ -295,16 +429,18 @@ export function ObjectsPanel({
           />
         )}
 
-        {objects.length === 0 ? (
+        {displayedObjects.length === 0 ? (
           <div className="p-4 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] text-xs text-[var(--text-muted)] text-center">
             {t('objects.empty')}
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-[6px] bg-[var(--surface-primary)] overflow-hidden">
-            {objects.map((obj) => {
+            {displayedObjects.map((obj) => {
               const isSelected = obj.id === selectedObjectId;
+              const isMoving = obj.id === movingObjectId;
+              const isInactive = obj.status === 'inactive';
               const objLayer = layers.find((l) => l.id === obj.layerId);
-              const isLayerLocked = Boolean(objLayer?.locked);
+              const isEditable = obj.layerId === editingLayerId;
 
               return (
                 <div
@@ -313,7 +449,7 @@ export function ObjectsPanel({
                     isSelected
                       ? 'bg-[var(--canvas-bg)]'
                       : 'hover:bg-[var(--canvas-bg)]/60'
-                  }`}
+                  } ${isInactive ? 'opacity-65' : ''}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -324,6 +460,14 @@ export function ObjectsPanel({
                         <span className={KIND_INDICATOR[obj.kind]}>
                           {t(`objects.kinds.${obj.kind}`)}
                         </span>
+                        {isInactive && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono text-[var(--status-warning)]">
+                              {t('objects.inactiveStatus')}
+                            </span>
+                          </>
+                        )}
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums">
                           {obj.groundElevationM} m
@@ -339,18 +483,30 @@ export function ObjectsPanel({
                             </span>
                           </>
                         )}
+                      </div>
+                      <div className="text-[10px] font-mono text-[var(--text-subtle)] flex flex-wrap items-center gap-1.5 mt-0.5 tabular-nums">
+                        <span>{obj.authorName}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[var(--status-clear)]">
-                          {t(`status.${obj.syncStatus}`)}
+                        <span>
+                          {t('objects.createdAtLabel')}{' '}
+                          {obj.createdAt.slice(0, 16).replace('T', ' ')}
                         </span>
+                        {obj.movedAt.length > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {t('objects.movedCountLabel')} {obj.movedAt.length}×
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      {isLayerLocked ? (
+                      {!isEditable ? (
                         <span
                           title={t('layers.lockedShort')}
-                          className="p-1.5 text-[var(--status-warning)]"
+                          className="p-1.5 text-[var(--text-subtle)]"
                         >
                           <Lock className="w-3.5 h-3.5" />
                         </span>
@@ -358,20 +514,56 @@ export function ObjectsPanel({
                         <>
                           <button
                             type="button"
+                            onClick={() => onStartMoveObjectOnMap(obj)}
+                            title={t('objects.moveOnMap')}
+                            aria-label={t('objects.moveOnMap')}
+                            className={`min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                              isMoving
+                                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <Move className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               onClearDraftCoords();
                               setEditingObject(obj);
                             }}
                             title={t('objects.editObject')}
-                            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                            aria-label={t('objects.editObject')}
+                            className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
+                            onClick={() => onToggleObjectStatus(obj.id)}
+                            title={
+                              isInactive
+                                ? t('objects.reactivate')
+                                : t('objects.deactivate')
+                            }
+                            aria-label={
+                              isInactive
+                                ? t('objects.reactivate')
+                                : t('objects.deactivate')
+                            }
+                            className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-warning)] cursor-pointer"
+                          >
+                            {isInactive ? (
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            ) : (
+                              <Archive className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => onDeleteObject(obj.id)}
                             title={t('objects.delete')}
-                            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer"
+                            aria-label={t('objects.delete')}
+                            className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

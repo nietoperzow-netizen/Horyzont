@@ -17,7 +17,20 @@
     "themeLabel": "Motyw",
     "themeLight": "Jasny",
     "themeDark": "Ciemny",
-    "toggleTheme": "Przełącz motyw jasny/ciemny"
+    "toggleTheme": "Przełącz motyw jasny/ciemny",
+    "identityTitle": "Profil użytkownika",
+    "setUsernameShort": "Ustaw nazwę",
+    "identityDisplayName": "Twoja nazwa / Kryptonim",
+    "identityPlaceholder": "np. M. Nowak / Zwiad-1",
+    "identityUid": "Lokalne UID",
+    "identityModeLabel": "Poziom weryfikacji",
+    "identityModes": {
+      "local_self_asserted": "Lokalny (gotowy pod bazę centralną i Drive)",
+      "drive_directory_matched": "Dopasowany z tablicy Drive",
+      "central_verified": "Zweryfikowany centralnie"
+    },
+    "identitySave": "Zapisz nazwę",
+    "identityFutureHint": "Działa w pełni lokalnie offline. Docelowo nazwa i klucz WebCrypto mogą być pobierane po zalogowaniu do bazy centralnej lub dopasowane z Google Drive."
   },
   "tabs": {
     "visibility": "Widoczność",
@@ -50,6 +63,7 @@
     "pickingObserverHint": "Kliknij na mapie, aby ustawić punkt obserwacyjny",
     "pickingTargetHint": "Kliknij dowolny punkt na mapie, aby wyliczyć linię LoS i profil",
     "pickingObjectHint": "Kliknij na mapie, aby umieścić nowy obiekt",
+    "pickingMoveObjectHint": "Kliknij na mapie nowe położenie wybranego obiektu",
     "centerOnDefault": "Centruj rejon",
     "zoomIn": "Przybliż",
     "zoomOut": "Oddal",
@@ -116,7 +130,14 @@
     "checkLosFromActive": "Sprawdź LoS",
     "centerMap": "Pokaż na mapie",
     "empty": "Brak obiektów. Dodaj pierwszy punkt na mapie.",
-    "groundElev": "Teren"
+    "groundElev": "Teren",
+    "moveOnMap": "Przesuń na mapie",
+    "deactivate": "Dezaktywuj",
+    "reactivate": "Przywróć",
+    "showInactive": "Pokaż nieaktywne",
+    "inactiveStatus": "nieaktywny",
+    "createdAtLabel": "Utw.",
+    "movedCountLabel": "Przes."
   },
   "reports": {
     "sectionTitle": "Meldunki i wymiana informacji",
@@ -185,8 +206,16 @@
     "objectsCount": "ob.",
     "lockedShort": "zablokowana",
     "hiddenShort": "ukryta",
+    "draftShort": "edycja robocza",
+    "editLayerBtn": "Edytuj",
+    "commitEditBtn": "Zatwierdź edycję",
+    "discardEditBtn": "Odrzuć zmiany",
+    "revisionPrefix": "rev.",
     "activeLayerLabel": "Warstwa docelowa",
-    "lockedNotice": "Aktywna warstwa jest zablokowana. Odblokuj ją lub wybierz inną warstwę w Menedżerze Warstw, aby dodawać lub edytować obiekty.",
+    "editSessionBanner": "Aktywna sesja edycji roboczej",
+    "editSessionHint": "Możesz przesuwać punkty na mapie, edytować opisy lub dezaktywować obiekty. Plik .geojson zapisze zmiany jednym wspólnym czasem po kliknięciu «Zatwierdź edycję».",
+    "lockedNotice": "Warstwa jest zablokowana przed przypadkowym przesunięciem. Kliknij «Edytuj», aby otworzyć sesję zmian.",
+    "otherLayerEditingNotice": "Inna warstwa ma otwartą sesję edycji roboczej. Zatwierdź lub odrzuć jej zmiany przed edycją tej warstwy.",
     "importSuccess": "Zaimportowano warstwę GeoJSON.",
     "importError": "Nieprawidłowy plik GeoJSON (wymagany FeatureCollection).",
     "cannotDeleteLast": "Musi pozostać co najmniej jedna warstwa robocza."
@@ -214,7 +243,13 @@
     "copiedBtn": "Skopiowano",
     "downloadFileBtn": "Pobierz",
     "backToTreeBtn": "Wróć do drzewa",
-    "selectFileHint": "Wybierz plik z drzewa, aby zobaczyć jego aktualną zawartość na żywo."
+    "selectFileHint": "Wybierz plik z drzewa, aby wysunąć jego podgląd.",
+    "openPreviewHint": "Wysuń podgląd pliku",
+    "closePreviewHint": "Schowaj podgląd pliku",
+    "statusDraft": "edycja robocza",
+    "statusModified": "zmodyfikowano",
+    "statusSynced": "zsynchr.",
+    "statusLocal": "lokalnie"
   },
   "status": {
     "synced_hub": "Zsynchronizowano z Hubem",

@@ -1,37 +1,145 @@
 import { APP_VERSION } from '@/lib/version';
+import { computeLayerContentHash } from '@/lib/formats/geojsonLayer';
+import {
+  createDefaultOperatorIdentity,
+  toLayerAuthorSignature,
+} from '@/lib/identity/operatorIdentity';
 import {
   DEFAULT_LAYERS,
   DEFAULT_OPERATION_ID,
   DEFAULT_OPERATION_NAME,
 } from '@/lib/seed/defaultScenario';
-import type { AppStateBundle, VectorLayer } from '@/lib/types/domain';
+import type {
+  AppStateBundle,
+  MapObject,
+  OperatorIdentity,
+  VectorLayer,
+} from '@/lib/types/domain';
 
 export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle {
-  const layers: VectorLayer[] =
+  const defaultIdentity = createDefaultOperatorIdentity();
+  const rawIdentity = (bundle as Partial<AppStateBundle>).operatorIdentity;
+  const isLegacyDefault =
+    rawIdentity &&
+    rawIdentity.uid === 'usr-op01-local' &&
+    rawIdentity.displayName === 'OP-01';
+
+  const operatorIdentity: OperatorIdentity =
+    rawIdentity &&
+    typeof rawIdentity === 'object' &&
+    typeof rawIdentity.uid === 'string' &&
+    typeof rawIdentity.displayName === 'string' &&
+    !isLegacyDefault
+      ? {
+          uid: rawIdentity.uid || defaultIdentity.uid,
+          displayName: rawIdentity.displayName.trim(),
+          identityMode: rawIdentity.identityMode ?? 'local_self_asserted',
+          publicKeyFingerprint: rawIdentity.publicKeyFingerprint ?? null,
+          centralIssuerUrl: rawIdentity.centralIssuerUrl ?? null,
+        }
+      : defaultIdentity;
+
+  const rawLayers =
     Array.isArray(bundle.layers) && bundle.layers.length > 0
       ? bundle.layers
       : DEFAULT_LAYERS;
 
-  const validLayerIds = new Set(layers.map((l) => l.id));
+  const validLayerIds = new Set(rawLayers.map((l) => l.id));
   const activeLayerId =
     typeof bundle.activeLayerId === 'string' && validLayerIds.has(bundle.activeLayerId)
       ? bundle.activeLayerId
-      : layers[0].id;
+      : rawLayers[0].id;
 
-  const fallbackLayerId = layers[0].id;
-  const objects = bundle.objects.map((obj) => ({
-    ...obj,
-    layerId:
+  const fallbackLayerId = rawLayers[0].id;
+  const objects: MapObject[] = bundle.objects.map((rawObj) => {
+    const obj = rawObj as Partial<MapObject> & Pick<MapObject, 'id' | 'kind' | 'name' | 'lat' | 'lon' | 'groundElevationM' | 'heightOffsetM' | 'notesMd' | 'authorId' | 'updatedAt' | 'syncStatus'>;
+    const layerId =
       typeof obj.layerId === 'string' && validLayerIds.has(obj.layerId)
         ? obj.layerId
-        : fallbackLayerId,
-  }));
+        : fallbackLayerId;
+    const createdAt =
+      typeof obj.createdAt === 'string' && obj.createdAt.trim()
+        ? obj.createdAt
+        : obj.updatedAt;
+    const authorName =
+      typeof obj.authorName === 'string' && obj.authorName.trim()
+        ? obj.authorName
+        : obj.authorId || operatorIdentity.displayName;
+    const status = obj.status === 'inactive' ? 'inactive' : 'active';
+    const movedAt = Array.isArray(obj.movedAt) ? obj.movedAt : [];
+    const deactivatedAt = Array.isArray(obj.deactivatedAt) ? obj.deactivatedAt : [];
+    const lifecycleLog =
+      Array.isArray(obj.lifecycleLog) && obj.lifecycleLog.length > 0
+        ? obj.lifecycleLog
+        : [
+            {
+              action: 'created' as const,
+              at: createdAt,
+              byUid: obj.authorId || operatorIdentity.uid,
+              byName: authorName,
+            },
+          ];
+
+    return {
+      ...obj,
+      layerId,
+      authorName,
+      status,
+      createdAt,
+      movedAt,
+      deactivatedAt,
+      lifecycleLog,
+    };
+  });
+
+  const layers: VectorLayer[] = rawLayers.map((rawLayer) => {
+    const partial = rawLayer as Partial<VectorLayer> &
+      Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'visible' | 'updatedAt'>;
+    const author =
+      partial.author &&
+      typeof partial.author === 'object' &&
+      typeof partial.author.uid === 'string'
+        ? partial.author
+        : toLayerAuthorSignature(operatorIdentity);
+    const revision =
+      typeof partial.revision === 'number' &&
+      Number.isFinite(partial.revision) &&
+      partial.revision >= 1
+        ? Math.floor(partial.revision)
+        : 1;
+    const contentHash =
+      typeof partial.contentHash === 'string' && partial.contentHash.trim()
+        ? partial.contentHash
+        : computeLayerContentHash(
+            {
+              id: partial.id,
+              name: partial.name,
+              fileName: partial.fileName,
+              author,
+            },
+            objects
+          );
+    return {
+      id: partial.id,
+      name: partial.name,
+      fileName: partial.fileName,
+      visible: Boolean(partial.visible),
+      locked: typeof partial.locked === 'boolean' ? partial.locked : true,
+      revision,
+      contentHash,
+      lastSyncedHash:
+        typeof partial.lastSyncedHash === 'string' ? partial.lastSyncedHash : null,
+      author,
+      updatedAt: partial.updatedAt,
+    };
+  });
 
   return {
     ...bundle,
     operationId: bundle.operationId || DEFAULT_OPERATION_ID,
     operationName: bundle.operationName || DEFAULT_OPERATION_NAME,
     activeLayerId,
+    operatorIdentity,
     layers,
     objects,
   };

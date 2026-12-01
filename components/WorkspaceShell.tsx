@@ -35,6 +35,7 @@ import {
   computeViewshed,
 } from '@/lib/visibility/visibilityEngine';
 import {
+  computeLayerContentHash,
   parseGeoJsonToLayerImport,
   serializeLayerGeoJson,
   slugifyLayerFileName,
@@ -45,6 +46,10 @@ import {
   triggerTextDownload,
 } from '@/lib/formats/jsonBundle';
 import { generateOperationalMarkdown } from '@/lib/formats/markdownGenerator';
+import {
+  resolveOperatorDisplayName,
+  toLayerAuthorSignature,
+} from '@/lib/identity/operatorIdentity';
 import { createDefaultStateBundle } from '@/lib/seed/defaultScenario';
 import {
   buildVirtualWorkspaceTree,
@@ -56,6 +61,7 @@ import type {
   FieldReport,
   LosProfileResult,
   MapObject,
+  ObjectLifecycleEvent,
   ReportPriority,
   SyncQueueItem,
   VectorLayer,
@@ -102,6 +108,14 @@ export function WorkspaceShell() {
     createDefaultStateBundle()
   );
   const [hydrated, setHydrated] = useState(false);
+
+  // Isolated draft edit session for a single layer (RAM only until Commit Edit)
+  const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
+  const [draftLayerObjects, setDraftLayerObjects] = useState<MapObject[] | null>(
+    null
+  );
+  const [movingObjectId, setMovingObjectId] = useState<string | null>(null);
+  const [showInactiveObjects, setShowInactiveObjects] = useState(false);
 
   const uiLayout = useSyncExternalStore(
     subscribeUiLayout,
@@ -179,7 +193,7 @@ export function WorkspaceShell() {
     };
   }, []);
 
-  // Persist state changes after hydration
+  // Persist committed state changes after hydration
   useEffect(() => {
     if (!hydrated) return;
     browserStorageAdapter.saveState(bundle);
@@ -204,16 +218,29 @@ export function WorkspaceShell() {
     (q) => q.status === 'pending'
   ).length;
 
+  // Merge committed objects with active draft layer objects for live map & lists
+  const effectiveObjects = useMemo(() => {
+    if (!editingLayerId || !draftLayerObjects) return bundle.objects;
+    const otherObjects = bundle.objects.filter((o) => o.layerId !== editingLayerId);
+    return [...draftLayerObjects, ...otherObjects];
+  }, [bundle.objects, editingLayerId, draftLayerObjects]);
+
   const visibleLayerIds = useMemo(
     () => new Set(bundle.layers.filter((l) => l.visible).map((l) => l.id)),
     [bundle.layers]
   );
 
   const visibleObjects = useMemo(
-    () => bundle.objects.filter((o) => visibleLayerIds.has(o.layerId)),
-    [bundle.objects, visibleLayerIds]
+    () =>
+      effectiveObjects.filter(
+        (o) =>
+          visibleLayerIds.has(o.layerId) &&
+          (showInactiveObjects ? true : o.status !== 'inactive')
+      ),
+    [effectiveObjects, visibleLayerIds, showInactiveObjects]
   );
 
+  // Workspace tree ALWAYS reflects committed bundle state (never un-committed drafts)
   const virtualWorkspaceRoot = useMemo(
     () =>
       buildVirtualWorkspaceTree({
@@ -225,6 +252,7 @@ export function WorkspaceShell() {
         viewshedResult,
         connectedFolderName,
         lastDiskSyncAt,
+        editingLayerId,
       }),
     [
       bundle,
@@ -235,6 +263,7 @@ export function WorkspaceShell() {
       viewshedResult,
       connectedFolderName,
       lastDiskSyncAt,
+      editingLayerId,
     ]
   );
 
@@ -244,7 +273,8 @@ export function WorkspaceShell() {
       entityId: string,
       channel: DeliveryChannel,
       summary: string,
-      payloadJson: string
+      payloadJson: string,
+      createdAtOverride?: string
     ): { queueItem: SyncQueueItem; syncStatus: MapObject['syncStatus'] } => {
       const isOnline = simulatedHubAdapter.isOnline();
       const status: SyncQueueItem['status'] = isOnline ? 'delivered' : 'pending';
@@ -262,7 +292,7 @@ export function WorkspaceShell() {
         summary,
         payloadJson,
         byteSize: utf8Bytes(payloadJson),
-        createdAt: new Date().toISOString(),
+        createdAt: createdAtOverride ?? new Date().toISOString(),
         attempts: isOnline ? 1 : 0,
         status,
       };
@@ -280,6 +310,18 @@ export function WorkspaceShell() {
         networkMode: nextMode,
       };
     });
+  }, []);
+
+  const handleUpdateOperatorIdentity = useCallback((displayName: string) => {
+    const trimmed = displayName.trim();
+    if (!trimmed) return;
+    setBundle((prev) => ({
+      ...prev,
+      operatorIdentity: {
+        ...prev.operatorIdentity,
+        displayName: trimmed,
+      },
+    }));
   }, []);
 
   const handleFlushQueue = useCallback(async () => {
@@ -396,10 +438,16 @@ export function WorkspaceShell() {
     [runLosCheck]
   );
 
+  const handleChangePickMode = useCallback((nextMode: MapPickMode) => {
+    if (nextMode !== 'move_object') {
+      setMovingObjectId(null);
+    }
+    setPickMode(nextMode);
+  }, []);
+
   const handlePickNewObjectCoords = useCallback(
     (lat: number, lon: number, elevM: number) => {
-      const activeLayer = bundle.layers.find((l) => l.id === bundle.activeLayerId);
-      if (activeLayer?.locked) {
+      if (editingLayerId !== bundle.activeLayerId) {
         setPickMode('idle');
         updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
         return;
@@ -408,99 +456,356 @@ export function WorkspaceShell() {
       setPickMode('idle');
       updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
     },
-    [bundle.activeLayerId, bundle.layers]
+    [bundle.activeLayerId, editingLayerId]
   );
+
+  // Layer Edit Session Lifecycle (Start Edit -> Draft RAM -> Commit / Discard)
+  const handleStartEditLayer = useCallback(
+    (layerId: string) => {
+      if (editingLayerId !== null && editingLayerId !== layerId) return;
+      const layerObjs = bundle.objects.filter((o) => o.layerId === layerId);
+      setEditingLayerId(layerId);
+      setDraftLayerObjects(layerObjs.map((o) => ({ ...o })));
+      setMovingObjectId(null);
+      setDraftObjectCoords(null);
+      setBundle((prev) => ({ ...prev, activeLayerId: layerId }));
+    },
+    [bundle.objects, editingLayerId]
+  );
+
+  const handleDiscardEditLayer = useCallback(() => {
+    setEditingLayerId(null);
+    setDraftLayerObjects(null);
+    setMovingObjectId(null);
+    setDraftObjectCoords(null);
+    setPickMode((prev) =>
+      prev === 'pick_object' || prev === 'move_object' ? 'idle' : prev
+    );
+  }, []);
+
+  const handleCommitEditLayer = useCallback(() => {
+    if (!editingLayerId || !draftLayerObjects) return;
+    const targetLayerId = editingLayerId;
+    const draftSnapshot = draftLayerObjects;
+    const commitAt = new Date().toISOString();
+
+    setBundle((prev) => {
+      const targetLayer = prev.layers.find((l) => l.id === targetLayerId);
+      if (!targetLayer) return prev;
+
+      const identity = prev.operatorIdentity;
+      const authorDisplayName = resolveOperatorDisplayName(identity);
+      const committedLayerObjs = prev.objects.filter(
+        (o) => o.layerId === targetLayerId
+      );
+      const committedMap = new Map(committedLayerObjs.map((o) => [o.id, o]));
+      const draftIds = new Set(draftSnapshot.map((o) => o.id));
+
+      let anyChanges = false;
+      const newQueueItems: SyncQueueItem[] = [];
+
+      const committedResultLayerObjs: MapObject[] = draftSnapshot.map((draftObj) => {
+        const prevObj = committedMap.get(draftObj.id);
+        if (!prevObj) {
+          anyChanges = true;
+          const createdEvent: ObjectLifecycleEvent = {
+            action: 'created',
+            at: commitAt,
+            byUid: identity.uid,
+            byName: authorDisplayName,
+            coordinates: [draftObj.lon, draftObj.lat],
+          };
+          const compact = compactRadioAdapter.encodeObject({
+            ...draftObj,
+            createdAt: commitAt,
+            updatedAt: commitAt,
+          });
+          const { queueItem, syncStatus } = enqueueOrSync(
+            'object_upsert',
+            draftObj.id,
+            prev.activeChannel,
+            `${draftObj.name} (${draftObj.lat.toFixed(4)}, ${draftObj.lon.toFixed(4)})`,
+            compact.json,
+            commitAt
+          );
+          newQueueItems.push(queueItem);
+          return {
+            ...draftObj,
+            authorId: identity.uid,
+            authorName: authorDisplayName,
+            createdAt: commitAt,
+            updatedAt: commitAt,
+            movedAt: [],
+            deactivatedAt: draftObj.status === 'inactive' ? [commitAt] : [],
+            lifecycleLog: [createdEvent],
+            syncStatus,
+          };
+        }
+
+        const coordsChanged =
+          Math.abs(prevObj.lat - draftObj.lat) > 1e-6 ||
+          Math.abs(prevObj.lon - draftObj.lon) > 1e-6;
+        const statusChanged = prevObj.status !== draftObj.status;
+        const metaChanged =
+          prevObj.name !== draftObj.name ||
+          prevObj.kind !== draftObj.kind ||
+          prevObj.heightOffsetM !== draftObj.heightOffsetM ||
+          prevObj.notesMd !== draftObj.notesMd;
+
+        if (!coordsChanged && !statusChanged && !metaChanged) {
+          return prevObj;
+        }
+
+        anyChanges = true;
+        const appendedEvents: ObjectLifecycleEvent[] = [];
+        if (coordsChanged) {
+          appendedEvents.push({
+            action: 'moved',
+            at: commitAt,
+            byUid: identity.uid,
+            byName: authorDisplayName,
+            coordinates: [draftObj.lon, draftObj.lat],
+          });
+        }
+        if (statusChanged) {
+          appendedEvents.push({
+            action: draftObj.status === 'inactive' ? 'deactivated' : 'reactivated',
+            at: commitAt,
+            byUid: identity.uid,
+            byName: authorDisplayName,
+          });
+        }
+        if (metaChanged && !coordsChanged && !statusChanged) {
+          appendedEvents.push({
+            action: 'edited',
+            at: commitAt,
+            byUid: identity.uid,
+            byName: authorDisplayName,
+          });
+        }
+
+        const nextMovedAt = coordsChanged
+          ? [...prevObj.movedAt, commitAt]
+          : prevObj.movedAt;
+        const nextDeactivatedAt =
+          statusChanged && draftObj.status === 'inactive'
+            ? [...prevObj.deactivatedAt, commitAt]
+            : prevObj.deactivatedAt;
+
+        const nextObjBase: MapObject = {
+          ...draftObj,
+          updatedAt: commitAt,
+          movedAt: nextMovedAt,
+          deactivatedAt: nextDeactivatedAt,
+          lifecycleLog: [...prevObj.lifecycleLog, ...appendedEvents],
+        };
+
+        const compact = compactRadioAdapter.encodeObject(nextObjBase);
+        const { queueItem, syncStatus } = enqueueOrSync(
+          'object_upsert',
+          nextObjBase.id,
+          prev.activeChannel,
+          `${nextObjBase.name} (${nextObjBase.lat.toFixed(4)}, ${nextObjBase.lon.toFixed(4)})`,
+          compact.json,
+          commitAt
+        );
+        newQueueItems.push(queueItem);
+
+        return {
+          ...nextObjBase,
+          syncStatus,
+        };
+      });
+
+      // Handle permanently deleted objects from draft
+      for (const oldObj of committedLayerObjs) {
+        if (!draftIds.has(oldObj.id)) {
+          anyChanges = true;
+          const { queueItem } = enqueueOrSync(
+            'object_delete',
+            oldObj.id,
+            prev.activeChannel,
+            oldObj.name,
+            JSON.stringify({ t: 'del', id: oldObj.id }),
+            commitAt
+          );
+          newQueueItems.push(queueItem);
+        }
+      }
+
+      const otherObjects = prev.objects.filter((o) => o.layerId !== targetLayerId);
+      const nextObjects = [...committedResultLayerObjs, ...otherObjects];
+
+      const nextAuthor =
+        targetLayer.author.uid === identity.uid
+          ? toLayerAuthorSignature(identity)
+          : targetLayer.author;
+
+      const updatedLayers = prev.layers.map((layer) => {
+        if (layer.id !== targetLayerId) return layer;
+        const nextLayerMeta = {
+          ...layer,
+          author: nextAuthor,
+        };
+        const nextHash = computeLayerContentHash(nextLayerMeta, nextObjects);
+        return {
+          ...nextLayerMeta,
+          locked: true,
+          revision: anyChanges ? layer.revision + 1 : layer.revision,
+          contentHash: nextHash,
+          updatedAt: anyChanges ? commitAt : layer.updatedAt,
+        };
+      });
+
+      return {
+        ...prev,
+        layers: updatedLayers,
+        objects: nextObjects,
+        outbox:
+          newQueueItems.length > 0
+            ? [...newQueueItems, ...prev.outbox]
+            : prev.outbox,
+      };
+    });
+
+    setEditingLayerId(null);
+    setDraftLayerObjects(null);
+    setMovingObjectId(null);
+    setDraftObjectCoords(null);
+    setPickMode((prev) =>
+      prev === 'pick_object' || prev === 'move_object' ? 'idle' : prev
+    );
+  }, [draftLayerObjects, editingLayerId, enqueueOrSync]);
 
   const handleSaveObject = useCallback(
     (
-      data: Omit<
+      data: Pick<
         MapObject,
-        'id' | 'updatedAt' | 'syncStatus' | 'authorId' | 'layerId'
+        'name' | 'kind' | 'lat' | 'lon' | 'groundElevationM' | 'heightOffsetM' | 'notesMd'
       >,
       existingId?: string
     ) => {
+      if (!editingLayerId) return;
       const id = existingId ?? makeId('obj');
       const now = new Date().toISOString();
 
-      setBundle((prev) => {
-        const existingObj = existingId
-          ? prev.objects.find((o) => o.id === existingId)
-          : undefined;
-        const targetLayerId = existingObj ? existingObj.layerId : prev.activeLayerId;
-        const targetLayer = prev.layers.find((l) => l.id === targetLayerId);
-        if (targetLayer?.locked) {
-          return prev;
+      setDraftLayerObjects((prev) => {
+        const list = prev ?? [];
+        const existing = existingId ? list.find((o) => o.id === existingId) : undefined;
+        if (existing) {
+          return list.map((o) =>
+            o.id === existingId
+              ? {
+                  ...o,
+                  ...data,
+                  updatedAt: now,
+                }
+              : o
+          );
         }
 
-        const draftObj: MapObject = {
+        const resolvedName = resolveOperatorDisplayName(bundle.operatorIdentity);
+        const newDraftObj: MapObject = {
           ...data,
           id,
-          layerId: targetLayerId,
-          authorId: prev.activeOperatorId,
+          layerId: editingLayerId,
+          authorId: bundle.operatorIdentity.uid,
+          authorName: resolvedName,
+          status: 'active',
+          createdAt: now,
           updatedAt: now,
+          movedAt: [],
+          deactivatedAt: [],
+          lifecycleLog: [
+            {
+              action: 'created',
+              at: now,
+              byUid: bundle.operatorIdentity.uid,
+              byName: resolvedName,
+              coordinates: [data.lon, data.lat],
+            },
+          ],
           syncStatus: 'local_only',
         };
-        const compact = compactRadioAdapter.encodeObject(draftObj);
-        const { queueItem, syncStatus } = enqueueOrSync(
-          'object_upsert',
-          id,
-          prev.activeChannel,
-          `${data.name} (${data.lat.toFixed(4)}, ${data.lon.toFixed(4)})`,
-          compact.json
-        );
-        const finalObj: MapObject = { ...draftObj, syncStatus };
-        const exists = prev.objects.some((o) => o.id === id);
-        return {
-          ...prev,
-          objects: exists
-            ? prev.objects.map((o) => (o.id === id ? finalObj : o))
-            : [finalObj, ...prev.objects],
-          layers: prev.layers.map((l) =>
-            l.id === targetLayerId ? { ...l, updatedAt: now } : l
-          ),
-          outbox: [queueItem, ...prev.outbox],
-        };
+        return [newDraftObj, ...list];
       });
 
       setSelectedObjectId(id);
     },
-    [enqueueOrSync]
+    [bundle.operatorIdentity, editingLayerId]
+  );
+
+  const handleMoveObjectCoords = useCallback(
+    (objectId: string, lat: number, lon: number, elevM: number) => {
+      if (!editingLayerId) return;
+      setDraftLayerObjects((prev) => {
+        if (!prev) return prev;
+        return prev.map((o) =>
+          o.id === objectId && o.layerId === editingLayerId
+            ? {
+                ...o,
+                lat: Number(lat.toFixed(6)),
+                lon: Number(lon.toFixed(6)),
+                groundElevationM: elevM,
+              }
+            : o
+        );
+      });
+      setSelectedObjectId(objectId);
+      setMovingObjectId(null);
+      setPickMode((prev) => (prev === 'move_object' ? 'idle' : prev));
+    },
+    [editingLayerId]
+  );
+
+  const handleStartMoveObjectOnMap = useCallback(
+    (obj: MapObject) => {
+      if (obj.layerId !== editingLayerId) return;
+      if (movingObjectId === obj.id && pickMode === 'move_object') {
+        setMovingObjectId(null);
+        setPickMode('idle');
+      } else {
+        setSelectedObjectId(obj.id);
+        setMovingObjectId(obj.id);
+        setPickMode('move_object');
+      }
+    },
+    [editingLayerId, movingObjectId, pickMode]
+  );
+
+  const handleToggleObjectStatus = useCallback(
+    (id: string) => {
+      if (!editingLayerId) return;
+      setDraftLayerObjects((prev) => {
+        if (!prev) return prev;
+        return prev.map((o) =>
+          o.id === id && o.layerId === editingLayerId
+            ? {
+                ...o,
+                status: o.status === 'active' ? 'inactive' : 'active',
+              }
+            : o
+        );
+      });
+    },
+    [editingLayerId]
   );
 
   const handleDeleteObject = useCallback(
     (id: string) => {
-      const now = new Date().toISOString();
-      setBundle((prev) => {
-        const target = prev.objects.find((o) => o.id === id);
-        if (target) {
-          const targetLayer = prev.layers.find((l) => l.id === target.layerId);
-          if (targetLayer?.locked) {
-            return prev;
-          }
-        }
-        const { queueItem } = enqueueOrSync(
-          'object_delete',
-          id,
-          prev.activeChannel,
-          target ? target.name : id,
-          JSON.stringify({ t: 'del', id })
-        );
-        return {
-          ...prev,
-          objects: prev.objects.filter((o) => o.id !== id),
-          layers: target
-            ? prev.layers.map((l) =>
-                l.id === target.layerId ? { ...l, updatedAt: now } : l
-              )
-            : prev.layers,
-          outbox: [queueItem, ...prev.outbox],
-        };
-      });
+      if (!editingLayerId) return;
+      setDraftLayerObjects((prev) =>
+        prev ? prev.filter((o) => o.id !== id) : prev
+      );
       if (selectedObjectId === id) {
         setSelectedObjectId(null);
       }
+      if (movingObjectId === id) {
+        setMovingObjectId(null);
+        setPickMode('idle');
+      }
     },
-    [enqueueOrSync, selectedObjectId]
+    [editingLayerId, movingObjectId, selectedObjectId]
   );
 
   const handleSelectActiveLayer = useCallback((layerId: string) => {
@@ -519,43 +824,50 @@ export function WorkspaceShell() {
     }));
   }, []);
 
-  const handleToggleLayerLock = useCallback((layerId: string) => {
-    setBundle((prev) => ({
-      ...prev,
-      layers: prev.layers.map((l) =>
-        l.id === layerId ? { ...l, locked: !l.locked } : l
-      ),
-    }));
-  }, []);
+  const handleCreateLayer = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const now = new Date().toISOString();
+      const id = makeId('layer');
 
-  const handleCreateLayer = useCallback((name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const now = new Date().toISOString();
-    const id = makeId('layer');
+      setBundle((prev) => {
+        const existingFiles = new Set(prev.layers.map((l) => l.fileName));
+        let fileName = slugifyLayerFileName(trimmed);
+        if (existingFiles.has(fileName)) {
+          const base = fileName.replace(/\.geojson$/i, '');
+          fileName = `${base}-${prev.layers.length + 1}.geojson`;
+        }
+        const author = toLayerAuthorSignature(prev.operatorIdentity);
+        const layerMeta = {
+          id,
+          name: trimmed,
+          fileName,
+          author,
+        };
+        const nextLayer: VectorLayer = {
+          ...layerMeta,
+          visible: true,
+          locked: true,
+          revision: 1,
+          contentHash: computeLayerContentHash(layerMeta, []),
+          lastSyncedHash: null,
+          updatedAt: now,
+        };
+        return {
+          ...prev,
+          activeLayerId: id,
+          layers: [...prev.layers, nextLayer],
+        };
+      });
 
-    setBundle((prev) => {
-      const existingFiles = new Set(prev.layers.map((l) => l.fileName));
-      let fileName = slugifyLayerFileName(trimmed);
-      if (existingFiles.has(fileName)) {
-        const base = fileName.replace(/\.geojson$/i, '');
-        fileName = `${base}-${prev.layers.length + 1}.geojson`;
+      if (editingLayerId === null) {
+        setEditingLayerId(id);
+        setDraftLayerObjects([]);
       }
-      const nextLayer: VectorLayer = {
-        id,
-        name: trimmed,
-        fileName,
-        visible: true,
-        locked: false,
-        updatedAt: now,
-      };
-      return {
-        ...prev,
-        activeLayerId: id,
-        layers: [...prev.layers, nextLayer],
-      };
-    });
-  }, []);
+    },
+    [editingLayerId]
+  );
 
   const handleImportLayerGeoJson = useCallback(
     (raw: string, fileName: string): { ok: boolean } => {
@@ -563,7 +875,7 @@ export function WorkspaceShell() {
         const parsed = parseGeoJsonToLayerImport(
           raw,
           fileName,
-          bundle.activeOperatorId
+          bundle.operatorIdentity
         );
         const now = new Date().toISOString();
         const newLayerId = makeId('layer');
@@ -577,15 +889,6 @@ export function WorkspaceShell() {
             resolvedFileName = `${base}-${prev.layers.length + 1}.geojson`;
           }
 
-          const newLayer: VectorLayer = {
-            id: newLayerId,
-            name: parsed.layerName,
-            fileName: resolvedFileName,
-            visible: true,
-            locked: parsed.locked,
-            updatedAt: now,
-          };
-
           const importedObjects: MapObject[] = parsed.objects.map((o) => {
             const uniqueId = existingIds.has(o.id) ? makeId('obj') : o.id;
             existingIds.add(uniqueId);
@@ -593,10 +896,28 @@ export function WorkspaceShell() {
               ...o,
               id: uniqueId,
               layerId: newLayerId,
-              authorId: parsed.authorId,
               syncStatus: 'local_only',
             };
           });
+
+          const layerMeta = {
+            id: newLayerId,
+            name: parsed.layerName,
+            fileName: resolvedFileName,
+            author: parsed.author,
+          };
+
+          const newLayer: VectorLayer = {
+            ...layerMeta,
+            visible: true,
+            locked: true,
+            revision: parsed.revision,
+            contentHash:
+              parsed.contentHash ??
+              computeLayerContentHash(layerMeta, importedObjects),
+            lastSyncedHash: null,
+            updatedAt: now,
+          };
 
           return {
             ...prev,
@@ -611,7 +932,7 @@ export function WorkspaceShell() {
         return { ok: false };
       }
     },
-    [bundle.activeOperatorId]
+    [bundle.operatorIdentity]
   );
 
   const handleExportLayerGeoJson = useCallback(
@@ -629,6 +950,11 @@ export function WorkspaceShell() {
       if (bundle.layers.length <= 1) {
         return { ok: false };
       }
+      if (editingLayerId === layerId) {
+        setEditingLayerId(null);
+        setDraftLayerObjects(null);
+        setMovingObjectId(null);
+      }
       setBundle((prev) => {
         if (prev.layers.length <= 1) return prev;
         const remainingLayers = prev.layers.filter((l) => l.id !== layerId);
@@ -645,7 +971,7 @@ export function WorkspaceShell() {
       });
       return { ok: true };
     },
-    [bundle.layers.length]
+    [bundle.layers.length, editingLayerId]
   );
 
   const handleConnectDiskFolder = useCallback(async () => {
@@ -668,6 +994,13 @@ export function WorkspaceShell() {
       );
       const result = await writeWorkspaceFilesToDirectory(handle, entries);
       setLastDiskSyncAt(result.syncedAt);
+      setBundle((prev) => ({
+        ...prev,
+        layers: prev.layers.map((layer) => ({
+          ...layer,
+          lastSyncedHash: layer.contentHash,
+        })),
+      }));
       return { ok: true, count: result.writtenCount };
     } catch {
       return { ok: false };
@@ -699,7 +1032,7 @@ export function WorkspaceShell() {
             const parsed = parseGeoJsonToLayerImport(
               file.raw,
               file.fileName,
-              prev.activeOperatorId
+              prev.operatorIdentity
             );
             const existingLayer = nextLayers.find(
               (l) => l.fileName === parsed.fileName
@@ -708,30 +1041,11 @@ export function WorkspaceShell() {
               ? existingLayer.id
               : makeId('layer');
 
-            if (existingLayer) {
-              nextLayers = nextLayers.map((l) =>
-                l.id === targetLayerId
-                  ? {
-                      ...l,
-                      name: parsed.layerName,
-                      locked: parsed.locked,
-                      updatedAt: now,
-                    }
-                  : l
-              );
-              nextObjects = nextObjects.filter((o) => o.layerId !== targetLayerId);
-            } else {
-              nextLayers.push({
-                id: targetLayerId,
-                name: parsed.layerName,
-                fileName: parsed.fileName,
-                visible: true,
-                locked: parsed.locked,
-                updatedAt: now,
-              });
-            }
-
-            const existingIds = new Set(nextObjects.map((o) => o.id));
+            const existingIds = new Set(
+              nextObjects
+                .filter((o) => o.layerId !== targetLayerId)
+                .map((o) => o.id)
+            );
             const loadedObjs: MapObject[] = parsed.objects.map((o) => {
               const uniqueId = existingIds.has(o.id) ? makeId('obj') : o.id;
               existingIds.add(uniqueId);
@@ -739,10 +1053,46 @@ export function WorkspaceShell() {
                 ...o,
                 id: uniqueId,
                 layerId: targetLayerId,
-                authorId: parsed.authorId,
                 syncStatus: 'local_only',
               };
             });
+
+            const layerMeta = {
+              id: targetLayerId,
+              name: parsed.layerName,
+              fileName: parsed.fileName,
+              author: parsed.author,
+            };
+            const computedHash =
+              parsed.contentHash ?? computeLayerContentHash(layerMeta, loadedObjs);
+
+            if (existingLayer) {
+              nextLayers = nextLayers.map((l) =>
+                l.id === targetLayerId
+                  ? {
+                      ...l,
+                      name: parsed.layerName,
+                      locked: true,
+                      revision: parsed.revision,
+                      contentHash: computedHash,
+                      lastSyncedHash: computedHash,
+                      author: parsed.author,
+                      updatedAt: now,
+                    }
+                  : l
+              );
+              nextObjects = nextObjects.filter((o) => o.layerId !== targetLayerId);
+            } else {
+              nextLayers.push({
+                ...layerMeta,
+                visible: true,
+                locked: true,
+                revision: parsed.revision,
+                contentHash: computedHash,
+                lastSyncedHash: computedHash,
+                updatedAt: now,
+              });
+            }
 
             nextObjects = [...loadedObjs, ...nextObjects];
             nextActiveLayerId = targetLayerId;
@@ -776,7 +1126,7 @@ export function WorkspaceShell() {
     }) => {
       const id = makeId('rep');
       const linkedObj = input.linkedObjectId
-        ? bundle.objects.find((o) => o.id === input.linkedObjectId)
+        ? effectiveObjects.find((o) => o.id === input.linkedObjectId)
         : null;
 
       const lat = linkedObj
@@ -792,7 +1142,7 @@ export function WorkspaceShell() {
 
       const draftReport: FieldReport = {
         id,
-        authorId: bundle.activeOperatorId,
+        authorId: resolveOperatorDisplayName(bundle.operatorIdentity),
         priority: input.priority,
         text: input.text,
         linkedObjectId: input.linkedObjectId,
@@ -828,7 +1178,14 @@ export function WorkspaceShell() {
         outbox: [queueItem, ...prev.outbox],
       }));
     },
-    [bundle.activeOperatorId, bundle.channelConfigs, bundle.objects, bundle.visibilityConfig, enqueueOrSync]
+    [
+      bundle.channelConfigs,
+      bundle.operatorIdentity,
+      bundle.visibilityConfig.observerLat,
+      bundle.visibilityConfig.observerLon,
+      effectiveObjects,
+      enqueueOrSync,
+    ]
   );
 
   const handleExportJson = useCallback(() => {
@@ -843,6 +1200,9 @@ export function WorkspaceShell() {
   const handleImportJson = useCallback((raw: string): { ok: boolean } => {
     try {
       const parsed = parseStateBundle(raw);
+      setEditingLayerId(null);
+      setDraftLayerObjects(null);
+      setMovingObjectId(null);
       setBundle(parsed);
       simulatedHubAdapter.setOnlineMode(parsed.networkMode === 'online_hub');
       setViewshedResult(null);
@@ -871,6 +1231,11 @@ export function WorkspaceShell() {
     await browserStorageAdapter.clearState();
     const fresh = createDefaultStateBundle();
     simulatedHubAdapter.setOnlineMode(true);
+    setEditingLayerId(null);
+    setDraftLayerObjects(null);
+    setMovingObjectId(null);
+    setDraftObjectCoords(null);
+    setPickMode('idle');
     setBundle(fresh);
     setViewshedResult(null);
     setLosProfile(null);
@@ -897,7 +1262,7 @@ export function WorkspaceShell() {
         return (
           <VisibilityPanel
             config={bundle.visibilityConfig}
-            objects={bundle.objects}
+            objects={effectiveObjects.filter((o) => o.status !== 'inactive')}
             observerGroundElevationM={observerGroundM}
             viewshedResult={viewshedResult}
             isComputing={isComputing}
@@ -905,20 +1270,29 @@ export function WorkspaceShell() {
             onChangeConfig={handleChangeVisibilityConfig}
             onComputeViewshed={handleComputeViewshed}
             onClearAnalysis={handleClearAnalysis}
-            onStartPickObserver={() => setPickMode('pick_observer')}
+            onStartPickObserver={() => handleChangePickMode('pick_observer')}
           />
         );
       case 'objects':
         return (
           <ObjectsPanel
-            objects={bundle.objects}
+            objects={effectiveObjects}
             layers={bundle.layers}
             activeLayerId={bundle.activeLayerId}
+            editingLayerId={editingLayerId}
+            movingObjectId={movingObjectId}
             selectedObjectId={selectedObjectId}
+            showInactive={showInactiveObjects}
             draftCoords={draftObjectCoords}
+            onToggleShowInactive={() => setShowInactiveObjects((prev) => !prev)}
             onClearDraftCoords={() => setDraftObjectCoords(null)}
-            onStartPickObjectOnMap={() => setPickMode('pick_object')}
+            onStartPickObjectOnMap={() => handleChangePickMode('pick_object')}
+            onStartEditLayer={handleStartEditLayer}
+            onCommitEditLayer={handleCommitEditLayer}
+            onDiscardEditLayer={handleDiscardEditLayer}
+            onStartMoveObjectOnMap={handleStartMoveObjectOnMap}
             onSaveObject={handleSaveObject}
+            onToggleObjectStatus={handleToggleObjectStatus}
             onDeleteObject={handleDeleteObject}
             onUseAsObserver={(obj) => {
               handleChangeVisibilityConfig({
@@ -944,7 +1318,7 @@ export function WorkspaceShell() {
         return (
           <ReportsPanel
             reports={bundle.reports}
-            objects={bundle.objects}
+            objects={effectiveObjects.filter((o) => o.status !== 'inactive')}
             operators={bundle.operators}
             activeChannel={bundle.activeChannel}
             observerLat={bundle.visibilityConfig.observerLat}
@@ -1000,11 +1374,8 @@ export function WorkspaceShell() {
         networkMode={bundle.networkMode}
         onToggleNetworkMode={handleToggleNetworkMode}
         pendingQueueCount={pendingQueueCount}
-        operators={bundle.operators}
-        activeOperatorId={bundle.activeOperatorId}
-        onChangeOperator={(id) =>
-          setBundle((prev) => ({ ...prev, activeOperatorId: id }))
-        }
+        operatorIdentity={bundle.operatorIdentity}
+        onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
         onExportJson={handleExportJson}
         onOpenChangelog={() => setChangelogOpen(true)}
       />
@@ -1030,7 +1401,7 @@ export function WorkspaceShell() {
             }))
           }
           pickMode={pickMode}
-          onChangePickMode={setPickMode}
+          onChangePickMode={handleChangePickMode}
           basemapMode={basemapMode}
           onToggleBasemap={() =>
             setBasemapMode(basemapMode === 'osm' ? 'dark' : 'osm')
@@ -1058,9 +1429,9 @@ export function WorkspaceShell() {
               data-slot-id="left_rail"
               className={`w-full ${
                 activeTab === 'workspace'
-                  ? 'lg:w-[680px] xl:w-[760px]'
+                  ? 'lg:w-[460px] xl:w-[500px]'
                   : 'lg:w-[390px] xl:w-[410px]'
-              } shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col min-h-0 max-h-[55vh] lg:max-h-none`}
+              } relative z-20 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col min-h-0 max-h-[55vh] lg:max-h-none`}
             >
               <motion.div
                 key={activeTab}
@@ -1082,16 +1453,19 @@ export function WorkspaceShell() {
             >
               <MapViewport
                 objects={visibleObjects}
+                editingLayerId={editingLayerId}
+                movingObjectId={movingObjectId}
                 visibilityConfig={bundle.visibilityConfig}
                 viewshedResult={viewshedResult}
                 losProfile={losProfile}
                 pickMode={pickMode}
-                onChangePickMode={setPickMode}
+                onChangePickMode={handleChangePickMode}
                 basemapMode={basemapMode}
                 onChangeBasemapMode={setBasemapMode}
                 onPickObserver={handlePickObserver}
                 onPickTarget={handlePickTarget}
                 onPickNewObjectCoords={handlePickNewObjectCoords}
+                onMoveObjectCoords={handleMoveObjectCoords}
                 onSelectObject={(obj) => {
                   setSelectedObjectId(obj.id);
                   updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
@@ -1104,13 +1478,16 @@ export function WorkspaceShell() {
                 <FloatingLayerManager
                   layers={bundle.layers}
                   activeLayerId={bundle.activeLayerId}
-                  objects={bundle.objects}
+                  editingLayerId={editingLayerId}
+                  objects={effectiveObjects}
                   onClose={() =>
                     updateUiLayoutPreferences({ layerManagerOpen: false })
                   }
                   onSelectActiveLayer={handleSelectActiveLayer}
                   onToggleVisibility={handleToggleLayerVisibility}
-                  onToggleLock={handleToggleLayerLock}
+                  onStartEditLayer={handleStartEditLayer}
+                  onCommitEditLayer={handleCommitEditLayer}
+                  onDiscardEditLayer={handleDiscardEditLayer}
                   onCreateLayer={handleCreateLayer}
                   onImportGeoJson={handleImportLayerGeoJson}
                   onExportLayer={handleExportLayerGeoJson}

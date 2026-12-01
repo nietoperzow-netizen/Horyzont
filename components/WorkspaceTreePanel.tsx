@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   Download,
@@ -61,8 +63,8 @@ export function WorkspaceTreePanel({
   onClosePanel,
 }: WorkspaceTreePanelProps) {
   const { t } = useI18n();
-  const [selectedFileId, setSelectedFileId] = useState<string>('file-horizon-config');
-  const [mobileView, setMobileView] = useState<'tree' | 'preview'>('tree');
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [collapsedDirs, setCollapsedDirs] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [diskNotice, setDiskNotice] = useState<{
@@ -71,10 +73,13 @@ export function WorkspaceTreePanel({
   } | null>(null);
   const [isSyncingDisk, setIsSyncingDisk] = useState(false);
 
-  const selectedFile = useMemo(
-    () => findFileById(rootNode, selectedFileId) ?? findFileById(rootNode, 'file-horizon-config'),
-    [rootNode, selectedFileId]
-  );
+  const selectedFile = useMemo(() => {
+    if (!selectedFileId) return null;
+    return (
+      findFileById(rootNode, selectedFileId) ??
+      findFileById(rootNode, 'file-horizon-config')
+    );
+  }, [rootNode, selectedFileId]);
 
   const toggleDir = (dirId: string) => {
     setCollapsedDirs((prev) => ({ ...prev, [dirId]: !prev[dirId] }));
@@ -83,7 +88,18 @@ export function WorkspaceTreePanel({
   const handleSelectFile = (node: VirtualWorkspaceNode) => {
     if (node.kind !== 'file') return;
     setSelectedFileId(node.id);
-    setMobileView('preview');
+    setPreviewOpen(true);
+  };
+
+  const handleTogglePreviewDrawer = () => {
+    if (previewOpen) {
+      setPreviewOpen(false);
+    } else {
+      if (!selectedFileId) {
+        setSelectedFileId('file-horizon-config');
+      }
+      setPreviewOpen(true);
+    }
   };
 
   const handleCopy = async () => {
@@ -167,7 +183,7 @@ export function WorkspaceTreePanel({
   ): React.ReactNode => {
     const isFolder = node.kind === 'folder';
     const isCollapsed = Boolean(collapsedDirs[node.id]);
-    const isSelected = !isFolder && selectedFile?.id === node.id;
+    const isSelected = !isFolder && previewOpen && selectedFile?.id === node.id;
 
     if (isFolder) {
       const childSurfaceBgClass = node.isActiveEditZone
@@ -237,7 +253,7 @@ export function WorkspaceTreePanel({
             </button>
 
             {!isCollapsed && node.children && node.children.length > 0 && (
-              <div className="ml-3 pl-4 border-l border-[var(--border-subtle)] space-y-0.5 mt-0.5">
+              <div className="ml-2.5 pl-3.5 border-l border-[var(--border-subtle)] space-y-0.5 mt-0.5">
                 {node.children.map((child) =>
                   renderTreeNode(child, childSurfaceBgClass)
                 )}
@@ -253,7 +269,7 @@ export function WorkspaceTreePanel({
         {node.readonly && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute -left-[22.5px] top-1/2 -translate-y-1/2 w-3 h-4 flex items-center justify-center ${surfaceBgClass}`}
+            className={`pointer-events-none absolute -left-[20.5px] top-1/2 -translate-y-1/2 w-3 h-4 flex items-center justify-center ${surfaceBgClass}`}
           >
             <Lock className="w-2.5 h-2.5 text-[var(--text-subtle)]" />
           </span>
@@ -281,9 +297,30 @@ export function WorkspaceTreePanel({
               {node.name}
             </span>
           </span>
-          {node.metaLabel && (
-            <span className="font-mono text-[10px] text-[var(--text-subtle)] tabular-nums shrink-0">
-              {node.metaLabel}
+          {(node.syncStatus || node.metaLabel) && (
+            <span className="font-mono text-[10px] tabular-nums shrink-0 flex items-center gap-1.5">
+              {node.syncStatus && (
+                <span
+                  className={
+                    node.syncStatus === 'draft' || node.syncStatus === 'synced'
+                      ? 'text-[var(--status-clear)]'
+                      : node.syncStatus === 'modified'
+                        ? 'text-[var(--status-warning)]'
+                        : 'text-[var(--text-subtle)]'
+                  }
+                >
+                  {node.syncStatus === 'draft'
+                    ? t('workspace.statusDraft')
+                    : node.syncStatus === 'modified'
+                      ? t('workspace.statusModified')
+                      : node.syncStatus === 'synced'
+                        ? t('workspace.statusSynced')
+                        : t('workspace.statusLocal')}
+                </span>
+              )}
+              {node.metaLabel && (
+                <span className="text-[var(--text-subtle)]">{node.metaLabel}</span>
+              )}
             </span>
           )}
         </button>
@@ -388,84 +425,120 @@ export function WorkspaceTreePanel({
         )}
       </div>
 
-      {/* Responsive Split (Desktop: Tree + Live Read-Only Preview; Mobile: Toggle View) */}
+      {/* Tree Column + Slide-out File Preview Drawer */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
         {/* Tree Column */}
         <div
           className={`${
-            mobileView === 'tree' ? 'flex' : 'hidden lg:flex'
-          } flex-col w-full lg:w-[295px] shrink-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] min-h-0 overflow-y-auto p-3`}
+            previewOpen ? 'hidden lg:flex' : 'flex'
+          } flex-col w-full flex-1 min-w-0 bg-[var(--surface-primary)] min-h-0 overflow-y-auto p-3.5`}
         >
           {renderTreeNode(rootNode)}
         </div>
 
-        {/* Live Read-Only File Preview Column */}
-        <div
-          className={`${
-            mobileView === 'preview' ? 'flex' : 'hidden lg:flex'
-          } flex-1 min-w-0 min-h-0 flex-col bg-[var(--surface-inset)]`}
-        >
-          {selectedFile ? (
-            <>
-              <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setMobileView('tree')}
-                    className="lg:hidden min-h-[44px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-xs text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>{t('workspace.backToTreeBtn')}</span>
-                  </button>
-                  <span className="font-mono text-xs text-[var(--text-primary)] truncate">
-                    {selectedFile.path}
-                  </span>
-                </div>
+        {/* Desktop Right-Edge Hint Arrow when Preview Drawer is Collapsed */}
+        {!previewOpen && (
+          <button
+            type="button"
+            onClick={handleTogglePreviewDrawer}
+            title={t('workspace.openPreviewHint')}
+            aria-label={t('workspace.openPreviewHint')}
+            className="hidden lg:flex absolute top-1/2 -right-6 -translate-y-1/2 w-6 h-16 rounded-r-[6px] border border-l-0 border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] items-center justify-center shadow-[var(--ring-card)] z-30 transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)]">
-                    <Lock className="w-3 h-3" />
-                    <span>{t('workspace.readonlyBadge')}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="min-h-[36px] md:min-h-0 flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] cursor-pointer"
-                  >
-                    {copiedId === selectedFile.id ? (
-                      <Check className="w-3 h-3 text-[var(--status-clear)]" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                    <span>
-                      {copiedId === selectedFile.id
-                        ? t('workspace.copiedBtn')
-                        : t('workspace.copyBtn')}
+        {/* Slide-Out Live Read-Only File Preview Drawer */}
+        {previewOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--surface-inset)] lg:absolute lg:top-0 lg:bottom-0 lg:left-full lg:w-[460px] xl:w-[540px] lg:max-w-[calc(100vw-540px)] z-30 lg:border-r border-[var(--border-subtle)] lg:shadow-[var(--shadow-popover)]"
+          >
+            {/* Desktop Right-Edge Collapse Handle */}
+            <button
+              type="button"
+              onClick={handleTogglePreviewDrawer}
+              title={t('workspace.closePreviewHint')}
+              aria-label={t('workspace.closePreviewHint')}
+              className="hidden lg:flex absolute top-1/2 -right-6 -translate-y-1/2 w-6 h-16 rounded-r-[6px] border border-l-0 border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] items-center justify-center shadow-[var(--ring-card)] z-30 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            {selectedFile ? (
+              <>
+                <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(false)}
+                      className="lg:hidden min-h-[44px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-xs text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{t('workspace.backToTreeBtn')}</span>
+                    </button>
+                    <span className="font-mono text-xs text-[var(--text-primary)] truncate">
+                      {selectedFile.path}
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadFile}
-                    className="min-h-[36px] md:min-h-0 flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono cursor-pointer"
-                  >
-                    <Download className="w-3 h-3" />
-                    <span>{t('workspace.downloadFileBtn')}</span>
-                  </button>
-                </div>
-              </div>
+                  </div>
 
-              <div className="flex-1 min-h-0 overflow-auto p-3.5">
-                <pre className="font-mono text-[11px] leading-relaxed text-[var(--text-secondary)] whitespace-pre select-text tabular-nums">
-                  {selectedFile.content}
-                </pre>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)]">
+                      <Lock className="w-3 h-3" />
+                      <span>{t('workspace.readonlyBadge')}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      className="min-h-[36px] md:min-h-0 flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] cursor-pointer"
+                    >
+                      {copiedId === selectedFile.id ? (
+                        <Check className="w-3 h-3 text-[var(--status-clear)]" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      <span>
+                        {copiedId === selectedFile.id
+                          ? t('workspace.copiedBtn')
+                          : t('workspace.copyBtn')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadFile}
+                      className="min-h-[36px] md:min-h-0 flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>{t('workspace.downloadFileBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(false)}
+                      title={t('workspace.closePreviewHint')}
+                      aria-label={t('workspace.closePreviewHint')}
+                      className="hidden lg:flex w-7 h-7 rounded-[6px] items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-auto p-3.5">
+                  <pre className="font-mono text-[11px] leading-relaxed text-[var(--text-secondary)] whitespace-pre select-text tabular-nums">
+                    {selectedFile.content}
+                  </pre>
+                </div>
+              </>
+            ) : (
+              <div className="p-6 text-xs text-[var(--text-muted)] text-center">
+                {t('workspace.selectFileHint')}
               </div>
-            </>
-          ) : (
-            <div className="p-6 text-xs text-[var(--text-muted)] text-center">
-              {t('workspace.selectFileHint')}
-            </div>
-          )}
-        </div>
+            )}
+          </motion.div>
+        )}
       </div>
     </PanelFrame>
   );

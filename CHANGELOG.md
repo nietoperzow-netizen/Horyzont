@@ -1,5 +1,22 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.6.2] - 2026-12-01
+### Zmieniono
+- **Szersze Drzewo Przestrzeni (`WorkspaceTreePanel` + `WorkspaceShell`):** poszerzono panel drzewa (`460px–500px` na desktopie) i usunięto stałą kolumnę podglądu obok drzewa, dzięki czemu pełne nazwy plików i statusy są czytelne bez obcinania.
+- **Wysuwany panel podglądu plików:** podgląd zawartości `.json` / `.geojson` / `.md` jest domyślnie ukryty i wysuwa się na prawo po kliknięciu dowolnego pliku na drzewie lub strzałki wysuwania na prawej krawędzi panelu.
+
+## [0.6.1] - 2026-12-01
+### Poprawiono
+- **Widoczność panelu edycji profilu użytkownika (`TopHeader`):** przeniesiono okno edycji nazwy użytkownika do portalu (`document.body`), eliminując przycinanie przez `backdrop-filter` i `overflow-x-auto` paska górnego.
+- **Usunięcie mylącego oznaczenia `OP-01` z paska górnego:** przycisk profilu wyświetla teraz ikonę użytkownika i czytelną zachętę `Ustaw nazwę` (lub zapisaną nazwę operatora), bez fikcyjnej listy wyboru `OP-01..OP-30` w oknie profilu.
+
+## [0.6.0] - 2026-12-01
+### Dodano i zmieniono
+- **Edytowalna tożsamość operatora (`TopHeader` + `OperatorIdentity`):** kliknięcie operatora w pasku górnym otwiera panel z edycją lokalnej nazwy/kryptonimu (niezależnej od logowania do serwera), podglądem stabilnego `UID`, statusem trybu weryfikacji (`local_self_asserted`, gotowe pod tablicę Google Drive oraz logowanie do bazy centralnej z kluczem WebCrypto) i wyborem profilu demo.
+- **Sygnatura twórcy, rewizja i skrót SHA-256 warstw `.geojson`:** każda warstwa przechowuje podpis `author` (`uid`, `displayName`, `identityMode`), licznik `revision` oraz deterministyczny skrót treści `contentHash` (`lib/crypto/sha256.ts`), a domyślne i importowane warstwy są chronione blokadą przed przypadkową edycją.
+- **Sesja edycji roboczej warstwy (`Edytuj -> Zatwierdź edycję / Odrzuć zmiany`):** rozpoczęcie edycji otwiera bufor roboczy w pamięci RAM dla wybranej warstwy bez nadpisywania `.geojson`; w trakcie sesji można przesuwać obiekty bezpośrednio na mapie (przeciągnięciem lub trybem wskazania nowego miejsca), dodawać i edytować punkty oraz miękko je dezaktywować lub przywracać (`status: active | inactive`). Kliknięcie `Zatwierdź edycję` dopisuje jeden spójny znacznik czasu do `createdAt`, `movedAt[]`, `deactivatedAt[]` oraz `lifecycleLog` i podbija rewizję warstwy.
+- **Statusy zmian i rezerwa `media/` w Drzewie Przestrzeni (`WorkspaceTreePanel`):** pliki warstw wyświetlają bieżący stan (`edycja robocza`, `zmodyfikowano`, `zsynchr.`), konfiguracje lokalne status `lokalnie`, a w katalogu operacji dodano przygotowany podfolder `media/` pod przyszłe załączniki foto z rekonesansu.
+
 ## [0.5.2] - 2026-12-01
 ### Zmieniono
 - **Linie wiodące drzewa i kłódki na osiach folderów:** rozwinięte foldery w Drzewie Przestrzeni wyświetlają ciągłe pionowe linie wiodące (`1px`), a ikony kłódki dla plików tylko do odczytu są osadzone bezpośrednio na linii wiodącej folderu nadrzędnego, dzięki czemu ikony i nazwy plików zachowują równą kolumnę wyrównania.

@@ -17,7 +17,20 @@
     "themeLabel": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "toggleTheme": "Switch light/dark theme"
+    "toggleTheme": "Switch light/dark theme",
+    "identityTitle": "User Profile",
+    "setUsernameShort": "Set username",
+    "identityDisplayName": "Your name / Callsign",
+    "identityPlaceholder": "e.g. M. Nowak / Recon-1",
+    "identityUid": "Local UID",
+    "identityModeLabel": "Verification mode",
+    "identityModes": {
+      "local_self_asserted": "Local (ready for central DB & Drive)",
+      "drive_directory_matched": "Matched via Drive directory",
+      "central_verified": "Centrally verified"
+    },
+    "identitySave": "Save name",
+    "identityFutureHint": "Works fully offline locally. Later phases can match your Google account or load your assigned profile after signing in to the central database with WebCrypto."
   },
   "tabs": {
     "visibility": "Visibility",
@@ -50,6 +63,7 @@
     "pickingObserverHint": "Click on the map to set the observation point",
     "pickingTargetHint": "Click anywhere on the map to compute LoS line and terrain profile",
     "pickingObjectHint": "Click on the map to place the new object",
+    "pickingMoveObjectHint": "Click new coordinates on the map for the selected object",
     "centerOnDefault": "Center area",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
@@ -116,7 +130,14 @@
     "checkLosFromActive": "Check LoS",
     "centerMap": "Center map",
     "empty": "No objects yet. Place the first point on the map.",
-    "groundElev": "Ground"
+    "groundElev": "Ground",
+    "moveOnMap": "Move on map",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "showInactive": "Show inactive",
+    "inactiveStatus": "inactive",
+    "createdAtLabel": "Created",
+    "movedCountLabel": "Moved"
   },
   "reports": {
     "sectionTitle": "Field Reports & Group Exchange",
@@ -185,8 +206,16 @@
     "objectsCount": "obj.",
     "lockedShort": "locked",
     "hiddenShort": "hidden",
+    "draftShort": "editing draft",
+    "editLayerBtn": "Edit",
+    "commitEditBtn": "Commit edit",
+    "discardEditBtn": "Discard",
+    "revisionPrefix": "rev.",
     "activeLayerLabel": "Target layer",
-    "lockedNotice": "The active layer is locked. Unlock it or switch to another layer in Layer Manager to add or edit objects.",
+    "editSessionBanner": "Active draft edit session",
+    "editSessionHint": "Drag objects on the map, update notes, or deactivate points. The .geojson file commits with a single timestamp when you click «Commit edit».",
+    "lockedNotice": "Layer is locked against accidental drags. Click «Edit» to open an edit session.",
+    "otherLayerEditingNotice": "Another layer currently has an open draft edit session. Commit or discard it before editing this layer.",
     "importSuccess": "GeoJSON layer imported.",
     "importError": "Invalid GeoJSON file (FeatureCollection required).",
     "cannotDeleteLast": "At least one working layer must remain."
@@ -214,7 +243,13 @@
     "copiedBtn": "Copied",
     "downloadFileBtn": "Download",
     "backToTreeBtn": "Back to tree",
-    "selectFileHint": "Select a file from the tree to inspect its live contents."
+    "selectFileHint": "Select a file from the tree to slide out its preview.",
+    "openPreviewHint": "Slide out file preview",
+    "closePreviewHint": "Collapse file preview",
+    "statusDraft": "editing",
+    "statusModified": "modified",
+    "statusSynced": "synced",
+    "statusLocal": "local"
   },
   "status": {
     "synced_hub": "Synced with Hub",

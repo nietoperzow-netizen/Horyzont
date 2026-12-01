@@ -14,6 +14,57 @@ export type DeliveryChannel =
 
 export type ElevationSourceMode = 'terrarium_live' | 'terrarium_cache' | 'synthetic_fallback';
 
+export type IdentityMode =
+  | 'local_self_asserted'
+  | 'drive_directory_matched'
+  | 'central_verified';
+
+export interface OperatorIdentity {
+  uid: string;
+  displayName: string;
+  identityMode: IdentityMode;
+  publicKeyFingerprint: string | null;
+  centralIssuerUrl: string | null;
+}
+
+export interface LayerAuthorSignature {
+  uid: string;
+  displayName: string;
+  identityMode: IdentityMode;
+  publicKeyFingerprint: string | null;
+  signature: string | null;
+}
+
+export type ObjectStatus = 'active' | 'inactive';
+
+export type ObjectLifecycleAction =
+  | 'created'
+  | 'moved'
+  | 'deactivated'
+  | 'reactivated'
+  | 'edited';
+
+export interface ObjectLifecycleEvent {
+  action: ObjectLifecycleAction;
+  at: string;
+  byUid: string;
+  byName: string;
+  coordinates?: [number, number]; // [lon, lat]
+}
+
+export interface PhotoAttachmentRef {
+  id: string;
+  fileName: string;
+  takenAt: string;
+  authorUid: string;
+  authorName: string;
+  captureLat: number | null;
+  captureLon: number | null;
+  captureAltM: number | null;
+  bearingDeg: number | null;
+  bearingSource: 'exif' | 'compass' | 'manual' | null;
+}
+
 export interface OperatorProfile {
   id: string;
   callsign: string;
@@ -27,6 +78,10 @@ export interface VectorLayer {
   fileName: string;
   visible: boolean;
   locked: boolean;
+  revision: number;
+  contentHash: string;
+  lastSyncedHash: string | null;
+  author: LayerAuthorSignature;
   updatedAt: string;
 }
 
@@ -41,7 +96,14 @@ export interface MapObject {
   heightOffsetM: number;
   notesMd: string;
   authorId: string;
+  authorName: string;
+  status: ObjectStatus;
+  createdAt: string;
   updatedAt: string;
+  movedAt: string[];
+  deactivatedAt: string[];
+  lifecycleLog: ObjectLifecycleEvent[];
+  attachments?: PhotoAttachmentRef[];
   syncStatus: SyncStatus;
 }
 
@@ -159,6 +221,7 @@ export interface AppStateBundle {
   activeLayerId: string;
   layers: VectorLayer[];
   activeOperatorId: string;
+  operatorIdentity: OperatorIdentity;
   networkMode: 'online_hub' | 'offgrid';
   activeChannel: DeliveryChannel;
   channelConfigs: ChannelConfig[];

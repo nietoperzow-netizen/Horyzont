@@ -7,9 +7,10 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Pencil,
   Plus,
+  RotateCcw,
   Trash2,
-  Unlock,
   Upload,
   X,
 } from 'lucide-react';
@@ -19,11 +20,14 @@ import type { MapObject, VectorLayer } from '@/lib/types/domain';
 interface FloatingLayerManagerProps {
   layers: VectorLayer[];
   activeLayerId: string;
+  editingLayerId: string | null;
   objects: MapObject[];
   onClose: () => void;
   onSelectActiveLayer: (layerId: string) => void;
   onToggleVisibility: (layerId: string) => void;
-  onToggleLock: (layerId: string) => void;
+  onStartEditLayer: (layerId: string) => void;
+  onCommitEditLayer: () => void;
+  onDiscardEditLayer: () => void;
   onCreateLayer: (name: string) => void;
   onImportGeoJson: (raw: string, fileName: string) => { ok: boolean };
   onExportLayer: (layerId: string) => void;
@@ -33,11 +37,14 @@ interface FloatingLayerManagerProps {
 export function FloatingLayerManager({
   layers,
   activeLayerId,
+  editingLayerId,
   objects,
   onClose,
   onSelectActiveLayer,
   onToggleVisibility,
-  onToggleLock,
+  onStartEditLayer,
+  onCommitEditLayer,
+  onDiscardEditLayer,
   onCreateLayer,
   onImportGeoJson,
   onExportLayer,
@@ -84,7 +91,7 @@ export function FloatingLayerManager({
     <aside
       aria-label={t('layers.title')}
       data-panel-id="floating_layer_manager"
-      className="absolute top-3 left-3 z-20 w-[340px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden"
+      className="absolute top-3 left-3 z-20 w-[355px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden"
     >
       {/* Header */}
       <header className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
@@ -162,13 +169,19 @@ export function FloatingLayerManager({
       <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--border-subtle)] bg-[var(--surface-primary)]">
         {layers.map((layer) => {
           const isActive = layer.id === activeLayerId;
+          const isEditingThis = layer.id === editingLayerId;
+          const anotherEditing = editingLayerId !== null && !isEditingThis;
           const count = objects.filter((o) => o.layerId === layer.id).length;
 
           return (
             <div
               key={layer.id}
               className={`p-3 space-y-2 transition-colors ${
-                isActive ? 'bg-[var(--canvas-bg)]' : ''
+                isEditingThis
+                  ? 'bg-[var(--canvas-bg)] border-l-2 border-l-[var(--status-clear)]'
+                  : isActive
+                    ? 'bg-[var(--canvas-bg)]'
+                    : ''
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -179,9 +192,12 @@ export function FloatingLayerManager({
                   className="min-w-0 flex-1 text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
+                    {!isEditingThis && layer.locked && (
+                      <Lock className="w-3 h-3 text-[var(--text-subtle)] shrink-0" />
+                    )}
                     <span
                       className={`text-[13px] truncate ${
-                        isActive
+                        isActive || isEditingThis
                           ? 'font-medium text-[var(--text-primary)]'
                           : 'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
                       }`}
@@ -194,22 +210,32 @@ export function FloatingLayerManager({
                       {count} {t('layers.objectsCount')}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="truncate max-w-[160px]">{layer.fileName}</span>
-                    {isActive && (
+                    <span className="truncate max-w-[140px]">{layer.fileName}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate max-w-[130px] text-[var(--text-secondary)]">
+                      {layer.author.displayName}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">
+                      {t('layers.revisionPrefix')}
+                      {layer.revision}
+                    </span>
+                    {isEditingThis ? (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="text-[var(--status-clear)] font-medium">
-                          {t('layers.activeTag')}
+                          {t('layers.draftShort')}
                         </span>
                       </>
-                    )}
-                    {layer.locked && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[var(--status-warning)]">
-                          {t('layers.lockedShort')}
-                        </span>
-                      </>
+                    ) : (
+                      isActive && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[var(--text-primary)] font-medium">
+                            {t('layers.activeTag')}
+                          </span>
+                        </>
+                      )
                     )}
                     {!layer.visible && (
                       <>
@@ -222,100 +248,116 @@ export function FloatingLayerManager({
               </div>
 
               {/* Layer Action Row */}
-              <div className="flex items-center justify-between gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onSelectActiveLayer(layer.id)}
-                  className={`min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                      : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                  }`}
-                >
-                  <Check className="w-3 h-3" />
-                  <span>
-                    {isActive ? t('layers.activeTag') : t('layers.setActiveBtn')}
-                  </span>
-                </button>
-
-                <div className="flex items-center gap-1">
+              {isEditingThis ? (
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => onToggleVisibility(layer.id)}
-                    title={
-                      layer.visible ? t('layers.hideLayer') : t('layers.showLayer')
-                    }
-                    aria-label={
-                      layer.visible ? t('layers.hideLayer') : t('layers.showLayer')
-                    }
-                    aria-pressed={layer.visible}
-                    className={`${actionBtnClass} ${
-                      layer.visible
-                        ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                        : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-subtle)] hover:text-[var(--text-primary)]'
-                    }`}
+                    onClick={onCommitEditLayer}
+                    className="flex-1 min-h-[40px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 cursor-pointer"
                   >
-                    {layer.visible ? (
-                      <Eye className="w-3.5 h-3.5" />
-                    ) : (
-                      <EyeOff className="w-3.5 h-3.5" />
-                    )}
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('layers.commitEditBtn')}</span>
                   </button>
-
                   <button
                     type="button"
-                    onClick={() => onToggleLock(layer.id)}
-                    title={
-                      layer.locked ? t('layers.unlockLayer') : t('layers.lockLayer')
-                    }
-                    aria-label={
-                      layer.locked ? t('layers.unlockLayer') : t('layers.lockLayer')
-                    }
-                    aria-pressed={layer.locked}
-                    className={`${actionBtnClass} ${
-                      layer.locked
-                        ? 'bg-[var(--canvas-bg)] border-[var(--status-warning)]/60 text-[var(--status-warning)]'
-                        : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                    }`}
+                    onClick={onDiscardEditLayer}
+                    className="min-h-[40px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
                   >
-                    {layer.locked ? (
-                      <Lock className="w-3.5 h-3.5" />
-                    ) : (
-                      <Unlock className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onExportLayer(layer.id)}
-                    title={t('layers.exportLayer')}
-                    aria-label={t('layers.exportLayer')}
-                    className={`${actionBtnClass} bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]`}
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const res = onDeleteLayer(layer.id);
-                      if (!res.ok) {
-                        setFeedback({
-                          kind: 'error',
-                          text: t('layers.cannotDeleteLast'),
-                        });
-                      } else {
-                        setFeedback(null);
-                      }
-                    }}
-                    title={t('layers.deleteLayer')}
-                    aria-label={t('layers.deleteLayer')}
-                    className={`${actionBtnClass} bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:border-[var(--status-blocked)]/50`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('layers.discardEditBtn')}</span>
                   </button>
                 </div>
-              </div>
+              ) : (
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onSelectActiveLayer(layer.id)}
+                      className={`min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                          : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                      }`}
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>
+                        {isActive ? t('layers.activeTag') : t('layers.setActiveBtn')}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={anotherEditing}
+                      onClick={() => onStartEditLayer(layer.id)}
+                      title={
+                        anotherEditing
+                          ? t('layers.otherLayerEditingNotice')
+                          : t('layers.editLayerBtn')
+                      }
+                      className="min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>{t('layers.editLayerBtn')}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onToggleVisibility(layer.id)}
+                      title={
+                        layer.visible ? t('layers.hideLayer') : t('layers.showLayer')
+                      }
+                      aria-label={
+                        layer.visible ? t('layers.hideLayer') : t('layers.showLayer')
+                      }
+                      aria-pressed={layer.visible}
+                      className={`${actionBtnClass} ${
+                        layer.visible
+                          ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                          : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-subtle)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {layer.visible ? (
+                        <Eye className="w-3.5 h-3.5" />
+                      ) : (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onExportLayer(layer.id)}
+                      title={t('layers.exportLayer')}
+                      aria-label={t('layers.exportLayer')}
+                      className={`${actionBtnClass} bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]`}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={anotherEditing}
+                      onClick={() => {
+                        const res = onDeleteLayer(layer.id);
+                        if (!res.ok) {
+                          setFeedback({
+                            kind: 'error',
+                            text: t('layers.cannotDeleteLast'),
+                          });
+                        } else {
+                          setFeedback(null);
+                        }
+                      }}
+                      title={t('layers.deleteLayer')}
+                      aria-label={t('layers.deleteLayer')}
+                      className={`${actionBtnClass} bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:border-[var(--status-blocked)]/50 disabled:opacity-40`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

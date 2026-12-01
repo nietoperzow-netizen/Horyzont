@@ -1,10 +1,40 @@
-import type { MapObject, MapObjectKind, VectorLayer } from '@/lib/types/domain';
+import { sha256HexSync } from '@/lib/crypto/sha256';
+import {
+  createDefaultOperatorIdentity,
+  toLayerAuthorSignature,
+} from '@/lib/identity/operatorIdentity';
+import type {
+  IdentityMode,
+  LayerAuthorSignature,
+  MapObject,
+  MapObjectKind,
+  ObjectLifecycleAction,
+  ObjectLifecycleEvent,
+  ObjectStatus,
+  OperatorIdentity,
+  PhotoAttachmentRef,
+  VectorLayer,
+} from '@/lib/types/domain';
 
 const VALID_KINDS = new Set<MapObjectKind>([
   'observation_post',
   'relay',
   'landmark',
   'hazard',
+]);
+
+const VALID_IDENTITY_MODES = new Set<IdentityMode>([
+  'local_self_asserted',
+  'drive_directory_matched',
+  'central_verified',
+]);
+
+const VALID_LIFECYCLE_ACTIONS = new Set<ObjectLifecycleAction>([
+  'created',
+  'moved',
+  'deactivated',
+  'reactivated',
+  'edited',
 ]);
 
 export function slugifyLayerFileName(name: string): string {
@@ -16,6 +46,45 @@ export function slugifyLayerFileName(name: string): string {
     .replace(/^-+|-+$/g, '');
   const base = normalized || 'layer';
   return base.endsWith('.geojson') ? base : `${base}.geojson`;
+}
+
+export function computeLayerContentHash(
+  layer: Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'author'>,
+  objects: MapObject[]
+): string {
+  const canonicalObjects = objects
+    .filter((o) => o.layerId === layer.id)
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((obj) => ({
+      id: obj.id,
+      kind: obj.kind,
+      name: obj.name,
+      lat: Number(obj.lat.toFixed(6)),
+      lon: Number(obj.lon.toFixed(6)),
+      groundElevationM: obj.groundElevationM,
+      heightOffsetM: obj.heightOffsetM,
+      notesMd: obj.notesMd,
+      authorId: obj.authorId,
+      authorName: obj.authorName,
+      status: obj.status,
+      createdAt: obj.createdAt,
+      updatedAt: obj.updatedAt,
+      movedAt: obj.movedAt,
+      deactivatedAt: obj.deactivatedAt,
+      lifecycleLog: obj.lifecycleLog,
+      attachments: obj.attachments ?? [],
+    }));
+
+  const payload = JSON.stringify({
+    id: layer.id,
+    name: layer.name,
+    fileName: layer.fileName,
+    authorUid: layer.author.uid,
+    objects: canonicalObjects,
+  });
+
+  return sha256HexSync(payload);
 }
 
 export function layerToGeoJson(
@@ -42,7 +111,16 @@ export function layerToGeoJson(
         heightOffsetM: obj.heightOffsetM,
         notesMd: obj.notesMd,
         authorId: obj.authorId,
+        authorName: obj.authorName,
+        status: obj.status,
+        createdAt: obj.createdAt,
         updatedAt: obj.updatedAt,
+        movedAt: obj.movedAt,
+        deactivatedAt: obj.deactivatedAt,
+        lifecycleLog: obj.lifecycleLog,
+        ...(obj.attachments && obj.attachments.length > 0
+          ? { attachments: obj.attachments }
+          : {}),
         syncStatus: obj.syncStatus,
       },
     })),
@@ -63,6 +141,9 @@ export function serializeLayerGeoJson(
         fileName: layer.fileName,
         visible: layer.visible,
         locked: layer.locked,
+        revision: layer.revision,
+        contentHash: layer.contentHash,
+        author: layer.author,
         updatedAt: layer.updatedAt,
       },
     },
@@ -71,7 +152,9 @@ export function serializeLayerGeoJson(
   );
 }
 
-function extractPointCoords(geometry: GeoJSON.Geometry | null | undefined): [number, number] | null {
+function extractPointCoords(
+  geometry: GeoJSON.Geometry | null | undefined
+): [number, number] | null {
   if (!geometry) return null;
   if (geometry.type === 'Point') {
     const [lon, lat] = geometry.coordinates;
@@ -102,23 +185,131 @@ function extractPointCoords(geometry: GeoJSON.Geometry | null | undefined): [num
   return null;
 }
 
+function parseAuthorSignature(
+  rawAuthor: unknown,
+  fallbackIdentity: OperatorIdentity
+): LayerAuthorSignature {
+  if (rawAuthor && typeof rawAuthor === 'object') {
+    const a = rawAuthor as Record<string, unknown>;
+    const uid =
+      typeof a.uid === 'string' && a.uid.trim()
+        ? a.uid.trim()
+        : fallbackIdentity.uid;
+    const displayName =
+      typeof a.displayName === 'string' && a.displayName.trim()
+        ? a.displayName.trim()
+        : fallbackIdentity.displayName;
+    const identityMode: IdentityMode =
+      typeof a.identityMode === 'string' &&
+      VALID_IDENTITY_MODES.has(a.identityMode as IdentityMode)
+        ? (a.identityMode as IdentityMode)
+        : 'local_self_asserted';
+    const publicKeyFingerprint =
+      typeof a.publicKeyFingerprint === 'string' ? a.publicKeyFingerprint : null;
+    const signature = typeof a.signature === 'string' ? a.signature : null;
+    return {
+      uid,
+      displayName,
+      identityMode,
+      publicKeyFingerprint,
+      signature,
+    };
+  }
+  return toLayerAuthorSignature(fallbackIdentity);
+}
+
+function parseStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+}
+
+function parseLifecycleLog(
+  raw: unknown,
+  fallbackAt: string,
+  fallbackUid: string,
+  fallbackName: string
+): ObjectLifecycleEvent[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return [
+      {
+        action: 'created',
+        at: fallbackAt,
+        byUid: fallbackUid,
+        byName: fallbackName,
+      },
+    ];
+  }
+  const parsed: ObjectLifecycleEvent[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const action: ObjectLifecycleAction =
+      typeof entry.action === 'string' &&
+      VALID_LIFECYCLE_ACTIONS.has(entry.action as ObjectLifecycleAction)
+        ? (entry.action as ObjectLifecycleAction)
+        : 'edited';
+    const at = typeof entry.at === 'string' && entry.at.trim() ? entry.at : fallbackAt;
+    const byUid =
+      typeof entry.byUid === 'string' && entry.byUid.trim() ? entry.byUid : fallbackUid;
+    const byName =
+      typeof entry.byName === 'string' && entry.byName.trim()
+        ? entry.byName
+        : fallbackName;
+    let coordinates: [number, number] | undefined;
+    if (
+      Array.isArray(entry.coordinates) &&
+      entry.coordinates.length >= 2 &&
+      typeof entry.coordinates[0] === 'number' &&
+      typeof entry.coordinates[1] === 'number'
+    ) {
+      coordinates = [entry.coordinates[0], entry.coordinates[1]];
+    }
+    parsed.push({
+      action,
+      at,
+      byUid,
+      byName,
+      ...(coordinates ? { coordinates } : {}),
+    });
+  }
+  return parsed.length > 0
+    ? parsed
+    : [
+        {
+          action: 'created',
+          at: fallbackAt,
+          byUid: fallbackUid,
+          byName: fallbackName,
+        },
+      ];
+}
+
 export interface ImportedGeoJsonLayerPayload {
   layerName: string;
   fileName: string;
   locked: boolean;
-  objects: Array<Omit<MapObject, 'layerId' | 'syncStatus' | 'authorId'>>;
+  revision: number;
+  contentHash: string | null;
+  author: LayerAuthorSignature;
+  objects: Array<Omit<MapObject, 'layerId' | 'syncStatus'>>;
 }
 
 export function parseGeoJsonToLayerImport(
   rawJson: string,
   fallbackFileName: string,
-  defaultAuthorId: string
-): ImportedGeoJsonLayerPayload & { authorId: string } {
+  fallbackIdentity?: OperatorIdentity
+): ImportedGeoJsonLayerPayload {
   const parsed = JSON.parse(rawJson) as Record<string, unknown>;
-  if (!parsed || typeof parsed !== 'object' || parsed.type !== 'FeatureCollection' || !Array.isArray(parsed.features)) {
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    parsed.type !== 'FeatureCollection' ||
+    !Array.isArray(parsed.features)
+  ) {
     throw new Error('Invalid GeoJSON FeatureCollection');
   }
 
+  const identity = fallbackIdentity ?? createDefaultOperatorIdentity();
   const meta =
     parsed.horizonLayer && typeof parsed.horizonLayer === 'object'
       ? (parsed.horizonLayer as Record<string, unknown>)
@@ -135,9 +326,22 @@ export function parseGeoJsonToLayerImport(
       ? slugifyLayerFileName(meta.fileName.trim())
       : slugifyLayerFileName(fallbackFileName);
 
-  const locked = Boolean(meta?.locked);
+  // Imported/shared layers default to locked (read-only until operator clicks Edit)
+  const locked = typeof meta?.locked === 'boolean' ? meta.locked : true;
+  const revision =
+    typeof meta?.revision === 'number' &&
+    Number.isFinite(meta.revision) &&
+    meta.revision >= 1
+      ? Math.floor(meta.revision)
+      : 1;
+  const author = parseAuthorSignature(meta?.author, identity);
+  const contentHash =
+    typeof meta?.contentHash === 'string' && meta.contentHash.trim()
+      ? meta.contentHash.trim()
+      : null;
+
   const now = new Date().toISOString();
-  const objects: Array<Omit<MapObject, 'layerId' | 'syncStatus' | 'authorId'>> = [];
+  const objects: Array<Omit<MapObject, 'layerId' | 'syncStatus'>> = [];
 
   parsed.features.forEach((rawFeat, idx) => {
     if (!rawFeat || typeof rawFeat !== 'object') return;
@@ -188,6 +392,34 @@ export function parseGeoJsonToLayerImport(
         ? props.updatedAt
         : now;
 
+    const createdAt =
+      typeof props.createdAt === 'string' && props.createdAt.trim()
+        ? props.createdAt
+        : updatedAt;
+
+    const authorId =
+      typeof props.authorId === 'string' && props.authorId.trim()
+        ? props.authorId.trim()
+        : author.uid;
+
+    const authorName =
+      typeof props.authorName === 'string' && props.authorName.trim()
+        ? props.authorName.trim()
+        : author.displayName;
+
+    const status: ObjectStatus = props.status === 'inactive' ? 'inactive' : 'active';
+    const movedAt = parseStringArray(props.movedAt);
+    const deactivatedAt = parseStringArray(props.deactivatedAt);
+    const lifecycleLog = parseLifecycleLog(
+      props.lifecycleLog,
+      createdAt,
+      authorId,
+      authorName
+    );
+    const attachments = Array.isArray(props.attachments)
+      ? (props.attachments as PhotoAttachmentRef[])
+      : undefined;
+
     objects.push({
       id,
       kind,
@@ -197,7 +429,15 @@ export function parseGeoJsonToLayerImport(
       groundElevationM,
       heightOffsetM,
       notesMd,
+      authorId,
+      authorName,
+      status,
+      createdAt,
       updatedAt,
+      movedAt,
+      deactivatedAt,
+      lifecycleLog,
+      ...(attachments && attachments.length > 0 ? { attachments } : {}),
     });
   });
 
@@ -205,7 +445,9 @@ export function parseGeoJsonToLayerImport(
     layerName,
     fileName,
     locked,
+    revision,
+    contentHash,
+    author,
     objects,
-    authorId: defaultAuthorId,
   };
 }

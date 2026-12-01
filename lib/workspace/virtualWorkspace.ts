@@ -18,6 +18,8 @@ export type WorkspaceFileRole =
   | 'note'
   | 'outbox';
 
+export type WorkspaceFileSyncStatus = 'draft' | 'modified' | 'synced' | 'local';
+
 export interface VirtualWorkspaceNode {
   id: string;
   name: string;
@@ -27,6 +29,7 @@ export interface VirtualWorkspaceNode {
   isActiveEditZone?: boolean;
   isEmpty?: boolean;
   metaLabel?: string;
+  syncStatus?: WorkspaceFileSyncStatus;
   role?: WorkspaceFileRole;
   mimeType?: string;
   content?: string;
@@ -42,6 +45,7 @@ export interface BuildVirtualWorkspaceParams {
   viewshedResult: ViewshedResult | null;
   connectedFolderName: string | null;
   lastDiskSyncAt: string | null;
+  editingLayerId: string | null;
 }
 
 export function buildVirtualWorkspaceTree({
@@ -53,6 +57,7 @@ export function buildVirtualWorkspaceTree({
   viewshedResult,
   connectedFolderName,
   lastDiskSyncAt,
+  editingLayerId,
 }: BuildVirtualWorkspaceParams): VirtualWorkspaceNode {
   const rootPrefix = `.${APP_BRAND.technicalId}`;
 
@@ -75,6 +80,7 @@ export function buildVirtualWorkspaceTree({
         activeOperationId: bundle.operationId,
         activeLayerId: bundle.activeLayerId,
         activeOperatorId: bundle.activeOperatorId,
+        operatorIdentity: bundle.operatorIdentity,
       },
       visibilityDefaults: {
         humanHeightM: bundle.visibilityConfig.observerHumanHeightM,
@@ -109,6 +115,7 @@ export function buildVirtualWorkspaceTree({
           properties: {
             activeOperationId: { type: 'string' },
             activeLayerId: { type: 'string' },
+            operatorIdentity: { type: 'object' },
           },
         },
       },
@@ -180,6 +187,13 @@ export function buildVirtualWorkspaceTree({
         file: `layers/${layer.fileName}`,
         visible: layer.visible,
         locked: layer.locked,
+        revision: layer.revision,
+        contentHash: layer.contentHash,
+        author: {
+          uid: layer.author.uid,
+          displayName: layer.author.displayName,
+          identityMode: layer.author.identityMode,
+        },
         featureCount: bundle.objects.filter((o) => o.layerId === layer.id).length,
       })),
     },
@@ -189,15 +203,23 @@ export function buildVirtualWorkspaceTree({
 
   const layerNodes: VirtualWorkspaceNode[] = bundle.layers.map((layer) => {
     const count = bundle.objects.filter((o) => o.layerId === layer.id).length;
+    const isDraftEditing = layer.id === editingLayerId;
+    const syncStatus: WorkspaceFileSyncStatus = isDraftEditing
+      ? 'draft'
+      : layer.lastSyncedHash && layer.lastSyncedHash === layer.contentHash
+        ? 'synced'
+        : 'modified';
+
     return {
       id: `file-layer-${layer.id}`,
       name: layer.fileName,
       path: `${rootPrefix}/operations/${bundle.operationId}/layers/${layer.fileName}`,
       kind: 'file',
-      readonly: layer.locked,
+      readonly: !isDraftEditing && layer.locked,
       role: 'layer',
       mimeType: 'application/geo+json',
       metaLabel: `${count}`,
+      syncStatus,
       content: serializeLayerGeoJson(layer, bundle.objects),
     };
   });
@@ -219,6 +241,7 @@ export function buildVirtualWorkspaceTree({
             kind: 'file',
             readonly: true,
             role: 'outbox',
+            syncStatus: 'local',
             mimeType: 'application/json',
             metaLabel: `${bundle.outbox.length}`,
             content: JSON.stringify(bundle.outbox, null, 2),
@@ -240,6 +263,7 @@ export function buildVirtualWorkspaceTree({
         kind: 'file',
         readonly: true,
         role: 'config',
+        syncStatus: 'local',
         mimeType: 'application/json',
         content: configJson,
       },
@@ -260,6 +284,7 @@ export function buildVirtualWorkspaceTree({
         kind: 'file',
         readonly: true,
         role: 'config',
+        syncStatus: 'local',
         mimeType: 'application/json',
         content: syncTargetsJson,
       },
@@ -355,6 +380,15 @@ export function buildVirtualWorkspaceTree({
                     content: operationalSummaryMd,
                   },
                 ],
+              },
+              {
+                id: 'dir-media',
+                name: 'media/',
+                path: `${rootPrefix}/operations/${bundle.operationId}/media/`,
+                kind: 'folder',
+                readonly: true,
+                isEmpty: true,
+                children: [],
               },
               {
                 id: 'dir-outbox',

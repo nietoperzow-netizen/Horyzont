@@ -1,4 +1,6 @@
 import { APP_VERSION } from '@/lib/version';
+import { computeLayerContentHash } from '@/lib/formats/geojsonLayer';
+import { createDefaultOperatorIdentity } from '@/lib/identity/operatorIdentity';
 import type {
   AppStateBundle,
   ChannelConfig,
@@ -54,25 +56,6 @@ export const DEFAULT_CHANNEL_CONFIGS: ChannelConfig[] = [
 export const DEFAULT_OPERATION_ID = 'beskid-sadecki';
 export const DEFAULT_OPERATION_NAME = 'Beskid Sądecki';
 
-export const DEFAULT_LAYERS: VectorLayer[] = [
-  {
-    id: 'layer-observation',
-    name: 'Obserwacja i łączność',
-    fileName: '01-obserwacja.geojson',
-    visible: true,
-    locked: false,
-    updatedAt: '2026-11-30T15:50:00.000Z',
-  },
-  {
-    id: 'layer-terrain-marks',
-    name: 'Orientacja i zagrożenia',
-    fileName: '02-orientacja.geojson',
-    visible: true,
-    locked: false,
-    updatedAt: '2026-11-30T15:50:00.000Z',
-  },
-];
-
 // Jaworzyna Krynicka / Beskid Sądecki ridge & valley terrain (49.4235 N, 20.9035 E)
 export const DEFAULT_OBJECTS: MapObject[] = [
   {
@@ -87,7 +70,20 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     notesMd:
       'Główny punkt obserwacyjny na grzbiecie. Dobra widoczność na dolinę północną i przełęcz.',
     authorId: 'OP-01',
+    authorName: 'OP-01 · Koordynator Hub',
+    status: 'active',
+    createdAt: '2026-11-30T15:10:00.000Z',
     updatedAt: '2026-11-30T15:10:00.000Z',
+    movedAt: [],
+    deactivatedAt: [],
+    lifecycleLog: [
+      {
+        action: 'created',
+        at: '2026-11-30T15:10:00.000Z',
+        byUid: 'usr-op01-local',
+        byName: 'OP-01 · Koordynator Hub',
+      },
+    ],
     syncStatus: 'synced_hub',
   },
   {
@@ -102,7 +98,20 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     notesMd:
       'Maszt przekaźnikowy z lokalnym Raspberry Pi i bramką pakietową LoRa/VHF.',
     authorId: 'OP-04',
+    authorName: 'OP-04 · Łączność LoRa',
+    status: 'active',
+    createdAt: '2026-11-30T15:15:00.000Z',
     updatedAt: '2026-11-30T15:15:00.000Z',
+    movedAt: [],
+    deactivatedAt: [],
+    lifecycleLog: [
+      {
+        action: 'created',
+        at: '2026-11-30T15:15:00.000Z',
+        byUid: 'usr-op04-local',
+        byName: 'OP-04 · Łączność LoRa',
+      },
+    ],
     syncStatus: 'synced_hub',
   },
   {
@@ -116,7 +125,20 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     heightOffsetM: 0,
     notesMd: 'Punkt orientacyjny na skrzyżowaniu dróg leśnych w dolinie.',
     authorId: 'OP-02',
+    authorName: 'OP-02 · Obserwator Alfa',
+    status: 'active',
+    createdAt: '2026-11-30T15:20:00.000Z',
     updatedAt: '2026-11-30T15:20:00.000Z',
+    movedAt: [],
+    deactivatedAt: [],
+    lifecycleLog: [
+      {
+        action: 'created',
+        at: '2026-11-30T15:20:00.000Z',
+        byUid: 'usr-op02-local',
+        byName: 'OP-02 · Obserwator Alfa',
+      },
+    ],
     syncStatus: 'synced_hub',
   },
   {
@@ -130,8 +152,68 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     heightOffsetM: 0,
     notesMd: 'Głębokie obniżenie terenu bez bezpośredniej widoczności z PO-1.',
     authorId: 'OP-03',
+    authorName: 'OP-03 · Obserwator Bravo',
+    status: 'active',
+    createdAt: '2026-11-30T15:24:00.000Z',
     updatedAt: '2026-11-30T15:24:00.000Z',
+    movedAt: [],
+    deactivatedAt: [],
+    lifecycleLog: [
+      {
+        action: 'created',
+        at: '2026-11-30T15:24:00.000Z',
+        byUid: 'usr-op03-local',
+        byName: 'OP-03 · Obserwator Bravo',
+      },
+    ],
     syncStatus: 'synced_hub',
+  },
+];
+
+const SEED_LAYER_OBSERVATION_META = {
+  id: 'layer-observation',
+  name: 'Obserwacja i łączność',
+  fileName: '01-obserwacja.geojson',
+  author: {
+    uid: 'usr-op01-local',
+    displayName: 'OP-01 · Koordynator Hub',
+    identityMode: 'local_self_asserted' as const,
+    publicKeyFingerprint: null,
+    signature: null,
+  },
+};
+
+const SEED_LAYER_TERRAIN_META = {
+  id: 'layer-terrain-marks',
+  name: 'Orientacja i zagrożenia',
+  fileName: '02-orientacja.geojson',
+  author: {
+    uid: 'usr-op02-local',
+    displayName: 'OP-02 · Obserwator Alfa',
+    identityMode: 'local_self_asserted' as const,
+    publicKeyFingerprint: null,
+    signature: null,
+  },
+};
+
+export const DEFAULT_LAYERS: VectorLayer[] = [
+  {
+    ...SEED_LAYER_OBSERVATION_META,
+    visible: true,
+    locked: true,
+    revision: 1,
+    contentHash: computeLayerContentHash(SEED_LAYER_OBSERVATION_META, DEFAULT_OBJECTS),
+    lastSyncedHash: null,
+    updatedAt: '2026-11-30T15:50:00.000Z',
+  },
+  {
+    ...SEED_LAYER_TERRAIN_META,
+    visible: true,
+    locked: true,
+    revision: 1,
+    contentHash: computeLayerContentHash(SEED_LAYER_TERRAIN_META, DEFAULT_OBJECTS),
+    lastSyncedHash: null,
+    updatedAt: '2026-11-30T15:50:00.000Z',
   },
 ];
 
@@ -199,6 +281,7 @@ export function createDefaultStateBundle(): AppStateBundle {
     activeLayerId: DEFAULT_LAYERS[0].id,
     layers: DEFAULT_LAYERS,
     activeOperatorId: 'OP-01',
+    operatorIdentity: createDefaultOperatorIdentity(),
     networkMode: 'online_hub',
     activeChannel: 'hub_custom',
     channelConfigs: DEFAULT_CHANNEL_CONFIGS,
