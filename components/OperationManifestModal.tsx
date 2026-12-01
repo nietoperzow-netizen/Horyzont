@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Check, FolderCog, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import {
+  FIXED_LAYER_FILENAME_SCHEMA,
   normalizeOperationManifest,
 } from '@/lib/operation/operationManifest';
 import { slugifyIdentityToken } from '@/lib/identity/operatorIdentity';
@@ -55,11 +56,11 @@ function OperationManifestModalContent({
   const { t } = useI18n();
   const [operationId, setOperationId] = useState(manifest.operationId);
   const [operationName, setOperationName] = useState(manifest.name);
-  const [categoriesText, setCategoriesText] = useState(
-    manifest.categories.join(', ')
+  const [layerCatsText, setLayerCatsText] = useState(
+    manifest.layerCats.join(', ')
   );
-  const [teams, setTeams] = useState<OperationTeamDefinition[]>(() =>
-    manifest.teams.map((item) => ({ ...item }))
+  const [opTeams, setOpTeams] = useState<OperationTeamDefinition[]>(() =>
+    manifest.opTeams.map((item) => ({ ...item }))
   );
   const [importFeedback, setImportFeedback] = useState<{
     kind: 'success' | 'error';
@@ -71,32 +72,31 @@ function OperationManifestModalContent({
     idx: number,
     patch: Partial<OperationTeamDefinition>
   ) => {
-    setTeams((prev) =>
-      prev.map((team, i) => (i === idx ? { ...team, ...patch } : team))
+    setOpTeams((prev) =>
+      prev.map((opTeam, i) => (i === idx ? { ...opTeam, ...patch } : opTeam))
     );
   };
 
   const handleAddTeam = () => {
-    const nextIdx = teams.length + 1;
-    const nextId = `team-${nextIdx}`;
-    setTeams((prev) => [
+    const nextIdx = opTeams.length + 1;
+    const nextId = `op-team-${nextIdx}`;
+    setOpTeams((prev) => [
       ...prev,
       {
         id: nextId,
         name: `Zespół ${nextIdx}`,
-        parentTeamId: prev[0]?.id ?? null,
+        parentOpTeamId: prev[0]?.id ?? null,
         folder: `layers/${nextId}`,
         mediaFolder: `media/${nextId}`,
-        namingPattern: manifest.defaultNamingPattern || '{userId}_{category}.geojson',
         uploadPolicy: 'owner_within_team',
-        allowedCategories: manifest.categories,
+        allowedLayerCats: manifest.layerCats,
       },
     ]);
   };
 
   const handleRemoveTeam = (idx: number) => {
-    if (teams.length <= 1) return;
-    setTeams((prev) => prev.filter((_, i) => i !== idx));
+    if (opTeams.length <= 1) return;
+    setOpTeams((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleImportManifestFile = async (
@@ -114,8 +114,8 @@ function OperationManifestModalContent({
       );
       setOperationId(normalized.operationId);
       setOperationName(normalized.name);
-      setCategoriesText(normalized.categories.join(', '));
-      setTeams(normalized.teams);
+      setLayerCatsText(normalized.layerCats.join(', '));
+      setOpTeams(normalized.opTeams);
       setImportFeedback({
         kind: 'success',
         text: t('workspace.hqImportSuccess'),
@@ -132,7 +132,7 @@ function OperationManifestModalContent({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedCategories = categoriesText
+    const parsedLayerCats = layerCatsText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
@@ -143,10 +143,9 @@ function OperationManifestModalContent({
         operationId: slugifyIdentityToken(operationId, manifest.operationId),
         name: operationName.trim() || manifest.name,
         baselineImmutable: true,
-        defaultNamingPattern: manifest.defaultNamingPattern,
-        categories:
-          parsedCategories.length > 0 ? parsedCategories : manifest.categories,
-        teams,
+        layerCats:
+          parsedLayerCats.length > 0 ? parsedLayerCats : manifest.layerCats,
+        opTeams,
         roster: manifest.roster,
       },
       manifest.operationId,
@@ -195,12 +194,18 @@ function OperationManifestModalContent({
         {/* Body */}
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
-            {/* Import bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-              <p className="text-[11px] font-mono text-[var(--text-muted)]">
-                {t('workspace.hqNamingPatternHint')}
-              </p>
-              <div className="flex items-center gap-2">
+            {/* Fixed Filename Schema + Import bar */}
+            <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+              <div className="space-y-0.5 min-w-0">
+                <div className="text-[11px] font-mono text-[var(--text-primary)]">
+                  {t('workspace.hqFixedFileSchemaLabel')}:{' '}
+                  <span className="font-medium">{FIXED_LAYER_FILENAME_SCHEMA}</span>
+                </div>
+                <p className="text-[11px] font-mono text-[var(--text-muted)] leading-snug">
+                  {t('workspace.hqFixedFileSchemaHint')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -264,17 +269,17 @@ function OperationManifestModalContent({
               </span>
               <input
                 type="text"
-                value={categoriesText}
-                onChange={(e) => setCategoriesText(e.target.value)}
+                value={layerCatsText}
+                onChange={(e) => setLayerCatsText(e.target.value)}
                 className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
               />
             </label>
 
-            {/* Teams */}
+            {/* Operation Teams */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)]">
-                  {t('workspace.hqTeamsTitle')} ({teams.length})
+                  {t('workspace.hqTeamsTitle')} ({opTeams.length})
                 </span>
                 <button
                   type="button"
@@ -287,9 +292,9 @@ function OperationManifestModalContent({
               </div>
 
               <div className="space-y-2.5">
-                {teams.map((team, idx) => (
+                {opTeams.map((opTeam, idx) => (
                   <div
-                    key={`${team.id}-${idx}`}
+                    key={`${opTeam.id}-${idx}`}
                     className="p-3 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] space-y-2.5"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -299,7 +304,7 @@ function OperationManifestModalContent({
                         </span>
                         <input
                           type="text"
-                          value={team.id}
+                          value={opTeam.id}
                           onChange={(e) =>
                             handleTeamChange(idx, { id: e.target.value })
                           }
@@ -313,7 +318,7 @@ function OperationManifestModalContent({
                         </span>
                         <input
                           type="text"
-                          value={team.name}
+                          value={opTeam.name}
                           onChange={(e) =>
                             handleTeamChange(idx, { name: e.target.value })
                           }
@@ -326,17 +331,17 @@ function OperationManifestModalContent({
                           {t('workspace.hqParentTeam')}
                         </span>
                         <select
-                          value={team.parentTeamId ?? ''}
+                          value={opTeam.parentOpTeamId ?? ''}
                           onChange={(e) =>
                             handleTeamChange(idx, {
-                              parentTeamId: e.target.value || null,
+                              parentOpTeamId: e.target.value || null,
                             })
                           }
                           className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                         >
                           <option value="">{t('workspace.hqNoParent')}</option>
-                          {teams
-                            .filter((other) => other.id !== team.id)
+                          {opTeams
+                            .filter((other) => other.id !== opTeam.id)
                             .map((other) => (
                               <option key={other.id} value={other.id}>
                                 {other.name} ({other.id})
@@ -353,7 +358,7 @@ function OperationManifestModalContent({
                         </span>
                         <input
                           type="text"
-                          value={team.folder}
+                          value={opTeam.folder}
                           onChange={(e) =>
                             handleTeamChange(idx, { folder: e.target.value })
                           }
@@ -367,7 +372,7 @@ function OperationManifestModalContent({
                         </span>
                         <input
                           type="text"
-                          value={team.mediaFolder}
+                          value={opTeam.mediaFolder}
                           onChange={(e) =>
                             handleTeamChange(idx, { mediaFolder: e.target.value })
                           }
@@ -376,27 +381,13 @@ function OperationManifestModalContent({
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px_auto] gap-2 items-end">
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {t('workspace.hqNamingPattern')}
-                        </span>
-                        <input
-                          type="text"
-                          value={team.namingPattern}
-                          onChange={(e) =>
-                            handleTeamChange(idx, { namingPattern: e.target.value })
-                          }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                        />
-                      </label>
-
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
                       <label className="space-y-1">
                         <span className="text-[10px] font-mono text-[var(--text-muted)]">
                           {t('workspace.hqPolicyLabel')}
                         </span>
                         <select
-                          value={team.uploadPolicy}
+                          value={opTeam.uploadPolicy}
                           onChange={(e) =>
                             handleTeamChange(idx, {
                               uploadPolicy: e.target
@@ -416,7 +407,7 @@ function OperationManifestModalContent({
 
                       <button
                         type="button"
-                        disabled={teams.length <= 1}
+                        disabled={opTeams.length <= 1}
                         onClick={() => handleRemoveTeam(idx)}
                         title={t('workspace.hqRemoveTeam')}
                         aria-label={t('workspace.hqRemoveTeam')}

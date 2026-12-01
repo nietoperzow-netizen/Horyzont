@@ -41,15 +41,14 @@ export function slugifyLayerFileName(name: string): string {
   const normalized = name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]+/g, '-')
+    .replace(/[^A-Za-z0-9_.-]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const base = normalized || 'layer';
-  return base.endsWith('.geojson') ? base : `${base}.geojson`;
+  return base.toLowerCase().endsWith('.geojson') ? base : `${base}.geojson`;
 }
 
 export function computeLayerContentHash(
-  layer: Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'author' | 'immutable' | 'teamId'>,
+  layer: Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'author' | 'immutable' | 'opTeamId'>,
   objects: MapObject[]
 ): string {
   const canonicalObjects = objects
@@ -81,7 +80,7 @@ export function computeLayerContentHash(
     name: layer.name,
     fileName: layer.fileName,
     immutable: Boolean(layer.immutable),
-    teamId: layer.teamId ?? null,
+    opTeamId: layer.opTeamId ?? null,
     authorUid: layer.author.uid,
     objects: canonicalObjects,
   });
@@ -141,8 +140,8 @@ export function serializeLayerGeoJson(
         id: layer.id,
         fileName: layer.fileName,
         ...(layer.relativePath ? { relativePath: layer.relativePath } : {}),
-        ...(layer.teamId ? { teamId: layer.teamId } : {}),
-        ...(layer.category ? { category: layer.category } : {}),
+        ...(layer.opTeamId ? { opTeamId: layer.opTeamId } : {}),
+        ...(layer.layerCat ? { layerCat: layer.layerCat } : {}),
         immutable: Boolean(layer.immutable),
         revision: layer.revision,
         contentHash: layer.contentHash,
@@ -201,7 +200,7 @@ function parseAuthorSignature(
     const displayName =
       typeof a.displayName === 'string' && a.displayName.trim()
         ? a.displayName.trim()
-        : fallbackIdentity.displayName || uid;
+        : fallbackIdentity.displayName.trim() || 'user';
     const identityMode: IdentityMode =
       typeof a.identityMode === 'string' &&
       VALID_IDENTITY_MODES.has(a.identityMode as IdentityMode)
@@ -291,8 +290,8 @@ export interface ImportedGeoJsonLayerPayload {
   layerName: string;
   fileName: string;
   relativePath?: string;
-  teamId?: string;
-  category?: string;
+  opTeamId?: string;
+  layerCat?: string;
   immutable: boolean;
   locked: boolean;
   revision: number;
@@ -338,14 +337,18 @@ export function parseGeoJsonToLayerImport(
     meta && typeof meta.relativePath === 'string' && meta.relativePath.trim()
       ? meta.relativePath.trim()
       : fallbackRelativePath;
-  const teamId =
-    meta && typeof meta.teamId === 'string' && meta.teamId.trim()
-      ? meta.teamId.trim()
-      : undefined;
-  const category =
-    meta && typeof meta.category === 'string' && meta.category.trim()
-      ? meta.category.trim()
-      : undefined;
+  const opTeamId =
+    meta && typeof meta.opTeamId === 'string' && meta.opTeamId.trim()
+      ? meta.opTeamId.trim()
+      : meta && typeof meta.teamId === 'string' && meta.teamId.trim()
+        ? meta.teamId.trim()
+        : undefined;
+  const layerCat =
+    meta && typeof meta.layerCat === 'string' && meta.layerCat.trim()
+      ? meta.layerCat.trim()
+      : meta && typeof meta.category === 'string' && meta.category.trim()
+        ? meta.category.trim()
+        : undefined;
   const immutable =
     typeof meta?.immutable === 'boolean'
       ? meta.immutable
@@ -470,8 +473,8 @@ export function parseGeoJsonToLayerImport(
     layerName,
     fileName,
     relativePath,
-    teamId,
-    category,
+    opTeamId,
+    layerCat,
     immutable,
     locked,
     revision,

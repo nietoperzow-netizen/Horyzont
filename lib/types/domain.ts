@@ -22,7 +22,7 @@ export type IdentityMode =
 export interface OperatorIdentity {
   uid: string;
   displayName: string;
-  teamId: string;
+  opTeamId: string;
   identityMode: IdentityMode;
   publicKeyFingerprint: string | null;
   centralIssuerUrl: string | null;
@@ -33,18 +33,17 @@ export type OperationTeamUploadPolicy = 'immutable' | 'owner_within_team';
 export interface OperationTeamDefinition {
   id: string;
   name: string;
-  parentTeamId: string | null;
+  parentOpTeamId: string | null;
   folder: string;
   mediaFolder: string;
-  namingPattern: string;
   uploadPolicy: OperationTeamUploadPolicy;
-  allowedCategories: string[];
+  allowedLayerCats: string[];
 }
 
 export interface OperationRosterEntry {
   userId: string;
-  displayName: string;
-  teamId: string;
+  userName: string;
+  opTeamId: string;
 }
 
 export interface OperationManifest {
@@ -52,9 +51,8 @@ export interface OperationManifest {
   operationId: string;
   name: string;
   baselineImmutable: boolean;
-  defaultNamingPattern: string;
-  categories: string[];
-  teams: OperationTeamDefinition[];
+  layerCats: string[];
+  opTeams: OperationTeamDefinition[];
   roster?: OperationRosterEntry[];
 }
 
@@ -108,8 +106,8 @@ export interface VectorLayer {
   name: string;
   fileName: string;
   relativePath?: string;
-  teamId?: string;
-  category?: string;
+  opTeamId?: string;
+  layerCat?: string;
   immutable?: boolean;
   visible: boolean;
   locked: boolean;

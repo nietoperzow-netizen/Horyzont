@@ -4,6 +4,7 @@ import type { UiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { serializeLayerGeoJson } from '@/lib/formats/geojsonLayer';
 import { generateOperationalMarkdown } from '@/lib/formats/markdownGenerator';
 import {
+  FIXED_LAYER_FILENAME_SCHEMA,
   getLayerEditPermission,
   getLayerSyncDirection,
   normalizeManifestFolderPath,
@@ -40,7 +41,7 @@ export interface VirtualWorkspaceNode {
   readonly: boolean;
   immutable?: boolean;
   syncDirection?: LayerSyncDirection;
-  teamId?: string;
+  opTeamId?: string;
   isActiveEditZone?: boolean;
   isEmpty?: boolean;
   metaLabel?: string;
@@ -92,7 +93,7 @@ function buildLayerFileNode(
     readonly: !perm.editable || !isDraftEditing,
     immutable: Boolean(layer.immutable),
     syncDirection,
-    teamId: layer.teamId,
+    opTeamId: layer.opTeamId,
     role: 'layer',
     mimeType: 'application/geo+json',
     metaLabel: `${count}`,
@@ -237,9 +238,9 @@ export function buildVirtualWorkspaceTree({
       operationId: manifest.operationId,
       name: manifest.name,
       baselineImmutable: manifest.baselineImmutable,
-      defaultNamingPattern: manifest.defaultNamingPattern,
-      categories: manifest.categories,
-      teams: manifest.teams,
+      fixedLayerFilenameSchema: FIXED_LAYER_FILENAME_SCHEMA,
+      layerCats: manifest.layerCats,
+      opTeams: manifest.opTeams,
       ...(manifest.roster && manifest.roster.length > 0
         ? { roster: manifest.roster }
         : {}),
@@ -252,8 +253,8 @@ export function buildVirtualWorkspaceTree({
         id: layer.id,
         name: layer.name,
         file: resolveLayerRelativePath(layer, manifest),
-        teamId: layer.teamId ?? null,
-        category: layer.category ?? null,
+        opTeamId: layer.opTeamId ?? null,
+        layerCat: layer.layerCat ?? null,
         immutable: Boolean(layer.immutable),
         revision: layer.revision,
         contentHash: layer.contentHash,
@@ -269,7 +270,7 @@ export function buildVirtualWorkspaceTree({
     2
   );
 
-  // Build dynamic team folders under layers/ driven by operation.json manifest
+  // Build dynamic opTeam folders under layers/ driven by operation.json manifest
   const layersFolderMap = new Map<
     string,
     {
@@ -277,27 +278,27 @@ export function buildVirtualWorkspaceTree({
       folderName: string;
       readonly: boolean;
       immutable: boolean;
-      teamId?: string;
+      opTeamId?: string;
       syncDirection: LayerSyncDirection;
       children: VirtualWorkspaceNode[];
     }
   >();
 
-  for (const team of manifest.teams) {
-    const folderRel = normalizeManifestFolderPath(team.folder, 'layers', team.id);
+  for (const opTeam of manifest.opTeams) {
+    const folderRel = normalizeManifestFolderPath(opTeam.folder, 'layers', opTeam.id);
     const subName = folderRel.startsWith('layers/')
       ? folderRel.slice('layers/'.length)
       : folderRel;
-    const isImmutable = team.uploadPolicy === 'immutable';
-    const isUserTeam = !isImmutable && team.id === bundle.operatorIdentity.teamId;
+    const isImmutable = opTeam.uploadPolicy === 'immutable';
+    const isUserOpTeam = !isImmutable && opTeam.id === bundle.operatorIdentity.opTeamId;
 
     layersFolderMap.set(folderRel, {
       folderRel,
       folderName: `${subName}/`,
-      readonly: !isUserTeam,
+      readonly: !isUserOpTeam,
       immutable: isImmutable,
-      teamId: team.id,
-      syncDirection: isUserTeam ? 'upload' : 'download',
+      opTeamId: opTeam.id,
+      syncDirection: isUserOpTeam ? 'upload' : 'download',
       children: [],
     });
   }
@@ -326,15 +327,15 @@ export function buildVirtualWorkspaceTree({
           ? parentFolderRel.slice('layers/'.length)
           : parentFolderRel;
         const isImmutable = Boolean(layer.immutable) || subName === '_hq';
-        const isUserTeam =
-          !isImmutable && layer.teamId === bundle.operatorIdentity.teamId;
+        const isUserOpTeam =
+          !isImmutable && layer.opTeamId === bundle.operatorIdentity.opTeamId;
         bucket = {
           folderRel: parentFolderRel,
           folderName: `${subName}/`,
-          readonly: !isUserTeam,
+          readonly: !isUserOpTeam,
           immutable: isImmutable,
-          teamId: layer.teamId,
-          syncDirection: isUserTeam ? 'upload' : 'download',
+          opTeamId: layer.opTeamId,
+          syncDirection: isUserOpTeam ? 'upload' : 'download',
           children: [],
         };
         layersFolderMap.set(parentFolderRel, bucket);
@@ -352,7 +353,7 @@ export function buildVirtualWorkspaceTree({
       readonly: bucket.readonly,
       immutable: bucket.immutable,
       syncDirection: bucket.syncDirection,
-      teamId: bucket.teamId,
+      opTeamId: bucket.opTeamId,
       isEmpty: bucket.children.length === 0,
       metaLabel:
         bucket.children.length > 0 ? `${bucket.children.length}` : undefined,
@@ -361,23 +362,23 @@ export function buildVirtualWorkspaceTree({
     ...rootLayerFiles,
   ];
 
-  // Dynamic media/ subfolders driven by manifest.teams
-  const mediaFolderNodes: VirtualWorkspaceNode[] = manifest.teams.map((team) => {
-    const mediaRel = normalizeManifestFolderPath(team.mediaFolder, 'media', team.id);
+  // Dynamic media/ subfolders driven by manifest.opTeams
+  const mediaFolderNodes: VirtualWorkspaceNode[] = manifest.opTeams.map((opTeam) => {
+    const mediaRel = normalizeManifestFolderPath(opTeam.mediaFolder, 'media', opTeam.id);
     const subName = mediaRel.startsWith('media/')
       ? mediaRel.slice('media/'.length)
       : mediaRel;
-    const isImmutable = team.uploadPolicy === 'immutable';
-    const isUserTeam = !isImmutable && team.id === bundle.operatorIdentity.teamId;
+    const isImmutable = opTeam.uploadPolicy === 'immutable';
+    const isUserOpTeam = !isImmutable && opTeam.id === bundle.operatorIdentity.opTeamId;
     return {
-      id: `dir-media-${team.id}`,
+      id: `dir-media-${opTeam.id}`,
       name: `${subName}/`,
       path: `${operationPrefix}${mediaRel}/`,
       kind: 'folder',
-      readonly: !isUserTeam,
+      readonly: !isUserOpTeam,
       immutable: isImmutable,
-      syncDirection: isUserTeam ? 'upload' : 'download',
-      teamId: team.id,
+      syncDirection: isUserOpTeam ? 'upload' : 'download',
+      opTeamId: opTeam.id,
       isEmpty: true,
       children: [],
     };

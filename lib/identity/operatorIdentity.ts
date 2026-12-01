@@ -1,27 +1,43 @@
 import type { LayerAuthorSignature, OperatorIdentity } from '@/lib/types/domain';
 
-export function slugifyIdentityToken(
+export function sanitizeFilenameSegment(
   value: string,
-  fallback = 'operator'
+  fallback: string,
+  lowercase = false
 ): string {
   const normalized = value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/[^A-Za-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return normalized || fallback;
+  const result = lowercase ? normalized.toLowerCase() : normalized;
+  return result || fallback;
+}
+
+export function slugifyIdentityToken(
+  value: string,
+  fallback = 'operator'
+): string {
+  return sanitizeFilenameSegment(value, fallback, true);
 }
 
 export function normalizeUserId(value: string, fallback = 'usr-local-01'): string {
-  return slugifyIdentityToken(value, fallback);
+  return sanitizeFilenameSegment(value, fallback, false);
+}
+
+export function resolveFilenameUserName(
+  identity: Pick<OperatorIdentity, 'displayName'>
+): string {
+  const trimmed = identity.displayName.trim();
+  if (!trimmed) return 'user';
+  return sanitizeFilenameSegment(trimmed, 'user', false);
 }
 
 export function createDefaultOperatorIdentity(): OperatorIdentity {
   return {
     uid: 'usr-local-01',
     displayName: '',
-    teamId: 'zwiad',
+    opTeamId: 'zwiad',
     identityMode: 'local_self_asserted',
     publicKeyFingerprint: null,
     centralIssuerUrl: null,
@@ -36,7 +52,7 @@ export function generateLocalOperatorUid(): string {
 }
 
 export function resolveOperatorDisplayName(identity: OperatorIdentity): string {
-  return identity.displayName.trim() || identity.uid || 'Operator';
+  return identity.displayName.trim() || 'user';
 }
 
 export function toLayerAuthorSignature(

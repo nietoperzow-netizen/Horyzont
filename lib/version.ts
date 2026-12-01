@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.7.2';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.7.2',
+    date: '2026-12-01',
+    summaryPl:
+      'Ustalono jeden stały, nieedytowalny przez HQ schemat nazw plików warstw {userName}_{userId}_{layerCat}.geojson (z automatycznym podstawieniem „user” przy pustym userName, np. user_Eagle-052234_media.geojson), ujednolicono nazewnictwo schematu (userName, userId, layerCat, opTeam/opTeams) z zachowaniem kompatybilności wstecznej oraz dodano możliwość wpisania własnej kategorii warstwy (layerCat) podczas tworzenia nowej warstwy.',
+    summaryEn:
+      'Enforced a single fixed, non-HQ-editable layer filename schema {userName}_{userId}_{layerCat}.geojson (substituting "user" when userName is empty, e.g. user_Eagle-052234_media.geojson), standardized schema naming (userName, userId, layerCat, opTeam/opTeams) with backward-compatible import fallbacks, and added custom layerCat entry when creating new layers.',
+  },
+  {
+    version: '0.7.1',
+    date: '2026-12-01',
+    summaryPl:
+      'Utworzono plik backlog.md i zapisano w nim planowany uproszczony graficzny edytor/schemat budowania zespołów i ich zależności (do wdrożenia dopiero po pełnym uruchomieniu synchronizacji i map).',
+    summaryEn:
+      'Created backlog.md documenting the planned simplified visual team and dependency schema editor (scheduled strictly after synchronization and map layers are operational).',
+  },
   {
     version: '0.7.0',
     date: '2026-12-01',

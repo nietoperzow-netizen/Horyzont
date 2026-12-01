@@ -21,7 +21,7 @@ import {
   getLayerEditPermission,
   getLayerSyncDirection,
   resolveLayerRelativePath,
-  resolveOperatorTeam,
+  resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import type {
   MapObject,
@@ -43,11 +43,13 @@ interface FloatingLayerManagerProps {
   onStartEditLayer: (layerId: string) => void;
   onCommitEditLayer: () => void;
   onDiscardEditLayer: () => void;
-  onCreateLayer: (name: string, category?: string) => void;
+  onCreateLayer: (name: string, layerCat: string) => void;
   onImportGeoJson: (raw: string, fileName: string) => { ok: boolean };
   onExportLayer: (layerId: string) => void;
   onDeleteLayer: (layerId: string) => { ok: boolean };
 }
+
+const CUSTOM_LAYER_CAT_VALUE = '__custom__';
 
 export function FloatingLayerManager({
   layers,
@@ -68,27 +70,37 @@ export function FloatingLayerManager({
   onDeleteLayer,
 }: FloatingLayerManagerProps) {
   const { t } = useI18n();
-  const userTeam = useMemo(
-    () => resolveOperatorTeam(operationManifest, operatorIdentity.teamId),
-    [operationManifest, operatorIdentity.teamId]
+  const userOpTeam = useMemo(
+    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
+    [operationManifest, operatorIdentity.opTeamId]
   );
-  const categoryOptions = useMemo(
+  const layerCatOptions = useMemo(
     () =>
-      userTeam.allowedCategories.length > 0
-        ? userTeam.allowedCategories
-        : operationManifest.categories,
-    [operationManifest.categories, userTeam.allowedCategories]
+      userOpTeam.allowedLayerCats.length > 0
+        ? userOpTeam.allowedLayerCats
+        : operationManifest.layerCats,
+    [operationManifest.layerCats, userOpTeam.allowedLayerCats]
   );
 
-  const [selectedCategory, setSelectedCategory] = useState(
-    categoryOptions[0] ?? 'obserwacja'
+  const [selectedLayerCat, setSelectedLayerCat] = useState(
+    layerCatOptions[0] ?? 'obserwacja'
   );
+  const [customLayerCat, setCustomLayerCat] = useState('');
   const [newLayerName, setNewLayerName] = useState('');
   const [feedback, setFeedback] = useState<{
     kind: 'success' | 'error';
     text: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isCustomCatMode = selectedLayerCat === CUSTOM_LAYER_CAT_VALUE;
+  const activeSelectValue =
+    isCustomCatMode || layerCatOptions.includes(selectedLayerCat)
+      ? selectedLayerCat
+      : (layerCatOptions[0] ?? 'obserwacja');
+  const effectiveLayerCat = isCustomCatMode
+    ? customLayerCat.trim()
+    : activeSelectValue;
 
   const existingPaths = useMemo(
     () =>
@@ -99,28 +111,33 @@ export function FloatingLayerManager({
   );
 
   const previewTarget = useMemo(() => {
-    const categoryOrName = newLayerName.trim() || selectedCategory || 'obserwacja';
+    const catForPreview =
+      effectiveLayerCat || layerCatOptions[0] || 'obserwacja';
     return buildDynamicLayerLocation({
       manifest: operationManifest,
       identity: operatorIdentity,
-      categoryOrName,
+      layerCatInput: catForPreview,
       existingRelativePaths: existingPaths,
     });
   }, [
+    effectiveLayerCat,
     existingPaths,
-    newLayerName,
+    layerCatOptions,
     operationManifest,
     operatorIdentity,
-    selectedCategory,
   ]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!effectiveLayerCat) return;
     const displayName =
-      newLayerName.trim() || `${userTeam.name} · ${selectedCategory}`;
-    const category = newLayerName.trim() || selectedCategory;
-    onCreateLayer(displayName, category);
+      newLayerName.trim() || `${userOpTeam.name} · ${effectiveLayerCat}`;
+    onCreateLayer(displayName, effectiveLayerCat);
     setNewLayerName('');
+    if (isCustomCatMode) {
+      setCustomLayerCat('');
+      setSelectedLayerCat(layerCatOptions[0] ?? 'obserwacja');
+    }
     setFeedback(null);
   };
 
@@ -157,7 +174,7 @@ export function FloatingLayerManager({
             {t('layers.title')}
           </div>
           <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-            {userTeam.name} · {layers.length}
+            {userOpTeam.name} · {layers.length}
           </div>
         </div>
         <button
@@ -174,26 +191,42 @@ export function FloatingLayerManager({
       {/* Create & Import Controls */}
       <div className="shrink-0 p-3 border-b border-[var(--border-subtle)] space-y-2 bg-[var(--surface-primary)]">
         <form onSubmit={handleCreate} className="space-y-2">
-          <div className="grid grid-cols-[120px_1fr] gap-1.5">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              aria-label={t('layers.categoryLabel')}
-              className="min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-            >
-              {categoryOptions.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
+          <div className="grid grid-cols-1 gap-1.5">
+            <div className="grid grid-cols-[148px_1fr] gap-1.5">
+              <select
+                value={activeSelectValue}
+                onChange={(e) => setSelectedLayerCat(e.target.value)}
+                aria-label={t('layers.categoryLabel')}
+                className="min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+              >
+                {layerCatOptions.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+                <option value={CUSTOM_LAYER_CAT_VALUE}>
+                  {t('layers.customLayerCatOption')}
                 </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={newLayerName}
-              onChange={(e) => setNewLayerName(e.target.value)}
-              placeholder={t('layers.customCategoryPlaceholder')}
-              className="min-w-0 min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
-            />
+              </select>
+              <input
+                type="text"
+                value={newLayerName}
+                onChange={(e) => setNewLayerName(e.target.value)}
+                placeholder={t('layers.layerNameOptionalPlaceholder')}
+                className="min-w-0 min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+              />
+            </div>
+
+            {isCustomCatMode && (
+              <input
+                type="text"
+                required
+                value={customLayerCat}
+                onChange={(e) => setCustomLayerCat(e.target.value)}
+                placeholder={t('layers.customLayerCatPlaceholder')}
+                className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-strong)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--text-primary)]"
+              />
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -205,7 +238,8 @@ export function FloatingLayerManager({
             </div>
             <button
               type="submit"
-              className="min-h-[40px] md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={isCustomCatMode && !customLayerCat.trim()}
+              className="min-h-[40px] md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('layers.createBtn')}</span>

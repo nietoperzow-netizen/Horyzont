@@ -55,7 +55,7 @@ import {
   getLayerEditPermission,
   normalizeManifestFolderPath,
   resolveLayerRelativePath,
-  resolveOperatorTeam,
+  resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { createDefaultStateBundle } from '@/lib/seed/defaultScenario';
 import {
@@ -324,12 +324,12 @@ export function WorkspaceShell() {
   }, []);
 
   const handleUpdateOperatorIdentity = useCallback(
-    (patch: { uid: string; displayName: string; teamId: string }) => {
+    (patch: { uid: string; displayName: string; opTeamId: string }) => {
       const cleanUid = normalizeUserId(patch.uid, bundle.operatorIdentity.uid);
       const cleanName = patch.displayName.trim();
-      const targetTeam = resolveOperatorTeam(
+      const targetOpTeam = resolveOperatorOpTeam(
         bundle.operationManifest,
-        patch.teamId
+        patch.opTeamId
       );
 
       if (editingLayerId) {
@@ -352,7 +352,7 @@ export function WorkspaceShell() {
           ...prev.operatorIdentity,
           uid: cleanUid,
           displayName: cleanName,
-          teamId: targetTeam.id,
+          opTeamId: targetOpTeam.id,
         },
       }));
     },
@@ -367,21 +367,21 @@ export function WorkspaceShell() {
   const handleUpdateOperationManifest = useCallback(
     (nextManifest: OperationManifest) => {
       setBundle((prev) => {
-        const resolvedTeam = resolveOperatorTeam(
+        const resolvedOpTeam = resolveOperatorOpTeam(
           nextManifest,
-          prev.operatorIdentity.teamId
+          prev.operatorIdentity.opTeamId
         );
-        const teamMap = new Map(nextManifest.teams.map((t) => [t.id, t]));
+        const opTeamMap = new Map(nextManifest.opTeams.map((t) => [t.id, t]));
         const updatedLayers = prev.layers.map((layer) => {
-          if (!layer.teamId) return layer;
-          const team = teamMap.get(layer.teamId);
-          if (!team) return layer;
+          if (!layer.opTeamId) return layer;
+          const opTeam = opTeamMap.get(layer.opTeamId);
+          if (!opTeam) return layer;
           const folder = normalizeManifestFolderPath(
-            team.folder,
+            opTeam.folder,
             'layers',
-            team.id
+            opTeam.id
           );
-          const nextImmutable = team.uploadPolicy === 'immutable';
+          const nextImmutable = opTeam.uploadPolicy === 'immutable';
           return {
             ...layer,
             immutable: nextImmutable,
@@ -396,7 +396,7 @@ export function WorkspaceShell() {
           operationManifest: nextManifest,
           operatorIdentity: {
             ...prev.operatorIdentity,
-            teamId: resolvedTeam.id,
+            opTeamId: resolvedOpTeam.id,
           },
           layers: updatedLayers,
         };
@@ -913,10 +913,10 @@ export function WorkspaceShell() {
   }, []);
 
   const handleCreateLayer = useCallback(
-    (name: string, category?: string) => {
+    (name: string, layerCat?: string) => {
       const trimmed = name.trim();
-      const categorySource = (category ?? trimmed).trim();
-      if (!trimmed && !categorySource) return;
+      const layerCatSource = (layerCat ?? trimmed).trim();
+      if (!trimmed && !layerCatSource) return;
       const now = new Date().toISOString();
       const id = makeId('layer');
 
@@ -929,17 +929,17 @@ export function WorkspaceShell() {
         const location = buildDynamicLayerLocation({
           manifest: prev.operationManifest,
           identity: prev.operatorIdentity,
-          categoryOrName: categorySource || trimmed,
+          layerCatInput: layerCatSource || trimmed,
           existingRelativePaths: existingPaths,
         });
         const author = toLayerAuthorSignature(prev.operatorIdentity);
         const layerMeta = {
           id,
-          name: trimmed || `${location.team.name} · ${location.categorySlug}`,
+          name: trimmed || `${location.opTeam.name} · ${location.layerCat}`,
           fileName: location.fileName,
           relativePath: location.relativePath,
-          teamId: location.team.id,
-          category: location.categorySlug,
+          opTeamId: location.opTeam.id,
+          layerCat: location.layerCat,
           immutable: false,
           author,
         };
@@ -968,16 +968,16 @@ export function WorkspaceShell() {
   );
 
   const handleQuickCreateOwnLayer = useCallback(() => {
-    const team = resolveOperatorTeam(
+    const opTeam = resolveOperatorOpTeam(
       bundle.operationManifest,
-      bundle.operatorIdentity.teamId
+      bundle.operatorIdentity.opTeamId
     );
-    const defaultCategory =
-      team.allowedCategories[0] ??
-      bundle.operationManifest.categories[0] ??
+    const defaultLayerCat =
+      opTeam.allowedLayerCats[0] ??
+      bundle.operationManifest.layerCats[0] ??
       'obserwacja';
-    handleCreateLayer(`${team.name} · ${defaultCategory}`, defaultCategory);
-  }, [bundle.operationManifest, bundle.operatorIdentity.teamId, handleCreateLayer]);
+    handleCreateLayer(`${opTeam.name} · ${defaultLayerCat}`, defaultLayerCat);
+  }, [bundle.operationManifest, bundle.operatorIdentity.opTeamId, handleCreateLayer]);
 
   const handleImportLayerGeoJson = useCallback(
     (raw: string, fileName: string): { ok: boolean } => {
@@ -1004,7 +1004,7 @@ export function WorkspaceShell() {
             resolveLayerRelativePath(
               {
                 fileName: resolvedFileName,
-                teamId: parsed.teamId,
+                opTeamId: parsed.opTeamId,
                 immutable: parsed.immutable,
               },
               prev.operationManifest
@@ -1034,8 +1034,8 @@ export function WorkspaceShell() {
             name: parsed.layerName,
             fileName: resolvedFileName,
             relativePath: resolvedRelPath,
-            ...(parsed.teamId ? { teamId: parsed.teamId } : {}),
-            ...(parsed.category ? { category: parsed.category } : {}),
+            ...(parsed.opTeamId ? { opTeamId: parsed.opTeamId } : {}),
+            ...(parsed.layerCat ? { layerCat: parsed.layerCat } : {}),
             immutable: parsed.immutable,
             author: parsed.author,
           };
@@ -1214,8 +1214,8 @@ export function WorkspaceShell() {
               name: parsed.layerName,
               fileName: parsed.fileName,
               relativePath: targetRelPath,
-              ...(parsed.teamId ? { teamId: parsed.teamId } : {}),
-              ...(parsed.category ? { category: parsed.category } : {}),
+              ...(parsed.opTeamId ? { opTeamId: parsed.opTeamId } : {}),
+              ...(parsed.layerCat ? { layerCat: parsed.layerCat } : {}),
               immutable: parsed.immutable,
               author: parsed.author,
             };
@@ -1257,9 +1257,9 @@ export function WorkspaceShell() {
           }
         }
 
-        const resolvedTeam = resolveOperatorTeam(
+        const resolvedOpTeam = resolveOperatorOpTeam(
           nextManifest,
-          prev.operatorIdentity.teamId
+          prev.operatorIdentity.opTeamId
         );
 
         return {
@@ -1269,7 +1269,7 @@ export function WorkspaceShell() {
           operationManifest: nextManifest,
           operatorIdentity: {
             ...prev.operatorIdentity,
-            teamId: resolvedTeam.id,
+            opTeamId: resolvedOpTeam.id,
           },
           activeLayerId: nextActiveLayerId,
           layers: nextLayers,

@@ -17,8 +17,8 @@ import { useI18n } from '@/lib/i18n';
 import { normalizeUserId } from '@/lib/identity/operatorIdentity';
 import {
   buildDynamicLayerLocation,
-  resolveEditableTeams,
-  resolveOperatorTeam,
+  resolveEditableOpTeams,
+  resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import { APP_VERSION } from '@/lib/version';
@@ -37,7 +37,7 @@ interface TopHeaderProps {
   onUpdateOperatorIdentity: (patch: {
     uid: string;
     displayName: string;
-    teamId: string;
+    opTeamId: string;
   }) => void;
   onExportJson: () => void;
   onOpenChangelog: () => void;
@@ -57,13 +57,13 @@ export function TopHeader({
   const { theme, setTheme } = useTheme();
   const isOnline = networkMode === 'online_hub';
 
-  const editableTeams = useMemo(
-    () => resolveEditableTeams(operationManifest),
+  const editableOpTeams = useMemo(
+    () => resolveEditableOpTeams(operationManifest),
     [operationManifest]
   );
-  const currentTeam = useMemo(
-    () => resolveOperatorTeam(operationManifest, operatorIdentity.teamId),
-    [operationManifest, operatorIdentity.teamId]
+  const currentOpTeam = useMemo(
+    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
+    [operationManifest, operatorIdentity.opTeamId]
   );
 
   const [identityOpen, setIdentityOpen] = useState(false);
@@ -71,14 +71,14 @@ export function TopHeader({
   const [draftDisplayName, setDraftDisplayName] = useState(
     operatorIdentity.displayName
   );
-  const [draftTeamId, setDraftTeamId] = useState(currentTeam.id);
+  const [draftOpTeamId, setDraftOpTeamId] = useState(currentOpTeam.id);
 
   const hasCustomName = operatorIdentity.displayName.trim().length > 0;
 
   const handleToggleIdentity = () => {
     setDraftUid(operatorIdentity.uid);
     setDraftDisplayName(operatorIdentity.displayName);
-    setDraftTeamId(currentTeam.id);
+    setDraftOpTeamId(currentOpTeam.id);
     setIdentityOpen((prev) => !prev);
   };
 
@@ -97,21 +97,21 @@ export function TopHeader({
 
   const previewPath = useMemo(() => {
     const cleanUid = normalizeUserId(draftUid, operatorIdentity.uid);
-    const sampleCategory = operationManifest.categories[0] || 'obserwacja';
+    const sampleLayerCat = operationManifest.layerCats[0] || 'obserwacja';
     return buildDynamicLayerLocation({
       manifest: operationManifest,
       identity: {
         ...operatorIdentity,
         uid: cleanUid,
-        displayName: draftDisplayName.trim() || cleanUid,
-        teamId: draftTeamId,
+        displayName: draftDisplayName.trim(),
+        opTeamId: draftOpTeamId,
       },
-      categoryOrName: sampleCategory,
+      layerCatInput: sampleLayerCat,
       existingRelativePaths: new Set(),
     }).relativePath;
   }, [
     draftDisplayName,
-    draftTeamId,
+    draftOpTeamId,
     draftUid,
     operationManifest,
     operatorIdentity,
@@ -123,7 +123,7 @@ export function TopHeader({
     onUpdateOperatorIdentity({
       uid: cleanUid,
       displayName: draftDisplayName.trim(),
-      teamId: draftTeamId,
+      opTeamId: draftOpTeamId,
     });
     setIdentityOpen(false);
   };
@@ -196,8 +196,8 @@ export function TopHeader({
           <User className="w-3.5 h-3.5 shrink-0" />
           <span className="max-w-[140px] sm:max-w-[210px] truncate">
             {hasCustomName
-              ? `${operatorIdentity.displayName} · ${currentTeam.id}`
-              : `${t('header.setUsernameShort')} · ${currentTeam.id}`}
+              ? `${operatorIdentity.displayName} · ${currentOpTeam.id}`
+              : `${t('header.setUsernameShort')} · ${currentOpTeam.id}`}
           </span>
           <Pencil className="w-3 h-3 opacity-60 shrink-0" />
         </button>
@@ -326,13 +326,13 @@ export function TopHeader({
                     {t('header.identityTeamLabel')}
                   </span>
                   <select
-                    value={draftTeamId}
-                    onChange={(e) => setDraftTeamId(e.target.value)}
+                    value={draftOpTeamId}
+                    onChange={(e) => setDraftOpTeamId(e.target.value)}
                     className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                   >
-                    {editableTeams.map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name} ({team.folder}/)
+                    {editableOpTeams.map((opTeam) => (
+                      <option key={opTeam.id} value={opTeam.id}>
+                        {opTeam.name} ({opTeam.folder}/)
                       </option>
                     ))}
                   </select>

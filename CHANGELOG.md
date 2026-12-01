@@ -1,5 +1,15 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.7.2] - 2026-12-01
+### Zmieniono i dodano
+- **Stały schemat nazw plików `.geojson`:** usunięto edytowalne wzorce nazw z konfiguracji HQ (`OperationManifestModal`) i utrwalono jeden wspólny schemat `{userName}_{userId}_{layerCat}.geojson`; w przypadku braku `userName` w profilu operatora automatycznie podstawiane jest `"user"` (np. `Tomek_Eagle-052234_media.geojson` lub `user_Eagle-052234_media.geojson`).
+- **Ujednolicenie pól schematu (`userName`, `userId`, `layerCat`, `opTeam`):** zastąpiono niejednoznaczne nazwy (`team`/`teamId`/`category`/`categories`) spójnymi kluczami dla zespołów operacji (`opTeams`, `opTeamId`, `parentOpTeamId`, `allowedLayerCats`) i kategorii warstw (`layerCat`, `layerCats`) w `operation.json`, plikach `.geojson` oraz i18n, z zachowaniem kompatybilności wstecznej przy odczycie starszych plików.
+- **Własna kategoria warstwy (`layerCat`) dla użytkownika:** w `FloatingLayerManager` obok kategorii zdefiniowanych przez HQ można wybrać opcję wpisania własnej nazwy kategorii (`+ Własna kategoria (layerCat)...`) oraz opcjonalnej nazwy wyświetlanej warstwy.
+
+## [0.7.1] - 2026-12-01
+### Dodano
+- **`backlog.md`:** utworzono rejestr zadań i zapisano w nim uproszczony graficzny edytor/schemat budowania zespołów i ich zależności, z wyraźnym priorytetem realizacji dopiero po pełnym uruchomieniu synchronizacji i map.
+
 ## [0.7.0] - 2026-12-01
 ### Dodano i zmieniono
 - **Dynamiczna struktura operacji w `operation.json` (`OperationManifest` + `OperationManifestModal`):** sztab (HQ) może definiować i aktualizować listę zespołów, zależności podległości (`parentTeamId`), docelowe foldery warstw (`layers/<zespół>/`) i zdjęć (`media/<zespół>/`), kategorie danych oraz wzorce nazw plików (np. `{userId}_{category}.geojson` lub `{username}_{userId}_{category}.geojson`) bez sztywnego kodowania hierarchii w aplikacji.

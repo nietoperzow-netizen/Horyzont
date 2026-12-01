@@ -5,9 +5,9 @@ import {
   toLayerAuthorSignature,
 } from '@/lib/identity/operatorIdentity';
 import {
-  HQ_DEFAULT_TEAM_ID,
+  HQ_DEFAULT_OP_TEAM_ID,
   normalizeOperationManifest,
-  resolveOperatorTeam,
+  resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import {
   DEFAULT_LAYERS,
@@ -37,10 +37,22 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     rawIdentity.uid === 'usr-op01-local' &&
     rawIdentity.displayName === 'OP-01';
 
-  const resolvedDefaultTeam = resolveOperatorTeam(
+  const resolvedDefaultOpTeam = resolveOperatorOpTeam(
     operationManifest,
-    defaultIdentity.teamId
+    defaultIdentity.opTeamId
   );
+
+  const rawLegacyOpTeamId = (() => {
+    if (!rawIdentity || typeof rawIdentity !== 'object') return null;
+    const rec = rawIdentity as unknown as { opTeamId?: unknown; teamId?: unknown };
+    if (typeof rec.opTeamId === 'string' && rec.opTeamId.trim()) {
+      return rec.opTeamId.trim();
+    }
+    if (typeof rec.teamId === 'string' && rec.teamId.trim()) {
+      return rec.teamId.trim();
+    }
+    return null;
+  })();
 
   const operatorIdentity: OperatorIdentity =
     rawIdentity &&
@@ -51,17 +63,16 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
       ? {
           uid: rawIdentity.uid.trim() || defaultIdentity.uid,
           displayName: rawIdentity.displayName.trim(),
-          teamId:
-            typeof rawIdentity.teamId === 'string' && rawIdentity.teamId.trim()
-              ? resolveOperatorTeam(operationManifest, rawIdentity.teamId.trim()).id
-              : resolvedDefaultTeam.id,
+          opTeamId: rawLegacyOpTeamId
+            ? resolveOperatorOpTeam(operationManifest, rawLegacyOpTeamId).id
+            : resolvedDefaultOpTeam.id,
           identityMode: rawIdentity.identityMode ?? 'local_self_asserted',
           publicKeyFingerprint: rawIdentity.publicKeyFingerprint ?? null,
           centralIssuerUrl: rawIdentity.centralIssuerUrl ?? null,
         }
       : {
           ...defaultIdentity,
-          teamId: resolvedDefaultTeam.id,
+          opTeamId: resolvedDefaultOpTeam.id,
         };
 
   const rawLayers =
@@ -132,26 +143,36 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
   });
 
   const layers: VectorLayer[] = rawLayers.map((rawLayer) => {
-    const partial = rawLayer as Partial<VectorLayer> &
-      Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'visible' | 'updatedAt'>;
+    const partial = rawLayer as Partial<VectorLayer> & {
+      teamId?: unknown;
+      category?: unknown;
+    } & Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'visible' | 'updatedAt'>;
     const isSeedHqLayer =
       partial.id === 'layer-observation' || partial.id === 'layer-terrain-marks';
 
     const immutable =
       typeof partial.immutable === 'boolean' ? partial.immutable : isSeedHqLayer;
-    const teamId =
-      typeof partial.teamId === 'string' && partial.teamId.trim()
-        ? partial.teamId.trim()
-        : immutable
-          ? HQ_DEFAULT_TEAM_ID
+    const opTeamId =
+      typeof partial.opTeamId === 'string' && partial.opTeamId.trim()
+        ? partial.opTeamId.trim()
+        : typeof partial.teamId === 'string' && partial.teamId.trim()
+          ? partial.teamId.trim()
+          : immutable
+            ? HQ_DEFAULT_OP_TEAM_ID
+            : undefined;
+    const layerCat =
+      typeof partial.layerCat === 'string' && partial.layerCat.trim()
+        ? partial.layerCat.trim()
+        : typeof partial.category === 'string' && partial.category.trim()
+          ? partial.category.trim()
           : undefined;
     const relativePath =
       typeof partial.relativePath === 'string' && partial.relativePath.trim()
         ? partial.relativePath.trim()
         : immutable
           ? `layers/_hq/${partial.fileName}`
-          : teamId
-            ? `layers/${teamId}/${partial.fileName}`
+          : opTeamId
+            ? `layers/${opTeamId}/${partial.fileName}`
             : `layers/${partial.fileName}`;
 
     const author =
@@ -175,7 +196,7 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
               name: partial.name,
               fileName: partial.fileName,
               immutable,
-              teamId,
+              opTeamId,
               author,
             },
             objects
@@ -185,8 +206,8 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
       name: partial.name,
       fileName: partial.fileName,
       relativePath,
-      ...(teamId ? { teamId } : {}),
-      ...(partial.category ? { category: partial.category } : {}),
+      ...(opTeamId ? { opTeamId } : {}),
+      ...(layerCat ? { layerCat } : {}),
       immutable,
       visible: Boolean(partial.visible),
       locked: immutable ? true : typeof partial.locked === 'boolean' ? partial.locked : true,

@@ -1,28 +1,36 @@
 import {
-  resolveOperatorDisplayName,
+  normalizeUserId,
+  resolveFilenameUserName,
   slugifyIdentityToken,
 } from '@/lib/identity/operatorIdentity';
 import type {
   OperationManifest,
+  OperationRosterEntry,
   OperationTeamDefinition,
   OperationTeamUploadPolicy,
   OperatorIdentity,
   VectorLayer,
 } from '@/lib/types/domain';
 
-export const HQ_DEFAULT_TEAM_ID = 'hq';
+export const HQ_DEFAULT_OP_TEAM_ID = 'hq';
+
+/**
+ * Fixed canonical GeoJSON layer filename schema shared across all teams and operations.
+ * Not configurable per-team so every parser and sync target shares one deterministic contract.
+ */
+export const FIXED_LAYER_FILENAME_SCHEMA = '{userName}_{userId}_{layerCat}.geojson';
 
 export function normalizeManifestFolderPath(
   rawPath: string,
   fallbackPrefix: 'layers' | 'media',
-  teamId: string
+  opTeamId: string
 ): string {
   const cleaned = rawPath
     .trim()
     .replace(/\\/g, '/')
     .replace(/^\/+|\/+$/g, '');
   if (!cleaned) {
-    return `${fallbackPrefix}/${slugifyIdentityToken(teamId, 'team')}`;
+    return `${fallbackPrefix}/${slugifyIdentityToken(opTeamId, 'op-team')}`;
   }
   if (cleaned.startsWith(`${fallbackPrefix}/`) || cleaned === fallbackPrefix) {
     return cleaned;
@@ -39,45 +47,61 @@ export function createDefaultOperationManifest(
     operationId,
     name: operationName,
     baselineImmutable: true,
-    defaultNamingPattern: '{userId}_{category}.geojson',
-    categories: ['obserwacja', 'orientacja', 'zagrozenia', 'lacznosc', 'media'],
-    teams: [
+    layerCats: ['obserwacja', 'orientacja', 'zagrozenia', 'lacznosc', 'media'],
+    opTeams: [
       {
-        id: HQ_DEFAULT_TEAM_ID,
+        id: HQ_DEFAULT_OP_TEAM_ID,
         name: 'Sztab (HQ)',
-        parentTeamId: null,
+        parentOpTeamId: null,
         folder: 'layers/_hq',
         mediaFolder: 'media/_hq',
-        namingPattern: '{userId}_{category}.geojson',
         uploadPolicy: 'immutable',
-        allowedCategories: ['zalozenia', 'obserwacja', 'orientacja', 'rozkazy'],
+        allowedLayerCats: ['zalozenia', 'obserwacja', 'orientacja', 'rozkazy'],
       },
       {
         id: 'zwiad',
         name: 'Zwiad',
-        parentTeamId: HQ_DEFAULT_TEAM_ID,
+        parentOpTeamId: HQ_DEFAULT_OP_TEAM_ID,
         folder: 'layers/zwiad',
         mediaFolder: 'media/zwiad',
-        namingPattern: '{userId}_{category}.geojson',
         uploadPolicy: 'owner_within_team',
-        allowedCategories: ['obserwacja', 'zagrozenia', 'trasy', 'media'],
+        allowedLayerCats: ['obserwacja', 'zagrozenia', 'trasy', 'media'],
       },
       {
         id: 'lacznosc',
         name: 'Łączność',
-        parentTeamId: HQ_DEFAULT_TEAM_ID,
+        parentOpTeamId: HQ_DEFAULT_OP_TEAM_ID,
         folder: 'layers/lacznosc',
         mediaFolder: 'media/lacznosc',
-        namingPattern: '{userId}_{category}.geojson',
         uploadPolicy: 'owner_within_team',
-        allowedCategories: ['lacznosc', 'przekazniki', 'media'],
+        allowedLayerCats: ['lacznosc', 'przekazniki', 'media'],
       },
     ],
   };
 }
 
+interface LegacyManifestShape {
+  layerCats?: unknown;
+  categories?: unknown;
+  opTeams?: unknown;
+  teams?: unknown;
+  roster?: unknown;
+}
+
+interface LegacyTeamShape {
+  id?: unknown;
+  name?: unknown;
+  parentOpTeamId?: unknown;
+  parentTeamId?: unknown;
+  folder?: unknown;
+  mediaFolder?: unknown;
+  uploadPolicy?: unknown;
+  allowedLayerCats?: unknown;
+  allowedCategories?: unknown;
+}
+
 export function normalizeOperationManifest(
-  raw: Partial<OperationManifest> | null | undefined,
+  raw: (Partial<OperationManifest> & LegacyManifestShape) | null | undefined,
   fallbackOperationId: string,
   fallbackOperationName: string
 ): OperationManifest {
@@ -99,43 +123,63 @@ export function normalizeOperationManifest(
       : defaults.name;
   const baselineImmutable =
     typeof raw.baselineImmutable === 'boolean' ? raw.baselineImmutable : true;
-  const defaultNamingPattern =
-    typeof raw.defaultNamingPattern === 'string' && raw.defaultNamingPattern.trim()
-      ? raw.defaultNamingPattern.trim()
-      : defaults.defaultNamingPattern;
 
-  const categories =
-    Array.isArray(raw.categories) && raw.categories.length > 0
+  const rawLayerCats = Array.isArray(raw.layerCats)
+    ? raw.layerCats
+    : Array.isArray(raw.categories)
+      ? raw.categories
+      : null;
+
+  const layerCats =
+    rawLayerCats && rawLayerCats.length > 0
       ? Array.from(
           new Set(
-            raw.categories
+            rawLayerCats
               .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
               .map((c) => slugifyIdentityToken(c, 'warstwa'))
           )
         )
-      : defaults.categories;
+      : defaults.layerCats;
 
-  const rawTeams = Array.isArray(raw.teams) && raw.teams.length > 0 ? raw.teams : [];
+  const rawOpTeams = Array.isArray(raw.opTeams)
+    ? raw.opTeams
+    : Array.isArray(raw.teams)
+      ? raw.teams
+      : [];
+
   const parsedTeams: OperationTeamDefinition[] = [];
   const seenTeamIds = new Set<string>();
 
-  for (const item of rawTeams) {
+  for (const item of rawOpTeams) {
     if (!item || typeof item !== 'object') continue;
-    const t = item as Partial<OperationTeamDefinition>;
+    const t = item as LegacyTeamShape;
     const rawId = typeof t.id === 'string' ? t.id.trim() : '';
-    const id = slugifyIdentityToken(rawId, `team-${parsedTeams.length + 1}`);
+    const id = slugifyIdentityToken(rawId, `op-team-${parsedTeams.length + 1}`);
     if (seenTeamIds.has(id)) continue;
     seenTeamIds.add(id);
 
     const uploadPolicy: OperationTeamUploadPolicy =
       t.uploadPolicy === 'immutable' ? 'immutable' : 'owner_within_team';
 
+    const rawParent =
+      typeof t.parentOpTeamId === 'string'
+        ? t.parentOpTeamId
+        : typeof t.parentTeamId === 'string'
+          ? t.parentTeamId
+          : null;
+
+    const rawAllowed = Array.isArray(t.allowedLayerCats)
+      ? t.allowedLayerCats
+      : Array.isArray(t.allowedCategories)
+        ? t.allowedCategories
+        : null;
+
     parsedTeams.push({
       id,
       name: typeof t.name === 'string' && t.name.trim() ? t.name.trim() : id,
-      parentTeamId:
-        typeof t.parentTeamId === 'string' && t.parentTeamId.trim()
-          ? slugifyIdentityToken(t.parentTeamId.trim(), HQ_DEFAULT_TEAM_ID)
+      parentOpTeamId:
+        rawParent && rawParent.trim()
+          ? slugifyIdentityToken(rawParent.trim(), HQ_DEFAULT_OP_TEAM_ID)
           : null,
       folder: normalizeManifestFolderPath(
         typeof t.folder === 'string' ? t.folder : `layers/${id}`,
@@ -147,29 +191,44 @@ export function normalizeOperationManifest(
         'media',
         id
       ),
-      namingPattern:
-        typeof t.namingPattern === 'string' && t.namingPattern.trim()
-          ? t.namingPattern.trim()
-          : defaultNamingPattern,
       uploadPolicy,
-      allowedCategories:
-        Array.isArray(t.allowedCategories) && t.allowedCategories.length > 0
-          ? t.allowedCategories
+      allowedLayerCats:
+        rawAllowed && rawAllowed.length > 0
+          ? rawAllowed
               .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
               .map((c) => slugifyIdentityToken(c, 'warstwa'))
-          : categories,
+          : layerCats,
     });
   }
 
-  const teams = parsedTeams.length > 0 ? parsedTeams : defaults.teams;
-  const roster = Array.isArray(raw.roster)
-    ? raw.roster.filter(
-        (entry) =>
-          entry &&
-          typeof entry.userId === 'string' &&
-          typeof entry.displayName === 'string' &&
-          typeof entry.teamId === 'string'
-      )
+  const opTeams = parsedTeams.length > 0 ? parsedTeams : defaults.opTeams;
+
+  const roster: OperationRosterEntry[] | undefined = Array.isArray(raw.roster)
+    ? raw.roster
+        .map((entry) => {
+          if (!entry || typeof entry !== 'object') return null;
+          const r = entry as unknown as Record<string, unknown>;
+          const userId = typeof r.userId === 'string' ? r.userId.trim() : '';
+          const userName =
+            typeof r.userName === 'string'
+              ? r.userName.trim()
+              : typeof r.displayName === 'string'
+                ? r.displayName.trim()
+                : '';
+          const opTeamId =
+            typeof r.opTeamId === 'string'
+              ? r.opTeamId.trim()
+              : typeof r.teamId === 'string'
+                ? r.teamId.trim()
+                : '';
+          if (!userId || !opTeamId) return null;
+          return {
+            userId,
+            userName: userName || 'user',
+            opTeamId,
+          };
+        })
+        .filter((item): item is OperationRosterEntry => item !== null)
     : undefined;
 
   return {
@@ -177,89 +236,64 @@ export function normalizeOperationManifest(
     operationId,
     name,
     baselineImmutable,
-    defaultNamingPattern,
-    categories,
-    teams,
+    layerCats,
+    opTeams,
     ...(roster && roster.length > 0 ? { roster } : {}),
   };
 }
 
-export function resolveEditableTeams(
+export function resolveEditableOpTeams(
   manifest: OperationManifest
 ): OperationTeamDefinition[] {
-  return manifest.teams.filter((t) => t.uploadPolicy !== 'immutable');
+  return manifest.opTeams.filter((t) => t.uploadPolicy !== 'immutable');
 }
 
-export function resolveOperatorTeam(
+export function resolveOperatorOpTeam(
   manifest: OperationManifest,
-  teamId: string
+  opTeamId: string
 ): OperationTeamDefinition {
-  const editableTeams = resolveEditableTeams(manifest);
-  const matched = editableTeams.find((t) => t.id === teamId);
+  const editableTeams = resolveEditableOpTeams(manifest);
+  const matched = editableTeams.find((t) => t.id === opTeamId);
   if (matched) return matched;
-  const anyMatch = manifest.teams.find((t) => t.id === teamId);
+  const anyMatch = manifest.opTeams.find((t) => t.id === opTeamId);
   if (anyMatch && anyMatch.uploadPolicy !== 'immutable') return anyMatch;
-  return editableTeams[0] ?? manifest.teams[0];
+  return editableTeams[0] ?? manifest.opTeams[0];
 }
 
-export function formatNamingPattern(
-  pattern: string,
-  params: {
-    userId: string;
-    username: string;
-    category: string;
-    teamId: string;
-  }
-): string {
-  const safeUserId = slugifyIdentityToken(params.userId, 'usr-local-01').replace(
-    /-/g,
-    '-'
-  );
-  const safeUsername = slugifyIdentityToken(params.username, 'operator');
-  const safeCategory = slugifyIdentityToken(params.category, 'warstwa');
-  const safeTeam = slugifyIdentityToken(params.teamId, 'team');
-
-  const raw = pattern
-    .replace(/\{userId\}/gi, safeUserId)
-    .replace(/\{username\}/gi, safeUsername)
-    .replace(/\{category\}/gi, safeCategory)
-    .replace(/\{team\}/gi, safeTeam);
-
-  const sanitized = raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
-  const base = sanitized || `${safeUserId}_${safeCategory}`;
-  return base.endsWith('.geojson') ? base : `${base}.geojson`;
+export function formatFixedLayerFileName(params: {
+  userName: string;
+  userId: string;
+  layerCat: string;
+}): string {
+  const safeUserName = params.userName.trim() || 'user';
+  const safeUserId = normalizeUserId(params.userId, 'usr-local-01');
+  const safeLayerCat = slugifyIdentityToken(params.layerCat, 'warstwa');
+  return `${safeUserName}_${safeUserId}_${safeLayerCat}.geojson`;
 }
 
 export function buildDynamicLayerLocation(params: {
   manifest: OperationManifest;
   identity: OperatorIdentity;
-  categoryOrName: string;
+  layerCatInput: string;
   existingRelativePaths: Set<string>;
 }): {
-  team: OperationTeamDefinition;
-  categorySlug: string;
+  opTeam: OperationTeamDefinition;
+  layerCat: string;
   fileName: string;
   relativePath: string;
 } {
-  const { manifest, identity, categoryOrName, existingRelativePaths } = params;
-  const team = resolveOperatorTeam(manifest, identity.teamId);
-  const categorySlug = slugifyIdentityToken(categoryOrName, 'warstwa');
-  const pattern = team.namingPattern || manifest.defaultNamingPattern;
+  const { manifest, identity, layerCatInput, existingRelativePaths } = params;
+  const opTeam = resolveOperatorOpTeam(manifest, identity.opTeamId);
+  const layerCat = slugifyIdentityToken(layerCatInput, 'warstwa');
+  const userNameSegment = resolveFilenameUserName(identity);
 
-  let fileName = formatNamingPattern(pattern, {
+  let fileName = formatFixedLayerFileName({
+    userName: userNameSegment,
     userId: identity.uid,
-    username: resolveOperatorDisplayName(identity),
-    category: categorySlug,
-    teamId: team.id,
+    layerCat,
   });
 
-  const folder = normalizeManifestFolderPath(team.folder, 'layers', team.id);
+  const folder = normalizeManifestFolderPath(opTeam.folder, 'layers', opTeam.id);
   let relativePath = `${folder}/${fileName}`;
   let suffix = 2;
   while (existingRelativePaths.has(relativePath)) {
@@ -275,28 +309,28 @@ export function buildDynamicLayerLocation(params: {
   }
 
   return {
-    team,
-    categorySlug,
+    opTeam,
+    layerCat,
     fileName,
     relativePath,
   };
 }
 
 export function resolveLayerRelativePath(
-  layer: Pick<VectorLayer, 'fileName' | 'relativePath' | 'teamId' | 'immutable'>,
+  layer: Pick<VectorLayer, 'fileName' | 'relativePath' | 'opTeamId' | 'immutable'>,
   manifest?: OperationManifest
 ): string {
   if (layer.relativePath && layer.relativePath.trim()) {
     return layer.relativePath.replace(/^\/+/, '');
   }
   if (layer.immutable) {
-    const hqTeam = manifest?.teams.find((t) => t.uploadPolicy === 'immutable');
+    const hqTeam = manifest?.opTeams.find((t) => t.uploadPolicy === 'immutable');
     const folder = hqTeam?.folder ?? 'layers/_hq';
     return `${folder}/${layer.fileName}`;
   }
-  if (layer.teamId) {
-    const matchedTeam = manifest?.teams.find((t) => t.id === layer.teamId);
-    const folder = matchedTeam?.folder ?? `layers/${layer.teamId}`;
+  if (layer.opTeamId) {
+    const matchedTeam = manifest?.opTeams.find((t) => t.id === layer.opTeamId);
+    const folder = matchedTeam?.folder ?? `layers/${layer.opTeamId}`;
     return `${folder}/${layer.fileName}`;
   }
   return `layers/${layer.fileName}`;
@@ -320,14 +354,14 @@ export function getLayerEditPermission(
 export type LayerSyncDirection = 'upload' | 'download';
 
 export function getLayerSyncDirection(
-  layer: Pick<VectorLayer, 'immutable' | 'author' | 'teamId'>,
+  layer: Pick<VectorLayer, 'immutable' | 'author' | 'opTeamId'>,
   manifest: OperationManifest,
   identity: OperatorIdentity
 ): LayerSyncDirection {
   if (layer.immutable) return 'download';
   if (layer.author.uid !== identity.uid) return 'download';
-  const userTeam = resolveOperatorTeam(manifest, identity.teamId);
-  if (userTeam.uploadPolicy === 'immutable') return 'download';
-  if (layer.teamId && layer.teamId !== userTeam.id) return 'download';
+  const userOpTeam = resolveOperatorOpTeam(manifest, identity.opTeamId);
+  if (userOpTeam.uploadPolicy === 'immutable') return 'download';
+  if (layer.opTeamId && layer.opTeamId !== userOpTeam.id) return 'download';
   return 'upload';
 }

@@ -3,7 +3,7 @@ import { computeLayerContentHash } from '@/lib/formats/geojsonLayer';
 import { createDefaultOperatorIdentity } from '@/lib/identity/operatorIdentity';
 import {
   createDefaultOperationManifest,
-  HQ_DEFAULT_TEAM_ID,
+  HQ_DEFAULT_OP_TEAM_ID,
 } from '@/lib/operation/operationManifest';
 import type {
   AppStateBundle,
@@ -179,8 +179,8 @@ const SEED_LAYER_OBSERVATION_META = {
   name: 'Założenia HQ · Obserwacja i łączność',
   fileName: '01-obserwacja.geojson',
   relativePath: 'layers/_hq/01-obserwacja.geojson',
-  teamId: HQ_DEFAULT_TEAM_ID,
-  category: 'obserwacja',
+  opTeamId: HQ_DEFAULT_OP_TEAM_ID,
+  layerCat: 'obserwacja',
   immutable: true,
   author: {
     uid: 'hq-staff',
@@ -196,8 +196,8 @@ const SEED_LAYER_TERRAIN_META = {
   name: 'Założenia HQ · Orientacja i zagrożenia',
   fileName: '02-orientacja.geojson',
   relativePath: 'layers/_hq/02-orientacja.geojson',
-  teamId: HQ_DEFAULT_TEAM_ID,
-  category: 'orientacja',
+  opTeamId: HQ_DEFAULT_OP_TEAM_ID,
+  layerCat: 'orientacja',
   immutable: true,
   author: {
     uid: 'hq-staff',
