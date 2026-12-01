@@ -5,8 +5,9 @@ import {
   Crosshair,
   Database,
   Eye,
-  Layers,
+  FolderTree,
   LocateFixed,
+  Map as MapIcon,
   MapPin,
   MapPinPlus,
   MessageSquare,
@@ -14,22 +15,26 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
+  ScanEye,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { MapPickMode } from './MapViewport';
 import type { PanelRegistryEntry, SidebarPanelId } from './panels/panelRegistry';
 
 const PANEL_ICONS: Record<SidebarPanelId, React.ComponentType<{ className?: string }>> = {
-  visibility: Eye,
+  visibility: ScanEye,
   objects: MapPin,
   reports: MessageSquare,
   sync: Database,
+  workspace: FolderTree,
 };
 
 interface ActivityRailProps {
   panels: PanelRegistryEntry[];
   activePanel: SidebarPanelId;
   drawerOpen: boolean;
+  layerManagerOpen: boolean;
+  onToggleLayerManager: () => void;
   onSelectPanel: (panelId: SidebarPanelId) => void;
   onToggleDrawer: () => void;
   pickMode: MapPickMode;
@@ -45,6 +50,8 @@ export function ActivityRail({
   panels,
   activePanel,
   drawerOpen,
+  layerManagerOpen,
+  onToggleLayerManager,
   onSelectPanel,
   onToggleDrawer,
   pickMode,
@@ -58,16 +65,38 @@ export function ActivityRail({
   const { t } = useI18n();
 
   const iconBtnBase =
-    'w-9 h-9 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]';
+    'min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]';
 
   return (
     <nav
       aria-label={t('rail.ariaLabel')}
       data-slot-id="activity_rail"
-      className="w-12 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--canvas-bg)] py-2.5 flex flex-col items-center justify-between gap-3 select-none overflow-y-auto"
+      className="w-14 md:w-12 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--canvas-bg)] py-2 flex flex-col items-center justify-between gap-2 select-none overflow-y-auto"
     >
-      {/* Top Group: Workspace Panel Switchers (same icons as panel tabs) */}
-      <div className="flex flex-col items-center gap-1.5 w-full px-1.5">
+      {/* Top Group: Floating Layer Manager (Eye) + Workspace Drawer Panels + Map Tools */}
+      <div className="flex flex-col items-center gap-1.5 w-full px-1">
+        {/* Independent Floating Layer Manager Trigger */}
+        <button
+          type="button"
+          onClick={onToggleLayerManager}
+          title={t('rail.toggleLayerManager')}
+          aria-label={t('rail.toggleLayerManager')}
+          aria-pressed={layerManagerOpen}
+          className={`${iconBtnBase} ${
+            layerManagerOpen
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+              : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+          }`}
+        >
+          <Eye className="w-4 h-4" />
+        </button>
+
+        <div
+          className="w-6 h-px bg-[var(--border-subtle)] my-1"
+          aria-hidden="true"
+        />
+
+        {/* Workspace Panel Switchers */}
         {panels.map((entry) => {
           const panelId = entry.id as SidebarPanelId;
           const Icon = PANEL_ICONS[panelId];
@@ -94,7 +123,7 @@ export function ActivityRail({
         })}
 
         <div
-          className="w-6 h-px bg-[var(--border-subtle)] my-1.5"
+          className="w-6 h-px bg-[var(--border-subtle)] my-1"
           aria-hidden="true"
         />
 
@@ -151,7 +180,7 @@ export function ActivityRail({
         </button>
 
         <div
-          className="w-6 h-px bg-[var(--border-subtle)] my-1.5"
+          className="w-6 h-px bg-[var(--border-subtle)] my-1"
           aria-hidden="true"
         />
 
@@ -168,7 +197,7 @@ export function ActivityRail({
               : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
           }`}
         >
-          <Layers className="w-4 h-4" />
+          <MapIcon className="w-4 h-4" />
         </button>
 
         <button
@@ -198,7 +227,7 @@ export function ActivityRail({
       </div>
 
       {/* Bottom Group: Collapse / Expand Side Panel */}
-      <div className="flex flex-col items-center w-full px-1.5 pt-2 border-t border-[var(--border-subtle)]">
+      <div className="flex flex-col items-center w-full px-1 pt-2 border-t border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={onToggleDrawer}

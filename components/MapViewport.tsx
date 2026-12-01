@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
+import {
+  getUiLayoutSnapshot,
+  type SavedMapCamera,
+} from '@/lib/adapters/uiLayoutStorage';
 import type {
   ElevationSourceMode,
   LosProfileResult,
@@ -37,6 +41,7 @@ interface MapViewportProps {
   onPickTarget: (lat: number, lon: number) => void;
   onPickNewObjectCoords: (lat: number, lon: number, elevM: number) => void;
   onSelectObject: (obj: MapObject) => void;
+  onChangeMapCamera?: (camera: SavedMapCamera) => void;
   flyToTarget: { lat: number; lon: number; ts: number } | null;
 }
 
@@ -59,6 +64,50 @@ const KIND_COLOR_DARK: Record<MapObject['kind'], string> = {
   hazard: '#f87171',
 };
 
+function applyBasemapPaint(map: maplibregl.Map, basemapMode: 'osm' | 'dark'): void {
+  if (basemapMode === 'dark') {
+    map.setPaintProperty('background-fallback', 'background-color', '#0a0a0a');
+    map.setPaintProperty('osm-tiles', 'raster-opacity', 0.85);
+    map.setPaintProperty('osm-tiles', 'raster-saturation', -0.9);
+    map.setPaintProperty('osm-tiles', 'raster-brightness-min', 0.04);
+    map.setPaintProperty('osm-tiles', 'raster-brightness-max', 0.34);
+    map.setPaintProperty('osm-tiles', 'raster-contrast', 0.3);
+    map.setPaintProperty('terrain-hillshade', 'hillshade-exaggeration', 0.48);
+    map.setPaintProperty('terrain-hillshade', 'hillshade-shadow-color', '#050505');
+    map.setPaintProperty('terrain-hillshade', 'hillshade-highlight-color', '#404040');
+    map.setPaintProperty('terrain-hillshade', 'hillshade-accent-color', '#171717');
+    map.setPaintProperty('viewshed-visible-fill', 'fill-color', '#3fb950');
+    map.setPaintProperty('viewshed-outline-line', 'line-color', '#ededed');
+    map.setPaintProperty('objects-circles', 'circle-stroke-color', '#121212');
+    map.setPaintProperty('objects-labels', 'text-color', '#f2f2f2');
+    map.setPaintProperty('objects-labels', 'text-halo-color', '#0a0a0a');
+    map.setPaintProperty('observer-ring', 'circle-color', 'rgba(237, 237, 237, 0.16)');
+    map.setPaintProperty('observer-ring', 'circle-stroke-color', '#ededed');
+    map.setPaintProperty('target-ring', 'circle-color', 'rgba(103, 184, 204, 0.2)');
+    map.setPaintProperty('target-ring', 'circle-stroke-color', '#67b8cc');
+  } else {
+    map.setPaintProperty('background-fallback', 'background-color', '#fafafa');
+    map.setPaintProperty('osm-tiles', 'raster-opacity', 0.92);
+    map.setPaintProperty('osm-tiles', 'raster-saturation', -0.35);
+    map.setPaintProperty('osm-tiles', 'raster-brightness-min', 0.04);
+    map.setPaintProperty('osm-tiles', 'raster-brightness-max', 1);
+    map.setPaintProperty('osm-tiles', 'raster-contrast', 0.05);
+    map.setPaintProperty('terrain-hillshade', 'hillshade-exaggeration', 0.24);
+    map.setPaintProperty('terrain-hillshade', 'hillshade-shadow-color', '#525252');
+    map.setPaintProperty('terrain-hillshade', 'hillshade-highlight-color', '#ffffff');
+    map.setPaintProperty('terrain-hillshade', 'hillshade-accent-color', '#737373');
+    map.setPaintProperty('viewshed-visible-fill', 'fill-color', '#297a3a');
+    map.setPaintProperty('viewshed-outline-line', 'line-color', '#171717');
+    map.setPaintProperty('objects-circles', 'circle-stroke-color', '#ffffff');
+    map.setPaintProperty('objects-labels', 'text-color', '#171717');
+    map.setPaintProperty('objects-labels', 'text-halo-color', '#fafafa');
+    map.setPaintProperty('observer-ring', 'circle-color', 'rgba(23, 23, 23, 0.14)');
+    map.setPaintProperty('observer-ring', 'circle-stroke-color', '#171717');
+    map.setPaintProperty('target-ring', 'circle-color', 'rgba(14, 116, 144, 0.18)');
+    map.setPaintProperty('target-ring', 'circle-stroke-color', '#0e7490');
+  }
+}
+
 export function MapViewport({
   objects,
   visibilityConfig,
@@ -72,6 +121,7 @@ export function MapViewport({
   onPickTarget,
   onPickNewObjectCoords,
   onSelectObject,
+  onChangeMapCamera,
   flyToTarget,
 }: MapViewportProps) {
   const { t } = useI18n();
@@ -94,23 +144,36 @@ export function MapViewport({
   // Keep latest callbacks/state accessible to MapLibre event listeners without recreating map
   const pickModeRef = useRef<MapPickMode>(pickMode);
   const objectsRef = useRef<MapObject[]>(objects);
+  const basemapModeRef = useRef<'osm' | 'dark'>(basemapMode);
   const callbacksRef = useRef({
     onPickObserver,
     onPickTarget,
     onPickNewObjectCoords,
     onSelectObject,
+    onChangeMapCamera,
   });
 
   useEffect(() => {
     pickModeRef.current = pickMode;
     objectsRef.current = objects;
+    basemapModeRef.current = basemapMode;
     callbacksRef.current = {
       onPickObserver,
       onPickTarget,
       onPickNewObjectCoords,
       onSelectObject,
+      onChangeMapCamera,
     };
-  }, [pickMode, objects, onPickObserver, onPickTarget, onPickNewObjectCoords, onSelectObject]);
+  }, [
+    pickMode,
+    objects,
+    basemapMode,
+    onPickObserver,
+    onPickTarget,
+    onPickNewObjectCoords,
+    onSelectObject,
+    onChangeMapCamera,
+  ]);
 
   // Initialize MapLibre GL JS once
   useEffect(() => {
@@ -118,12 +181,17 @@ export function MapViewport({
 
     maplibregl.setWorkerUrl(`${window.location.origin}/maplibre-gl-worker.mjs`);
 
-    const isDarkInit = basemapMode === 'dark';
+    const savedCamera = getUiLayoutSnapshot().mapCamera;
+    const initCenter: [number, number] = savedCamera
+      ? [savedCamera.lon, savedCamera.lat]
+      : [visibilityConfig.observerLon, visibilityConfig.observerLat];
+    const initZoom = savedCamera ? savedCamera.zoom : 12.2;
+    const isDarkInit = basemapModeRef.current === 'dark';
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      center: [visibilityConfig.observerLon, visibilityConfig.observerLat],
-      zoom: 12.2,
+      center: initCenter,
+      zoom: initZoom,
       pitch: 0,
       bearing: 0,
       dragRotate: false,
@@ -295,6 +363,9 @@ export function MapViewport({
           'circle-stroke-width': 2,
         },
       });
+
+      // Ensure latest persisted basemap mode is applied once all layers exist
+      applyBasemapPaint(map, basemapModeRef.current);
     });
 
     let lastMoveCheck = 0;
@@ -308,6 +379,15 @@ export function MapViewport({
         lon: e.lngLat.lng,
         elevM: sample.elevationM,
         source: sample.source,
+      });
+    });
+
+    map.on('moveend', () => {
+      const center = map.getCenter();
+      callbacksRef.current.onChangeMapCamera?.({
+        lat: center.lat,
+        lon: center.lng,
+        zoom: map.getZoom(),
       });
     });
 
@@ -359,47 +439,7 @@ export function MapViewport({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
-    if (basemapMode === 'dark') {
-      map.setPaintProperty('background-fallback', 'background-color', '#0a0a0a');
-      map.setPaintProperty('osm-tiles', 'raster-opacity', 0.85);
-      map.setPaintProperty('osm-tiles', 'raster-saturation', -0.9);
-      map.setPaintProperty('osm-tiles', 'raster-brightness-min', 0.04);
-      map.setPaintProperty('osm-tiles', 'raster-brightness-max', 0.34);
-      map.setPaintProperty('osm-tiles', 'raster-contrast', 0.3);
-      map.setPaintProperty('terrain-hillshade', 'hillshade-exaggeration', 0.48);
-      map.setPaintProperty('terrain-hillshade', 'hillshade-shadow-color', '#050505');
-      map.setPaintProperty('terrain-hillshade', 'hillshade-highlight-color', '#404040');
-      map.setPaintProperty('terrain-hillshade', 'hillshade-accent-color', '#171717');
-      map.setPaintProperty('viewshed-visible-fill', 'fill-color', '#3fb950');
-      map.setPaintProperty('viewshed-outline-line', 'line-color', '#ededed');
-      map.setPaintProperty('objects-circles', 'circle-stroke-color', '#121212');
-      map.setPaintProperty('objects-labels', 'text-color', '#f2f2f2');
-      map.setPaintProperty('objects-labels', 'text-halo-color', '#0a0a0a');
-      map.setPaintProperty('observer-ring', 'circle-color', 'rgba(237, 237, 237, 0.16)');
-      map.setPaintProperty('observer-ring', 'circle-stroke-color', '#ededed');
-      map.setPaintProperty('target-ring', 'circle-color', 'rgba(103, 184, 204, 0.2)');
-      map.setPaintProperty('target-ring', 'circle-stroke-color', '#67b8cc');
-    } else {
-      map.setPaintProperty('background-fallback', 'background-color', '#fafafa');
-      map.setPaintProperty('osm-tiles', 'raster-opacity', 0.92);
-      map.setPaintProperty('osm-tiles', 'raster-saturation', -0.35);
-      map.setPaintProperty('osm-tiles', 'raster-brightness-min', 0.04);
-      map.setPaintProperty('osm-tiles', 'raster-brightness-max', 1);
-      map.setPaintProperty('osm-tiles', 'raster-contrast', 0.05);
-      map.setPaintProperty('terrain-hillshade', 'hillshade-exaggeration', 0.24);
-      map.setPaintProperty('terrain-hillshade', 'hillshade-shadow-color', '#525252');
-      map.setPaintProperty('terrain-hillshade', 'hillshade-highlight-color', '#ffffff');
-      map.setPaintProperty('terrain-hillshade', 'hillshade-accent-color', '#737373');
-      map.setPaintProperty('viewshed-visible-fill', 'fill-color', '#297a3a');
-      map.setPaintProperty('viewshed-outline-line', 'line-color', '#171717');
-      map.setPaintProperty('objects-circles', 'circle-stroke-color', '#ffffff');
-      map.setPaintProperty('objects-labels', 'text-color', '#171717');
-      map.setPaintProperty('objects-labels', 'text-halo-color', '#fafafa');
-      map.setPaintProperty('observer-ring', 'circle-color', 'rgba(23, 23, 23, 0.14)');
-      map.setPaintProperty('observer-ring', 'circle-stroke-color', '#171717');
-      map.setPaintProperty('target-ring', 'circle-color', 'rgba(14, 116, 144, 0.18)');
-      map.setPaintProperty('target-ring', 'circle-stroke-color', '#0e7490');
-    }
+    applyBasemapPaint(map, basemapMode);
   }, [basemapMode]);
 
   // Sync GeoJSON sources whenever state updates

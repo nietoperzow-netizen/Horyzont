@@ -1,11 +1,31 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { motion } from 'motion/react';
 import { APP_BRAND } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { browserStorageAdapter } from '@/lib/adapters/browserStorageAdapter';
+import {
+  isDirectoryPickerSupported,
+  pickWorkspaceDirectory,
+  readGeoJsonLayersFromDirectory,
+  writeWorkspaceFilesToDirectory,
+} from '@/lib/adapters/diskFolderSyncAdapter';
+import {
+  getUiLayoutServerSnapshot,
+  getUiLayoutSnapshot,
+  subscribeUiLayout,
+  updateUiLayoutPreferences,
+  type SavedMapCamera,
+} from '@/lib/adapters/uiLayoutStorage';
 import { simulatedHubAdapter } from '@/lib/adapters/simulatedHubAdapter';
 import { messageTransportRegistry } from '@/lib/adapters/messageTransportAdapters';
 import { compactRadioAdapter } from '@/lib/adapters/compactRadioAdapter';
@@ -15,12 +35,21 @@ import {
   computeViewshed,
 } from '@/lib/visibility/visibilityEngine';
 import {
+  parseGeoJsonToLayerImport,
+  serializeLayerGeoJson,
+  slugifyLayerFileName,
+} from '@/lib/formats/geojsonLayer';
+import {
   parseStateBundle,
   serializeStateBundle,
   triggerTextDownload,
 } from '@/lib/formats/jsonBundle';
 import { generateOperationalMarkdown } from '@/lib/formats/markdownGenerator';
 import { createDefaultStateBundle } from '@/lib/seed/defaultScenario';
+import {
+  buildVirtualWorkspaceTree,
+  flattenWorkspaceFiles,
+} from '@/lib/workspace/virtualWorkspace';
 import type {
   AppStateBundle,
   DeliveryChannel,
@@ -29,17 +58,20 @@ import type {
   MapObject,
   ReportPriority,
   SyncQueueItem,
+  VectorLayer,
   ViewshedResult,
   VisibilityConfig,
 } from '@/lib/types/domain';
 import { TopHeader } from './TopHeader';
 import { ActivityRail } from './ActivityRail';
+import { FloatingLayerManager } from './FloatingLayerManager';
 import { MapViewport, type MapPickMode } from './MapViewport';
 import { LosProfilePanel } from './LosProfilePanel';
 import { VisibilityPanel } from './VisibilityPanel';
 import { ObjectsPanel } from './ObjectsPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { SyncDataPanel } from './SyncDataPanel';
+import { WorkspaceTreePanel } from './WorkspaceTreePanel';
 import { ChangelogModal } from './ChangelogModal';
 import {
   getPanelsForSlot,
@@ -64,21 +96,26 @@ function utf8Bytes(str: string): number {
 
 export function WorkspaceShell() {
   const { locale } = useI18n();
-  const { theme } = useTheme();
+  const { theme, fontPreset } = useTheme();
 
   const [bundle, setBundle] = useState<AppStateBundle>(() =>
     createDefaultStateBundle()
   );
   const [hydrated, setHydrated] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<SidebarPanelId>('visibility');
-  const [drawerOpen, setDrawerOpen] = useState(true);
-  const [losTrayOpen, setLosTrayOpen] = useState(true);
+  const uiLayout = useSyncExternalStore(
+    subscribeUiLayout,
+    getUiLayoutSnapshot,
+    getUiLayoutServerSnapshot
+  );
+  const {
+    activeTab,
+    drawerOpen,
+    losTrayOpen,
+    layerManagerOpen,
+    basemapOverride,
+  } = uiLayout;
   const [pickMode, setPickMode] = useState<MapPickMode>('idle');
-  const [basemapOverride, setBasemapOverride] = useState<{
-    forTheme: 'light' | 'dark';
-    mode: 'osm' | 'dark';
-  } | null>(null);
 
   const basemapMode: 'osm' | 'dark' =
     basemapOverride && basemapOverride.forTheme === theme
@@ -89,10 +126,16 @@ export function WorkspaceShell() {
 
   const setBasemapMode = useCallback(
     (mode: 'osm' | 'dark') => {
-      setBasemapOverride({ forTheme: theme, mode });
+      updateUiLayoutPreferences({
+        basemapOverride: { forTheme: theme, mode },
+      });
     },
     [theme]
   );
+
+  const handleChangeMapCamera = useCallback((camera: SavedMapCamera) => {
+    updateUiLayoutPreferences({ mapCamera: camera });
+  }, []);
 
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(
     'obj-po-jaworzyna'
@@ -114,8 +157,11 @@ export function WorkspaceShell() {
   const [isComputing, setIsComputing] = useState(false);
   const [computeProgress, setComputeProgress] = useState(0);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
+  const [lastDiskSyncAt, setLastDiskSyncAt] = useState<string | null>(null);
 
   const viewshedAbortRef = useRef<AbortController | null>(null);
+  const diskHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -157,6 +203,40 @@ export function WorkspaceShell() {
   const pendingQueueCount = bundle.outbox.filter(
     (q) => q.status === 'pending'
   ).length;
+
+  const visibleLayerIds = useMemo(
+    () => new Set(bundle.layers.filter((l) => l.visible).map((l) => l.id)),
+    [bundle.layers]
+  );
+
+  const visibleObjects = useMemo(
+    () => bundle.objects.filter((o) => visibleLayerIds.has(o.layerId)),
+    [bundle.objects, visibleLayerIds]
+  );
+
+  const virtualWorkspaceRoot = useMemo(
+    () =>
+      buildVirtualWorkspaceTree({
+        bundle,
+        uiLayout,
+        theme,
+        fontPreset,
+        locale,
+        viewshedResult,
+        connectedFolderName,
+        lastDiskSyncAt,
+      }),
+    [
+      bundle,
+      uiLayout,
+      theme,
+      fontPreset,
+      locale,
+      viewshedResult,
+      connectedFolderName,
+      lastDiskSyncAt,
+    ]
+  );
 
   const enqueueOrSync = useCallback(
     (
@@ -285,7 +365,7 @@ export function WorkspaceShell() {
         earthCurvature: vc.earthCurvature,
       });
       setLosProfile(profile);
-      setLosTrayOpen(true);
+      updateUiLayoutPreferences({ losTrayOpen: true });
     },
     [bundle.visibilityConfig]
   );
@@ -303,8 +383,7 @@ export function WorkspaceShell() {
         },
       }));
       setPickMode('idle');
-      setActiveTab('visibility');
-      setDrawerOpen(true);
+      updateUiLayoutPreferences({ activeTab: 'visibility', drawerOpen: true });
     },
     []
   );
@@ -319,26 +398,44 @@ export function WorkspaceShell() {
 
   const handlePickNewObjectCoords = useCallback(
     (lat: number, lon: number, elevM: number) => {
+      const activeLayer = bundle.layers.find((l) => l.id === bundle.activeLayerId);
+      if (activeLayer?.locked) {
+        setPickMode('idle');
+        updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
+        return;
+      }
       setDraftObjectCoords({ lat, lon, groundElevationM: elevM });
       setPickMode('idle');
-      setActiveTab('objects');
-      setDrawerOpen(true);
+      updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
     },
-    []
+    [bundle.activeLayerId, bundle.layers]
   );
 
   const handleSaveObject = useCallback(
     (
-      data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId'>,
+      data: Omit<
+        MapObject,
+        'id' | 'updatedAt' | 'syncStatus' | 'authorId' | 'layerId'
+      >,
       existingId?: string
     ) => {
       const id = existingId ?? makeId('obj');
       const now = new Date().toISOString();
 
       setBundle((prev) => {
+        const existingObj = existingId
+          ? prev.objects.find((o) => o.id === existingId)
+          : undefined;
+        const targetLayerId = existingObj ? existingObj.layerId : prev.activeLayerId;
+        const targetLayer = prev.layers.find((l) => l.id === targetLayerId);
+        if (targetLayer?.locked) {
+          return prev;
+        }
+
         const draftObj: MapObject = {
           ...data,
           id,
+          layerId: targetLayerId,
           authorId: prev.activeOperatorId,
           updatedAt: now,
           syncStatus: 'local_only',
@@ -358,6 +455,9 @@ export function WorkspaceShell() {
           objects: exists
             ? prev.objects.map((o) => (o.id === id ? finalObj : o))
             : [finalObj, ...prev.objects],
+          layers: prev.layers.map((l) =>
+            l.id === targetLayerId ? { ...l, updatedAt: now } : l
+          ),
           outbox: [queueItem, ...prev.outbox],
         };
       });
@@ -369,8 +469,15 @@ export function WorkspaceShell() {
 
   const handleDeleteObject = useCallback(
     (id: string) => {
+      const now = new Date().toISOString();
       setBundle((prev) => {
         const target = prev.objects.find((o) => o.id === id);
+        if (target) {
+          const targetLayer = prev.layers.find((l) => l.id === target.layerId);
+          if (targetLayer?.locked) {
+            return prev;
+          }
+        }
         const { queueItem } = enqueueOrSync(
           'object_delete',
           id,
@@ -381,6 +488,11 @@ export function WorkspaceShell() {
         return {
           ...prev,
           objects: prev.objects.filter((o) => o.id !== id),
+          layers: target
+            ? prev.layers.map((l) =>
+                l.id === target.layerId ? { ...l, updatedAt: now } : l
+              )
+            : prev.layers,
           outbox: [queueItem, ...prev.outbox],
         };
       });
@@ -390,6 +502,269 @@ export function WorkspaceShell() {
     },
     [enqueueOrSync, selectedObjectId]
   );
+
+  const handleSelectActiveLayer = useCallback((layerId: string) => {
+    setBundle((prev) => {
+      if (!prev.layers.some((l) => l.id === layerId)) return prev;
+      return { ...prev, activeLayerId: layerId };
+    });
+  }, []);
+
+  const handleToggleLayerVisibility = useCallback((layerId: string) => {
+    setBundle((prev) => ({
+      ...prev,
+      layers: prev.layers.map((l) =>
+        l.id === layerId ? { ...l, visible: !l.visible } : l
+      ),
+    }));
+  }, []);
+
+  const handleToggleLayerLock = useCallback((layerId: string) => {
+    setBundle((prev) => ({
+      ...prev,
+      layers: prev.layers.map((l) =>
+        l.id === layerId ? { ...l, locked: !l.locked } : l
+      ),
+    }));
+  }, []);
+
+  const handleCreateLayer = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const now = new Date().toISOString();
+    const id = makeId('layer');
+
+    setBundle((prev) => {
+      const existingFiles = new Set(prev.layers.map((l) => l.fileName));
+      let fileName = slugifyLayerFileName(trimmed);
+      if (existingFiles.has(fileName)) {
+        const base = fileName.replace(/\.geojson$/i, '');
+        fileName = `${base}-${prev.layers.length + 1}.geojson`;
+      }
+      const nextLayer: VectorLayer = {
+        id,
+        name: trimmed,
+        fileName,
+        visible: true,
+        locked: false,
+        updatedAt: now,
+      };
+      return {
+        ...prev,
+        activeLayerId: id,
+        layers: [...prev.layers, nextLayer],
+      };
+    });
+  }, []);
+
+  const handleImportLayerGeoJson = useCallback(
+    (raw: string, fileName: string): { ok: boolean } => {
+      try {
+        const parsed = parseGeoJsonToLayerImport(
+          raw,
+          fileName,
+          bundle.activeOperatorId
+        );
+        const now = new Date().toISOString();
+        const newLayerId = makeId('layer');
+
+        setBundle((prev) => {
+          const existingIds = new Set(prev.objects.map((o) => o.id));
+          const existingFiles = new Set(prev.layers.map((l) => l.fileName));
+          let resolvedFileName = parsed.fileName;
+          if (existingFiles.has(resolvedFileName)) {
+            const base = resolvedFileName.replace(/\.geojson$/i, '');
+            resolvedFileName = `${base}-${prev.layers.length + 1}.geojson`;
+          }
+
+          const newLayer: VectorLayer = {
+            id: newLayerId,
+            name: parsed.layerName,
+            fileName: resolvedFileName,
+            visible: true,
+            locked: parsed.locked,
+            updatedAt: now,
+          };
+
+          const importedObjects: MapObject[] = parsed.objects.map((o) => {
+            const uniqueId = existingIds.has(o.id) ? makeId('obj') : o.id;
+            existingIds.add(uniqueId);
+            return {
+              ...o,
+              id: uniqueId,
+              layerId: newLayerId,
+              authorId: parsed.authorId,
+              syncStatus: 'local_only',
+            };
+          });
+
+          return {
+            ...prev,
+            activeLayerId: newLayerId,
+            layers: [...prev.layers, newLayer],
+            objects: [...importedObjects, ...prev.objects],
+          };
+        });
+
+        return { ok: true };
+      } catch {
+        return { ok: false };
+      }
+    },
+    [bundle.activeOperatorId]
+  );
+
+  const handleExportLayerGeoJson = useCallback(
+    (layerId: string) => {
+      const layer = bundle.layers.find((l) => l.id === layerId);
+      if (!layer) return;
+      const geojsonText = serializeLayerGeoJson(layer, bundle.objects);
+      triggerTextDownload(layer.fileName, geojsonText, 'application/geo+json');
+    },
+    [bundle.layers, bundle.objects]
+  );
+
+  const handleDeleteLayer = useCallback(
+    (layerId: string): { ok: boolean } => {
+      if (bundle.layers.length <= 1) {
+        return { ok: false };
+      }
+      setBundle((prev) => {
+        if (prev.layers.length <= 1) return prev;
+        const remainingLayers = prev.layers.filter((l) => l.id !== layerId);
+        const nextActiveId =
+          prev.activeLayerId === layerId
+            ? remainingLayers[0].id
+            : prev.activeLayerId;
+        return {
+          ...prev,
+          activeLayerId: nextActiveId,
+          layers: remainingLayers,
+          objects: prev.objects.filter((o) => o.layerId !== layerId),
+        };
+      });
+      return { ok: true };
+    },
+    [bundle.layers.length]
+  );
+
+  const handleConnectDiskFolder = useCallback(async () => {
+    const res = await pickWorkspaceDirectory();
+    if (!res.supported || res.cancelled || !res.handle) return;
+    diskHandleRef.current = res.handle;
+    setConnectedFolderName(res.directoryName);
+    setLastDiskSyncAt(null);
+  }, []);
+
+  const handleSaveWorkspaceToDisk = useCallback(async (): Promise<{
+    ok: boolean;
+    count?: number;
+  }> => {
+    const handle = diskHandleRef.current;
+    if (!handle) return { ok: false };
+    try {
+      const entries = flattenWorkspaceFiles(virtualWorkspaceRoot).map(
+        ({ relativePath, content }) => ({ relativePath, content })
+      );
+      const result = await writeWorkspaceFilesToDirectory(handle, entries);
+      setLastDiskSyncAt(result.syncedAt);
+      return { ok: true, count: result.writtenCount };
+    } catch {
+      return { ok: false };
+    }
+  }, [virtualWorkspaceRoot]);
+
+  const handleLoadLayersFromDisk = useCallback(async (): Promise<{
+    ok: boolean;
+    count: number;
+  }> => {
+    const handle = diskHandleRef.current;
+    if (!handle) return { ok: false, count: 0 };
+    try {
+      const files = await readGeoJsonLayersFromDirectory(handle);
+      if (files.length === 0) {
+        return { ok: true, count: 0 };
+      }
+
+      let importedCount = 0;
+      const now = new Date().toISOString();
+
+      setBundle((prev) => {
+        let nextLayers = [...prev.layers];
+        let nextObjects = [...prev.objects];
+        let nextActiveLayerId = prev.activeLayerId;
+
+        for (const file of files) {
+          try {
+            const parsed = parseGeoJsonToLayerImport(
+              file.raw,
+              file.fileName,
+              prev.activeOperatorId
+            );
+            const existingLayer = nextLayers.find(
+              (l) => l.fileName === parsed.fileName
+            );
+            const targetLayerId = existingLayer
+              ? existingLayer.id
+              : makeId('layer');
+
+            if (existingLayer) {
+              nextLayers = nextLayers.map((l) =>
+                l.id === targetLayerId
+                  ? {
+                      ...l,
+                      name: parsed.layerName,
+                      locked: parsed.locked,
+                      updatedAt: now,
+                    }
+                  : l
+              );
+              nextObjects = nextObjects.filter((o) => o.layerId !== targetLayerId);
+            } else {
+              nextLayers.push({
+                id: targetLayerId,
+                name: parsed.layerName,
+                fileName: parsed.fileName,
+                visible: true,
+                locked: parsed.locked,
+                updatedAt: now,
+              });
+            }
+
+            const existingIds = new Set(nextObjects.map((o) => o.id));
+            const loadedObjs: MapObject[] = parsed.objects.map((o) => {
+              const uniqueId = existingIds.has(o.id) ? makeId('obj') : o.id;
+              existingIds.add(uniqueId);
+              return {
+                ...o,
+                id: uniqueId,
+                layerId: targetLayerId,
+                authorId: parsed.authorId,
+                syncStatus: 'local_only',
+              };
+            });
+
+            nextObjects = [...loadedObjs, ...nextObjects];
+            nextActiveLayerId = targetLayerId;
+            importedCount++;
+          } catch {
+            // Skip invalid geojson files cleanly
+          }
+        }
+
+        return {
+          ...prev,
+          activeLayerId: nextActiveLayerId,
+          layers: nextLayers,
+          objects: nextObjects,
+        };
+      });
+
+      return { ok: true, count: importedCount };
+    } catch {
+      return { ok: false, count: 0 };
+    }
+  }, []);
 
   const handleSendReport = useCallback(
     async (input: {
@@ -507,17 +882,14 @@ export function WorkspaceShell() {
     });
   }, []);
 
-  const handleSelectPanelFromRail = useCallback(
-    (panelId: SidebarPanelId) => {
-      if (drawerOpen && activeTab === panelId) {
-        setDrawerOpen(false);
-      } else {
-        setActiveTab(panelId);
-        setDrawerOpen(true);
+  const handleSelectPanelFromRail = useCallback((panelId: SidebarPanelId) => {
+    updateUiLayoutPreferences((prev) => {
+      if (prev.drawerOpen && prev.activeTab === panelId) {
+        return { ...prev, drawerOpen: false };
       }
-    },
-    [drawerOpen, activeTab]
-  );
+      return { ...prev, activeTab: panelId, drawerOpen: true };
+    });
+  }, []);
 
   const renderSidebarPanel = (panelId: SidebarPanelId) => {
     switch (panelId) {
@@ -540,6 +912,8 @@ export function WorkspaceShell() {
         return (
           <ObjectsPanel
             objects={bundle.objects}
+            layers={bundle.layers}
+            activeLayerId={bundle.activeLayerId}
             selectedObjectId={selectedObjectId}
             draftCoords={draftObjectCoords}
             onClearDraftCoords={() => setDraftObjectCoords(null)}
@@ -554,8 +928,7 @@ export function WorkspaceShell() {
                 postureOffsetM: obj.heightOffsetM,
               });
               setSelectedObjectId(obj.id);
-              setActiveTab('visibility');
-              setDrawerOpen(true);
+              updateUiLayoutPreferences({ activeTab: 'visibility', drawerOpen: true });
             }}
             onCheckLosToObject={(obj) => {
               setSelectedObjectId(obj.id);
@@ -604,6 +977,20 @@ export function WorkspaceShell() {
             onResetDemo={handleResetDemo}
           />
         );
+      case 'workspace':
+        return (
+          <WorkspaceTreePanel
+            rootNode={virtualWorkspaceRoot}
+            operationId={bundle.operationId}
+            diskPickerSupported={hydrated && isDirectoryPickerSupported()}
+            connectedFolderName={connectedFolderName}
+            lastDiskSyncAt={lastDiskSyncAt}
+            onConnectFolder={handleConnectDiskFolder}
+            onSaveToDisk={handleSaveWorkspaceToDisk}
+            onLoadLayersFromDisk={handleLoadLayersFromDisk}
+            onClosePanel={() => updateUiLayoutPreferences({ drawerOpen: false })}
+          />
+        );
     }
   };
 
@@ -628,8 +1015,20 @@ export function WorkspaceShell() {
           panels={LEFT_RAIL_PANELS}
           activePanel={activeTab}
           drawerOpen={drawerOpen}
+          layerManagerOpen={layerManagerOpen}
+          onToggleLayerManager={() =>
+            updateUiLayoutPreferences((prev) => ({
+              ...prev,
+              layerManagerOpen: !prev.layerManagerOpen,
+            }))
+          }
           onSelectPanel={handleSelectPanelFromRail}
-          onToggleDrawer={() => setDrawerOpen((open) => !open)}
+          onToggleDrawer={() =>
+            updateUiLayoutPreferences((prev) => ({
+              ...prev,
+              drawerOpen: !prev.drawerOpen,
+            }))
+          }
           pickMode={pickMode}
           onChangePickMode={setPickMode}
           basemapMode={basemapMode}
@@ -644,7 +1043,12 @@ export function WorkspaceShell() {
             })
           }
           losTrayOpen={losTrayOpen}
-          onToggleLosTray={() => setLosTrayOpen((open) => !open)}
+          onToggleLosTray={() =>
+            updateUiLayoutPreferences((prev) => ({
+              ...prev,
+              losTrayOpen: !prev.losTrayOpen,
+            }))
+          }
         />
 
         {/* Workspace Content Area: Optional Side Panel Drawer + Map Stage */}
@@ -652,7 +1056,11 @@ export function WorkspaceShell() {
           {drawerOpen && (
             <aside
               data-slot-id="left_rail"
-              className="w-full lg:w-[390px] xl:w-[410px] shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col min-h-0 max-h-[45vh] lg:max-h-none"
+              className={`w-full ${
+                activeTab === 'workspace'
+                  ? 'lg:w-[680px] xl:w-[760px]'
+                  : 'lg:w-[390px] xl:w-[410px]'
+              } shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col min-h-0 max-h-[55vh] lg:max-h-none`}
             >
               <motion.div
                 key={activeTab}
@@ -668,9 +1076,12 @@ export function WorkspaceShell() {
 
           {/* Right Workspace Column: main_stage + bottom_tray */}
           <section className="flex-1 min-w-0 min-h-0 flex flex-col">
-            <div data-slot-id="main_stage" className="flex-1 min-h-0 flex flex-col">
+            <div
+              data-slot-id="main_stage"
+              className="relative flex-1 min-h-0 flex flex-col"
+            >
               <MapViewport
-                objects={bundle.objects}
+                objects={visibleObjects}
                 visibilityConfig={bundle.visibilityConfig}
                 viewshedResult={viewshedResult}
                 losProfile={losProfile}
@@ -683,11 +1094,29 @@ export function WorkspaceShell() {
                 onPickNewObjectCoords={handlePickNewObjectCoords}
                 onSelectObject={(obj) => {
                   setSelectedObjectId(obj.id);
-                  setActiveTab('objects');
-                  setDrawerOpen(true);
+                  updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
                 }}
+                onChangeMapCamera={handleChangeMapCamera}
                 flyToTarget={flyToTarget}
               />
+
+              {layerManagerOpen && (
+                <FloatingLayerManager
+                  layers={bundle.layers}
+                  activeLayerId={bundle.activeLayerId}
+                  objects={bundle.objects}
+                  onClose={() =>
+                    updateUiLayoutPreferences({ layerManagerOpen: false })
+                  }
+                  onSelectActiveLayer={handleSelectActiveLayer}
+                  onToggleVisibility={handleToggleLayerVisibility}
+                  onToggleLock={handleToggleLayerLock}
+                  onCreateLayer={handleCreateLayer}
+                  onImportGeoJson={handleImportLayerGeoJson}
+                  onExportLayer={handleExportLayerGeoJson}
+                  onDeleteLayer={handleDeleteLayer}
+                />
+              )}
             </div>
 
             {losTrayOpen && (

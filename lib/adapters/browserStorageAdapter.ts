@@ -1,4 +1,5 @@
 import { APP_BRAND } from '@/lib/config/appBrand';
+import { normalizeAppStateBundle } from '@/lib/formats/jsonBundle';
 import type { StateStorePort } from '@/lib/ports';
 import type { AppStateBundle } from '@/lib/types/domain';
 
@@ -44,7 +45,7 @@ export class BrowserStorageAdapter implements StateStorePort {
           req.onerror = () => resolve(null);
         });
         db.close();
-        if (result) return result;
+        if (result) return normalizeAppStateBundle(result);
       } catch {
         db.close();
       }
@@ -54,7 +55,7 @@ export class BrowserStorageAdapter implements StateStorePort {
       try {
         const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
         if (raw) {
-          return JSON.parse(raw) as AppStateBundle;
+          return normalizeAppStateBundle(JSON.parse(raw) as AppStateBundle);
         }
       } catch {
         return null;

@@ -5,6 +5,7 @@ import type {
   FieldReport,
   MapObject,
   OperatorProfile,
+  VectorLayer,
   VisibilityConfig,
 } from '@/lib/types/domain';
 
@@ -50,10 +51,33 @@ export const DEFAULT_CHANNEL_CONFIGS: ChannelConfig[] = [
   },
 ];
 
+export const DEFAULT_OPERATION_ID = 'beskid-sadecki';
+export const DEFAULT_OPERATION_NAME = 'Beskid Sądecki';
+
+export const DEFAULT_LAYERS: VectorLayer[] = [
+  {
+    id: 'layer-observation',
+    name: 'Obserwacja i łączność',
+    fileName: '01-obserwacja.geojson',
+    visible: true,
+    locked: false,
+    updatedAt: '2026-11-30T15:50:00.000Z',
+  },
+  {
+    id: 'layer-terrain-marks',
+    name: 'Orientacja i zagrożenia',
+    fileName: '02-orientacja.geojson',
+    visible: true,
+    locked: false,
+    updatedAt: '2026-11-30T15:50:00.000Z',
+  },
+];
+
 // Jaworzyna Krynicka / Beskid Sądecki ridge & valley terrain (49.4235 N, 20.9035 E)
 export const DEFAULT_OBJECTS: MapObject[] = [
   {
     id: 'obj-po-jaworzyna',
+    layerId: 'layer-observation',
     kind: 'observation_post',
     name: 'PO-1 Grzbiet Zachodni',
     lat: 49.4218,
@@ -68,6 +92,7 @@ export const DEFAULT_OBJECTS: MapObject[] = [
   },
   {
     id: 'obj-rl-maszt',
+    layerId: 'layer-observation',
     kind: 'relay',
     name: 'Węzeł Hub / Maszt VHF',
     lat: 49.4295,
@@ -82,6 +107,7 @@ export const DEFAULT_OBJECTS: MapObject[] = [
   },
   {
     id: 'obj-lm-dolina',
+    layerId: 'layer-terrain-marks',
     kind: 'landmark',
     name: 'Przełęcz Północna',
     lat: 49.4382,
@@ -95,6 +121,7 @@ export const DEFAULT_OBJECTS: MapObject[] = [
   },
   {
     id: 'obj-hz-jar',
+    layerId: 'layer-terrain-marks',
     kind: 'hazard',
     name: 'Stromy Jar / Martwa Strefa',
     lat: 49.4134,
@@ -167,6 +194,10 @@ export function createDefaultStateBundle(): AppStateBundle {
     schemaVersion: '1.0',
     appVersion: APP_VERSION,
     exportedAt: '2026-11-30T15:50:00.000Z',
+    operationId: DEFAULT_OPERATION_ID,
+    operationName: DEFAULT_OPERATION_NAME,
+    activeLayerId: DEFAULT_LAYERS[0].id,
+    layers: DEFAULT_LAYERS,
     activeOperatorId: 'OP-01',
     networkMode: 'online_hub',
     activeChannel: 'hub_custom',

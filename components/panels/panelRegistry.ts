@@ -1,4 +1,9 @@
-export type SidebarPanelId = 'visibility' | 'objects' | 'reports' | 'sync';
+export type SidebarPanelId =
+  | 'visibility'
+  | 'objects'
+  | 'reports'
+  | 'sync'
+  | 'workspace';
 
 export type WorkspaceSlotId = 'left_rail' | 'right_rail' | 'bottom_tray' | 'main_stage';
 
@@ -37,6 +42,12 @@ export const PANEL_REGISTRY: PanelRegistryEntry[] = [
     defaultSlot: 'left_rail',
     order: 4,
     titleI18nKey: 'tabs.syncData',
+  },
+  {
+    id: 'workspace',
+    defaultSlot: 'left_rail',
+    order: 5,
+    titleI18nKey: 'tabs.workspace',
   },
   {
     id: 'map_stage',

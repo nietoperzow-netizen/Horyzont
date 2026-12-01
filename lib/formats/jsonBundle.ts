@@ -1,5 +1,41 @@
 import { APP_VERSION } from '@/lib/version';
-import type { AppStateBundle } from '@/lib/types/domain';
+import {
+  DEFAULT_LAYERS,
+  DEFAULT_OPERATION_ID,
+  DEFAULT_OPERATION_NAME,
+} from '@/lib/seed/defaultScenario';
+import type { AppStateBundle, VectorLayer } from '@/lib/types/domain';
+
+export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle {
+  const layers: VectorLayer[] =
+    Array.isArray(bundle.layers) && bundle.layers.length > 0
+      ? bundle.layers
+      : DEFAULT_LAYERS;
+
+  const validLayerIds = new Set(layers.map((l) => l.id));
+  const activeLayerId =
+    typeof bundle.activeLayerId === 'string' && validLayerIds.has(bundle.activeLayerId)
+      ? bundle.activeLayerId
+      : layers[0].id;
+
+  const fallbackLayerId = layers[0].id;
+  const objects = bundle.objects.map((obj) => ({
+    ...obj,
+    layerId:
+      typeof obj.layerId === 'string' && validLayerIds.has(obj.layerId)
+        ? obj.layerId
+        : fallbackLayerId,
+  }));
+
+  return {
+    ...bundle,
+    operationId: bundle.operationId || DEFAULT_OPERATION_ID,
+    operationName: bundle.operationName || DEFAULT_OPERATION_NAME,
+    activeLayerId,
+    layers,
+    objects,
+  };
+}
 
 export function serializeStateBundle(bundle: AppStateBundle): string {
   return JSON.stringify(
@@ -27,7 +63,7 @@ export function parseStateBundle(rawJson: string): AppStateBundle {
   ) {
     throw new Error('Invalid JSON state bundle schema');
   }
-  return parsed as AppStateBundle;
+  return normalizeAppStateBundle(parsed as AppStateBundle);
 }
 
 export function triggerTextDownload(

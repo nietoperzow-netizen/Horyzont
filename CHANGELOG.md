@@ -1,5 +1,25 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.5.2] - 2026-12-01
+### Zmieniono
+- **Linie wiodące drzewa i kłódki na osiach folderów:** rozwinięte foldery w Drzewie Przestrzeni wyświetlają ciągłe pionowe linie wiodące (`1px`), a ikony kłódki dla plików tylko do odczytu są osadzone bezpośrednio na linii wiodącej folderu nadrzędnego, dzięki czemu ikony i nazwy plików zachowują równą kolumnę wyrównania.
+
+## [0.5.1] - 2026-12-01
+### Poprawiono
+- **Spójne oznaczanie plików tylko do odczytu w Drzewie Przestrzeni:** wszystkie pliki tylko do odczytu (`horizon.config.json`, `horizon.config.schema.json`, `sync-targets.json`, `gis/*`, `operation.json`, `operational-summary.md`, `pending-outbox.json` oraz zablokowane warstwy `.geojson`) są oznaczone ikoną kłódki, a jasność ich nazw i ikon została obniżona (`--text-subtle`) dla wyraźnego odróżnienia od edytowalnych warstw wektorowych.
+
+## [0.5.0] - 2026-12-01
+### Dodano i zmieniono
+- **Niezależny pływający Menedżer Warstw GeoJSON (`FloatingLayerManager`):** uruchamiany osobnym przyciskiem oka (`Eye`) w lewym pasku `ActivityRail` i unoszący się bezpośrednio nad mapą (z zapisem stanu otwarcia w `localStorage`). Pozwala na przełączanie widoczności warstw na mapie, blokowanie przed edycją, wybór aktywnej warstwy docelowej dla nowych obiektów, tworzenie nowych warstw, import zewnętrznych plików `.geojson` (`FeatureCollection`) oraz eksport pojedynczych warstw `.geojson`.
+- **Osobny panel Drzewa Przestrzeni (`WorkspaceTreePanel`):** przełączany ikoną drzewa (`FolderTree`) w `ActivityRail`, prezentujący na żywo strukturę katalogu `.horizon/` (`horizon.config.json`, `horizon.config.schema.json`, `sync-targets.json`, podkatalog `gis/` tylko do odczytu oraz wyróżniony aktywny obszar operacji `operations/<id>/layers/*.geojson` i `notes/operational-summary.md`).
+- **Podgląd na żywo i synchronizacja z lokalnym folderem na dysku:** podgląd plików działa w trybie tylko do odczytu (kopiowanie i pobieranie pliku), w układzie dwukolumnowym na desktopie i przełączanym widoku mobilnym; na desktopowych przeglądarkach z obsługą `showDirectoryPicker` umożliwia podpięcie lokalnego folderu, zapis struktury `.horizon/` na dysk i wczytywanie warstw `.geojson` z folderu.
+- **Separacja warstw w `ObjectsPanel` i `MapViewport`:** lista obiektów wskazuje aktywną warstwę docelową i przypisaną nazwę pliku `.geojson`, blokuje edycję na zablokowanych warstwach, a mapa renderuje wyłącznie warstwy oznaczone jako widoczne.
+
+## [0.4.3] - 2026-12-01
+### Poprawiono
+- **Domyślnie ukryte panele przy starcie:** boczna szuflada paneli oraz dolny wykres profilu terenu LoS są przy pierwszym uruchomieniu schowane, dając pełny widok mapy i otwierając się po kliknięciu odpowiednich przycisków w lewym pasku menu.
+- **Trwałe zapamiętywanie wyglądu i układu (`localStorage`):** dodano adapter `uiLayoutStorage` zapisujący stan otwarcia/zwinięcia panelu bocznego (`drawerOpen`), aktywną zakładkę (`activeTab`), widoczność wykresu LoS (`losTrayOpen`), ręczne nadpisanie podkładu mapy oraz pozycję i powiększenie kamery mapy obok motywu, języka i presetu czcionek.
+
 ## [0.4.2] - 2026-11-30
 ### Zmieniono
 - Zmieniono angielską nazwę skróconą aplikacji z `Horizon SAMS` na `Horizon` w konfiguracji marki oraz słowniku `en.json`.

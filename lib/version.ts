@@ -5,9 +5,41 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.4.2';
+export const APP_VERSION = '0.5.2';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.5.2',
+    date: '2026-12-01',
+    summaryPl:
+      'Dodano pionowe linie wiodące od folderów w Drzewie Przestrzeni oraz osadzono ikony kłódek plików tylko do odczytu bezpośrednio na liniach wiodących z zachowaniem równego wyrównania nazw plików.',
+    summaryEn:
+      'Added vertical folder indent guide lines in Workspace Tree and anchored read-only file lock icons directly on those guide lines for clean filename column alignment.',
+  },
+  {
+    version: '0.5.1',
+    date: '2026-12-01',
+    summaryPl:
+      'Korekta UI Drzewa Przestrzeni: oznaczono wszystkie pliki tylko do odczytu (konfiguracje JSON, schematy, zasoby GIS, manifest operacji, raport .md, kolejkę oraz zablokowane warstwy) ikoną kłódki i obniżono jasność ich nazw względem aktywnych warstw .geojson.',
+    summaryEn:
+      'Workspace Tree UI polish: marked all read-only files (JSON configs, schemas, GIS sources, operation manifest, .md summary, outbox, and locked layers) with the lock icon and dimmed their filenames relative to active editable .geojson layers.',
+  },
+  {
+    version: '0.5.0',
+    date: '2026-12-01',
+    summaryPl:
+      'Dodano niezależny pływający Menedżer Warstw GeoJSON (FloatingLayerManager) otwierany dedykowaną ikoną oka w lewym pasku aktywności (widoczność, blokada edycji, wybór warstwy aktywnej, tworzenie, import i eksport plików .geojson) oraz osobny panel Drzewa Przestrzeni (WorkspaceTreePanel) prezentujący strukturę folderu .horizon/ na żywo z podglądem tylko do odczytu plików .json, .geojson i .md oraz zapisem/odczytem z wybranego folderu na dysku (File System Access API na desktopie).',
+    summaryEn:
+      'Added an independent floating GeoJSON Layer Manager (FloatingLayerManager) toggled via a dedicated eye button in the left activity rail (visibility, edit lock, active layer selection, create, import, and .geojson export) and a separate Workspace Tree panel (WorkspaceTreePanel) showing the live .horizon/ folder tree with read-only previews of .json, .geojson, and .md files plus local disk folder sync (File System Access API on desktop).',
+  },
+  {
+    version: '0.4.3',
+    date: '2026-12-01',
+    summaryPl:
+      'Poprawka UX: wszystkie panele (panel boczny oraz dolny wykres profilu LoS) są domyślnie ukryte przy starcie do czasu kliknięcia w lewym pasku menu. Stan układu interfejsu (drawerOpen, activeTab, losTrayOpen, nadpisanie podkładu mapy oraz pozycja i przybliżenie kamery mapy) jest trwale zapisywany w localStorage obok motywu, języka i zestawu czcionek.',
+    summaryEn:
+      'UX fix: all panels (side drawer and bottom LoS profile tray) start hidden by default until opened from the left activity rail. UI layout state (drawerOpen, activeTab, losTrayOpen, basemap override, and map camera center/zoom) is now persisted in localStorage alongside theme, locale, and font preset.',
+  },
   {
     version: '0.4.2',
     date: '2026-11-30',

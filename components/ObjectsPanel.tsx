@@ -5,22 +5,25 @@ import {
   Crosshair,
   Eye,
   LocateFixed,
+  Lock,
   MapPinPlus,
   Pencil,
   Trash2,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import type { MapObject, MapObjectKind } from '@/lib/types/domain';
+import type { MapObject, MapObjectKind, VectorLayer } from '@/lib/types/domain';
 import { PanelFrame } from './panels/PanelFrame';
 
 interface ObjectsPanelProps {
   objects: MapObject[];
+  layers: VectorLayer[];
+  activeLayerId: string;
   selectedObjectId: string | null;
   draftCoords: { lat: number; lon: number; groundElevationM: number } | null;
   onClearDraftCoords: () => void;
   onStartPickObjectOnMap: () => void;
   onSaveObject: (
-    data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId'>,
+    data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId' | 'layerId'>,
     existingId?: string
   ) => void;
   onDeleteObject: (id: string) => void;
@@ -40,7 +43,7 @@ interface ObjectEditorFormProps {
   initialObject: MapObject | null;
   draftCoords: { lat: number; lon: number; groundElevationM: number } | null;
   onSubmit: (
-    data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId'>,
+    data: Omit<MapObject, 'id' | 'updatedAt' | 'syncStatus' | 'authorId' | 'layerId'>,
     existingId?: string
   ) => void;
   onCancel: () => void;
@@ -196,6 +199,8 @@ function ObjectEditorForm({
 
 export function ObjectsPanel({
   objects,
+  layers,
+  activeLayerId,
   selectedObjectId,
   draftCoords,
   onClearDraftCoords,
@@ -209,7 +214,16 @@ export function ObjectsPanel({
   const { t } = useI18n();
   const [editingObject, setEditingObject] = useState<MapObject | null>(null);
 
-  const formOpen = Boolean(draftCoords || editingObject);
+  const activeLayer =
+    layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
+  const activeLayerLocked = Boolean(activeLayer?.locked);
+
+  const editingLayer = editingObject
+    ? layers.find((l) => l.id === editingObject.layerId)
+    : activeLayer;
+  const editingLocked = Boolean(editingLayer?.locked);
+
+  const formOpen = Boolean((draftCoords || editingObject) && !editingLocked);
   const formKey = draftCoords
     ? `draft-${draftCoords.lat}-${draftCoords.lon}`
     : editingObject
@@ -223,11 +237,13 @@ export function ObjectsPanel({
       headerRight={
         <button
           type="button"
+          disabled={activeLayerLocked}
           onClick={() => {
+            if (activeLayerLocked) return;
             setEditingObject(null);
             onStartPickObjectOnMap();
           }}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[36px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--accent-primary-fg)] text-[11px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <MapPinPlus className="w-3.5 h-3.5" />
           <span>{t('objects.addNew')}</span>
@@ -235,6 +251,33 @@ export function ObjectsPanel({
       }
     >
       <div className="space-y-4">
+        {activeLayer && (
+          <div className="px-3 py-2 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] space-y-1">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+              <span className="text-[var(--text-muted)] shrink-0">
+                {t('layers.activeLayerLabel')}:
+              </span>
+              <span className="text-[var(--text-primary)] truncate flex items-center gap-1">
+                {activeLayer.locked && (
+                  <Lock className="w-3 h-3 text-[var(--status-warning)] shrink-0" />
+                )}
+                <span className="truncate">{activeLayer.name}</span>
+                <span aria-hidden="true" className="text-[var(--text-subtle)]">
+                  ·
+                </span>
+                <span className="text-[var(--text-muted)] truncate">
+                  {activeLayer.fileName}
+                </span>
+              </span>
+            </div>
+            {activeLayerLocked && (
+              <p className="text-[11px] text-[var(--status-warning)] leading-snug">
+                {t('layers.lockedNotice')}
+              </p>
+            )}
+          </div>
+        )}
+
         {formOpen && (
           <ObjectEditorForm
             key={formKey}
@@ -260,6 +303,9 @@ export function ObjectsPanel({
           <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-[6px] bg-[var(--surface-primary)] overflow-hidden">
             {objects.map((obj) => {
               const isSelected = obj.id === selectedObjectId;
+              const objLayer = layers.find((l) => l.id === obj.layerId);
+              const isLayerLocked = Boolean(objLayer?.locked);
+
               return (
                 <div
                   key={obj.id}
@@ -285,6 +331,14 @@ export function ObjectsPanel({
                             ? ` (${obj.heightOffsetM > 0 ? '+' : ''}${obj.heightOffsetM} m)`
                             : ''}
                         </span>
+                        {objLayer && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono truncate max-w-[140px]">
+                              {objLayer.fileName}
+                            </span>
+                          </>
+                        )}
                         <span aria-hidden="true">·</span>
                         <span className="font-mono text-[var(--status-clear)]">
                           {t(`status.${obj.syncStatus}`)}
@@ -293,25 +347,36 @@ export function ObjectsPanel({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClearDraftCoords();
-                          setEditingObject(obj);
-                        }}
-                        title={t('objects.editObject')}
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteObject(obj.id)}
-                        title={t('objects.delete')}
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {isLayerLocked ? (
+                        <span
+                          title={t('layers.lockedShort')}
+                          className="p-1.5 text-[var(--status-warning)]"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </span>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClearDraftCoords();
+                              setEditingObject(obj);
+                            }}
+                            title={t('objects.editObject')}
+                            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteObject(obj.id)}
+                            title={t('objects.delete')}
+                            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 

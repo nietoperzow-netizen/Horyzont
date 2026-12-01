@@ -21,8 +21,18 @@ export interface OperatorProfile {
   online: boolean;
 }
 
+export interface VectorLayer {
+  id: string;
+  name: string;
+  fileName: string;
+  visible: boolean;
+  locked: boolean;
+  updatedAt: string;
+}
+
 export interface MapObject {
   id: string;
+  layerId: string;
   kind: MapObjectKind;
   name: string;
   lat: number;
@@ -144,6 +154,10 @@ export interface AppStateBundle {
   schemaVersion: '1.0';
   appVersion: string;
   exportedAt: string;
+  operationId: string;
+  operationName: string;
+  activeLayerId: string;
+  layers: VectorLayer[];
   activeOperatorId: string;
   networkMode: 'online_hub' | 'offgrid';
   activeChannel: DeliveryChannel;
