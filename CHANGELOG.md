@@ -1,5 +1,12 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.7.0] - 2026-12-01
+### Dodano i zmieniono
+- **Dynamiczna struktura operacji w `operation.json` (`OperationManifest` + `OperationManifestModal`):** sztab (HQ) może definiować i aktualizować listę zespołów, zależności podległości (`parentTeamId`), docelowe foldery warstw (`layers/<zespół>/`) i zdjęć (`media/<zespół>/`), kategorie danych oraz wzorce nazw plików (np. `{userId}_{category}.geojson` lub `{username}_{userId}_{category}.geojson`) bez sztywnego kodowania hierarchii w aplikacji.
+- **Niezmienna baza sztabu (HQ baseline) oraz własność warstw:** domyślne warstwy założeń sztabu (`layers/_hq/`) mają flagę `immutable: true` i są trwale chronione przed nadpisaniem przez kogokolwiek; warstwy innych operatorów są wyłącznie do podglądu/pobrania, a pełny cykl `Edytuj -> Zatwierdź edycję` oraz status `upload` przysługują wyłącznie właścicielowi warstwy (`author.uid === userId`) w jego zespole.
+- **Tożsamość `User ID` + zespół w profilu użytkownika (`TopHeader`):** obok nazwy wyświetlanej operator może ustawić jednoznaczny identyfikator `User ID` oraz wybrać swój zespół z bieżącego manifestu operacji, z podglądem docelowej ścieżki nowo tworzonej warstwy.
+- **Czystsze pliki `.geojson` oraz synchronizacja z dyskiem:** usunięto lokalne flagi interfejsu (`visible`, `locked`, `syncStatus`) ze współdzielonych plików `.geojson` (widoczność trafia do lokalnego `horizon.config.json`), a synchronizacja z folderem na dysku tworzy dynamiczne foldery zespołów i odczytuje manifest `operation.json`.
+
 ## [0.6.2] - 2026-12-01
 ### Zmieniono
 - **Szersze Drzewo Przestrzeni (`WorkspaceTreePanel` + `WorkspaceShell`):** poszerzono panel drzewa (`460px–500px` na desktopie) i usunięto stałą kolumnę podglądu obok drzewa, dzięki czemu pełne nazwy plików i statusy są czytelne bez obcinania.

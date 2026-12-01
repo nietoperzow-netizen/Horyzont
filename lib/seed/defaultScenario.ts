@@ -1,6 +1,10 @@
 import { APP_VERSION } from '@/lib/version';
 import { computeLayerContentHash } from '@/lib/formats/geojsonLayer';
 import { createDefaultOperatorIdentity } from '@/lib/identity/operatorIdentity';
+import {
+  createDefaultOperationManifest,
+  HQ_DEFAULT_TEAM_ID,
+} from '@/lib/operation/operationManifest';
 import type {
   AppStateBundle,
   ChannelConfig,
@@ -172,11 +176,15 @@ export const DEFAULT_OBJECTS: MapObject[] = [
 
 const SEED_LAYER_OBSERVATION_META = {
   id: 'layer-observation',
-  name: 'Obserwacja i łączność',
+  name: 'Założenia HQ · Obserwacja i łączność',
   fileName: '01-obserwacja.geojson',
+  relativePath: 'layers/_hq/01-obserwacja.geojson',
+  teamId: HQ_DEFAULT_TEAM_ID,
+  category: 'obserwacja',
+  immutable: true,
   author: {
-    uid: 'usr-op01-local',
-    displayName: 'OP-01 · Koordynator Hub',
+    uid: 'hq-staff',
+    displayName: 'Sztab (HQ)',
     identityMode: 'local_self_asserted' as const,
     publicKeyFingerprint: null,
     signature: null,
@@ -185,11 +193,15 @@ const SEED_LAYER_OBSERVATION_META = {
 
 const SEED_LAYER_TERRAIN_META = {
   id: 'layer-terrain-marks',
-  name: 'Orientacja i zagrożenia',
+  name: 'Założenia HQ · Orientacja i zagrożenia',
   fileName: '02-orientacja.geojson',
+  relativePath: 'layers/_hq/02-orientacja.geojson',
+  teamId: HQ_DEFAULT_TEAM_ID,
+  category: 'orientacja',
+  immutable: true,
   author: {
-    uid: 'usr-op02-local',
-    displayName: 'OP-02 · Obserwator Alfa',
+    uid: 'hq-staff',
+    displayName: 'Sztab (HQ)',
     identityMode: 'local_self_asserted' as const,
     publicKeyFingerprint: null,
     signature: null,
@@ -278,6 +290,10 @@ export function createDefaultStateBundle(): AppStateBundle {
     exportedAt: '2026-11-30T15:50:00.000Z',
     operationId: DEFAULT_OPERATION_ID,
     operationName: DEFAULT_OPERATION_NAME,
+    operationManifest: createDefaultOperationManifest(
+      DEFAULT_OPERATION_ID,
+      DEFAULT_OPERATION_NAME
+    ),
     activeLayerId: DEFAULT_LAYERS[0].id,
     layers: DEFAULT_LAYERS,
     activeOperatorId: 'OP-01',

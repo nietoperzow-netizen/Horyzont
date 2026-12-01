@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.6.2';
+export const APP_VERSION = '0.7.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.7.0',
+    date: '2026-12-01',
+    summaryPl:
+      'Wdrożono dynamiczną strukturę operacji sterowaną manifestem HQ (operation.json): niezmienne warstwy bazowe sztabu (layers/_hq/, blokada stałej edycji), izolację własności warstw innych operatorów (tylko podgląd i pobieranie), edytowalny User ID i przypisanie zespołu w profilu użytkownika, dynamiczne foldery warstw i media/ z konfigurowalnymi wzorcami nazw (np. {userId}_{category}.geojson), czyste pliki .geojson bez lokalnego stanu UI oraz okno konfiguracji Struktury HQ.',
+    summaryEn:
+      'Implemented HQ-driven dynamic operation structure via operation.json manifest: permanently immutable HQ baseline layers (layers/_hq/), owner-only edit isolation for other operators’ layers (view & download only), editable User ID and team selection in user profile, dynamic team layer and media/ folders with configurable naming patterns (e.g. {userId}_{category}.geojson), clean .geojson exports without local UI flags, and an HQ Structure configuration modal.',
+  },
   {
     version: '0.6.2',
     date: '2026-12-01',

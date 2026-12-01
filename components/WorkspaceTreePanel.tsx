@@ -14,6 +14,7 @@ import {
   FileJson2,
   FileText,
   Folder,
+  FolderCog,
   FolderOpen,
   Lock,
   RefreshCw,
@@ -34,6 +35,7 @@ interface WorkspaceTreePanelProps {
   onConnectFolder: () => Promise<void>;
   onSaveToDisk: () => Promise<{ ok: boolean; count?: number }>;
   onLoadLayersFromDisk: () => Promise<{ ok: boolean; count: number }>;
+  onOpenHqConfig: () => void;
   onClosePanel?: () => void;
 }
 
@@ -60,6 +62,7 @@ export function WorkspaceTreePanel({
   onConnectFolder,
   onSaveToDisk,
   onLoadLayersFromDisk,
+  onOpenHqConfig,
   onClosePanel,
 }: WorkspaceTreePanelProps) {
   const { t } = useI18n();
@@ -241,14 +244,29 @@ export function WorkspaceTreePanel({
                 </span>
               </span>
 
-              <span className="font-mono text-[10px] text-[var(--text-subtle)] shrink-0 tabular-nums">
-                {node.id === 'root-horizon'
-                  ? t('workspace.liveBadge')
-                  : node.isEmpty
-                    ? t('workspace.emptyBadge')
-                    : !node.isActiveEditZone && node.metaLabel
-                      ? node.metaLabel
-                      : ''}
+              <span className="font-mono text-[10px] text-[var(--text-subtle)] shrink-0 tabular-nums flex items-center gap-1.5">
+                {node.syncDirection && (
+                  <span
+                    className={
+                      node.syncDirection === 'upload'
+                        ? 'text-[var(--status-clear)]'
+                        : 'text-[var(--text-subtle)]'
+                    }
+                  >
+                    {node.syncDirection === 'upload'
+                      ? t('workspace.uploadTag')
+                      : t('workspace.downloadTag')}
+                  </span>
+                )}
+                <span>
+                  {node.id === 'root-horizon'
+                    ? t('workspace.liveBadge')
+                    : node.isEmpty
+                      ? t('workspace.emptyBadge')
+                      : !node.isActiveEditZone && node.metaLabel
+                        ? node.metaLabel
+                        : ''}
+                </span>
               </span>
             </button>
 
@@ -297,8 +315,24 @@ export function WorkspaceTreePanel({
               {node.name}
             </span>
           </span>
-          {(node.syncStatus || node.metaLabel) && (
+          {(node.syncStatus || node.syncDirection || node.metaLabel) && (
             <span className="font-mono text-[10px] tabular-nums shrink-0 flex items-center gap-1.5">
+              {node.immutable && (
+                <span className="text-[var(--text-subtle)]">HQ</span>
+              )}
+              {node.syncDirection && !node.immutable && (
+                <span
+                  className={
+                    node.syncDirection === 'upload'
+                      ? 'text-[var(--status-clear)]'
+                      : 'text-[var(--text-subtle)]'
+                  }
+                >
+                  {node.syncDirection === 'upload'
+                    ? t('workspace.uploadTag')
+                    : t('workspace.downloadTag')}
+                </span>
+              )}
               {node.syncStatus && (
                 <span
                   className={
@@ -353,60 +387,73 @@ export function WorkspaceTreePanel({
         </div>
       }
     >
-      {/* Disk Folder Sync Controls */}
+      {/* Disk Folder Sync & HQ Structure Controls */}
       <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] space-y-2">
-        {diskPickerSupported ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onConnectFolder}
-                disabled={isSyncingDisk}
-                className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                <span>{t('workspace.connectFolderBtn')}</span>
-              </button>
-              {connectedFolderName && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleSaveDisk}
-                    disabled={isSyncingDisk}
-                    className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{t('workspace.saveFolderBtn')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLoadDisk}
-                    disabled={isSyncingDisk}
-                    className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>{t('workspace.loadFolderBtn')}</span>
-                  </button>
-                </>
-              )}
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenHqConfig}
+              className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+            >
+              <FolderCog className="w-3.5 h-3.5" />
+              <span>{t('workspace.hqConfigBtn')}</span>
+            </button>
 
-            {connectedFolderName && (
-              <div className="text-[11px] font-mono text-[var(--text-muted)] flex items-center gap-1.5 tabular-nums">
-                <span>
-                  {t('workspace.connectedFolderLabel')}: {connectedFolderName}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {t('workspace.lastSyncLabel')}:{' '}
-                  {lastDiskSyncAt
-                    ? lastDiskSyncAt.slice(11, 19)
-                    : t('workspace.notSyncedYet')}
-                </span>
-              </div>
+            {diskPickerSupported && (
+              <>
+                <button
+                  type="button"
+                  onClick={onConnectFolder}
+                  disabled={isSyncingDisk}
+                  className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>{t('workspace.connectFolderBtn')}</span>
+                </button>
+                {connectedFolderName && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSaveDisk}
+                      disabled={isSyncingDisk}
+                      className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{t('workspace.saveFolderBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadDisk}
+                      disabled={isSyncingDisk}
+                      className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{t('workspace.loadFolderBtn')}</span>
+                    </button>
+                  </>
+                )}
+              </>
             )}
           </div>
-        ) : (
+
+          {connectedFolderName && (
+            <div className="text-[11px] font-mono text-[var(--text-muted)] flex items-center gap-1.5 tabular-nums">
+              <span>
+                {t('workspace.connectedFolderLabel')}: {connectedFolderName}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {t('workspace.lastSyncLabel')}:{' '}
+                {lastDiskSyncAt
+                  ? lastDiskSyncAt.slice(11, 19)
+                  : t('workspace.notSyncedYet')}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {!diskPickerSupported && (
           <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
             {t('workspace.diskUnsupportedHint')}
           </p>

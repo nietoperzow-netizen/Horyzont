@@ -16,7 +16,7 @@ import { browserStorageAdapter } from '@/lib/adapters/browserStorageAdapter';
 import {
   isDirectoryPickerSupported,
   pickWorkspaceDirectory,
-  readGeoJsonLayersFromDirectory,
+  readWorkspaceFromDirectory,
   writeWorkspaceFilesToDirectory,
 } from '@/lib/adapters/diskFolderSyncAdapter';
 import {
@@ -38,7 +38,6 @@ import {
   computeLayerContentHash,
   parseGeoJsonToLayerImport,
   serializeLayerGeoJson,
-  slugifyLayerFileName,
 } from '@/lib/formats/geojsonLayer';
 import {
   parseStateBundle,
@@ -47,12 +46,21 @@ import {
 } from '@/lib/formats/jsonBundle';
 import { generateOperationalMarkdown } from '@/lib/formats/markdownGenerator';
 import {
+  normalizeUserId,
   resolveOperatorDisplayName,
   toLayerAuthorSignature,
 } from '@/lib/identity/operatorIdentity';
+import {
+  buildDynamicLayerLocation,
+  getLayerEditPermission,
+  normalizeManifestFolderPath,
+  resolveLayerRelativePath,
+  resolveOperatorTeam,
+} from '@/lib/operation/operationManifest';
 import { createDefaultStateBundle } from '@/lib/seed/defaultScenario';
 import {
   buildVirtualWorkspaceTree,
+  collectWorkspaceDirectoryPaths,
   flattenWorkspaceFiles,
 } from '@/lib/workspace/virtualWorkspace';
 import type {
@@ -62,6 +70,7 @@ import type {
   LosProfileResult,
   MapObject,
   ObjectLifecycleEvent,
+  OperationManifest,
   ReportPriority,
   SyncQueueItem,
   VectorLayer,
@@ -78,6 +87,7 @@ import { ObjectsPanel } from './ObjectsPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { SyncDataPanel } from './SyncDataPanel';
 import { WorkspaceTreePanel } from './WorkspaceTreePanel';
+import { OperationManifestModal } from './OperationManifestModal';
 import { ChangelogModal } from './ChangelogModal';
 import {
   getPanelsForSlot,
@@ -171,6 +181,7 @@ export function WorkspaceShell() {
   const [isComputing, setIsComputing] = useState(false);
   const [computeProgress, setComputeProgress] = useState(0);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [hqModalOpen, setHqModalOpen] = useState(false);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
   const [lastDiskSyncAt, setLastDiskSyncAt] = useState<string | null>(null);
 
@@ -312,17 +323,87 @@ export function WorkspaceShell() {
     });
   }, []);
 
-  const handleUpdateOperatorIdentity = useCallback((displayName: string) => {
-    const trimmed = displayName.trim();
-    if (!trimmed) return;
-    setBundle((prev) => ({
-      ...prev,
-      operatorIdentity: {
-        ...prev.operatorIdentity,
-        displayName: trimmed,
-      },
-    }));
-  }, []);
+  const handleUpdateOperatorIdentity = useCallback(
+    (patch: { uid: string; displayName: string; teamId: string }) => {
+      const cleanUid = normalizeUserId(patch.uid, bundle.operatorIdentity.uid);
+      const cleanName = patch.displayName.trim();
+      const targetTeam = resolveOperatorTeam(
+        bundle.operationManifest,
+        patch.teamId
+      );
+
+      if (editingLayerId) {
+        const editingLayer = bundle.layers.find((l) => l.id === editingLayerId);
+        if (
+          !editingLayer ||
+          !getLayerEditPermission(editingLayer, cleanUid).editable
+        ) {
+          setEditingLayerId(null);
+          setDraftLayerObjects(null);
+          setMovingObjectId(null);
+          setDraftObjectCoords(null);
+          setPickMode('idle');
+        }
+      }
+
+      setBundle((prev) => ({
+        ...prev,
+        operatorIdentity: {
+          ...prev.operatorIdentity,
+          uid: cleanUid,
+          displayName: cleanName,
+          teamId: targetTeam.id,
+        },
+      }));
+    },
+    [
+      bundle.layers,
+      bundle.operationManifest,
+      bundle.operatorIdentity.uid,
+      editingLayerId,
+    ]
+  );
+
+  const handleUpdateOperationManifest = useCallback(
+    (nextManifest: OperationManifest) => {
+      setBundle((prev) => {
+        const resolvedTeam = resolveOperatorTeam(
+          nextManifest,
+          prev.operatorIdentity.teamId
+        );
+        const teamMap = new Map(nextManifest.teams.map((t) => [t.id, t]));
+        const updatedLayers = prev.layers.map((layer) => {
+          if (!layer.teamId) return layer;
+          const team = teamMap.get(layer.teamId);
+          if (!team) return layer;
+          const folder = normalizeManifestFolderPath(
+            team.folder,
+            'layers',
+            team.id
+          );
+          const nextImmutable = team.uploadPolicy === 'immutable';
+          return {
+            ...layer,
+            immutable: nextImmutable,
+            locked: nextImmutable ? true : layer.locked,
+            relativePath: `${folder}/${layer.fileName}`,
+          };
+        });
+        return {
+          ...prev,
+          operationId: nextManifest.operationId,
+          operationName: nextManifest.name,
+          operationManifest: nextManifest,
+          operatorIdentity: {
+            ...prev.operatorIdentity,
+            teamId: resolvedTeam.id,
+          },
+          layers: updatedLayers,
+        };
+      });
+    },
+    []
+  );
 
   const handleFlushQueue = useCallback(async () => {
     if (!simulatedHubAdapter.isOnline()) return;
@@ -463,6 +544,13 @@ export function WorkspaceShell() {
   const handleStartEditLayer = useCallback(
     (layerId: string) => {
       if (editingLayerId !== null && editingLayerId !== layerId) return;
+      const targetLayer = bundle.layers.find((l) => l.id === layerId);
+      if (
+        !targetLayer ||
+        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid).editable
+      ) {
+        return;
+      }
       const layerObjs = bundle.objects.filter((o) => o.layerId === layerId);
       setEditingLayerId(layerId);
       setDraftLayerObjects(layerObjs.map((o) => ({ ...o })));
@@ -470,7 +558,7 @@ export function WorkspaceShell() {
       setDraftObjectCoords(null);
       setBundle((prev) => ({ ...prev, activeLayerId: layerId }));
     },
-    [bundle.objects, editingLayerId]
+    [bundle.layers, bundle.objects, bundle.operatorIdentity.uid, editingLayerId]
   );
 
   const handleDiscardEditLayer = useCallback(() => {
@@ -825,24 +913,34 @@ export function WorkspaceShell() {
   }, []);
 
   const handleCreateLayer = useCallback(
-    (name: string) => {
+    (name: string, category?: string) => {
       const trimmed = name.trim();
-      if (!trimmed) return;
+      const categorySource = (category ?? trimmed).trim();
+      if (!trimmed && !categorySource) return;
       const now = new Date().toISOString();
       const id = makeId('layer');
 
       setBundle((prev) => {
-        const existingFiles = new Set(prev.layers.map((l) => l.fileName));
-        let fileName = slugifyLayerFileName(trimmed);
-        if (existingFiles.has(fileName)) {
-          const base = fileName.replace(/\.geojson$/i, '');
-          fileName = `${base}-${prev.layers.length + 1}.geojson`;
-        }
+        const existingPaths = new Set(
+          prev.layers.map((l) =>
+            resolveLayerRelativePath(l, prev.operationManifest)
+          )
+        );
+        const location = buildDynamicLayerLocation({
+          manifest: prev.operationManifest,
+          identity: prev.operatorIdentity,
+          categoryOrName: categorySource || trimmed,
+          existingRelativePaths: existingPaths,
+        });
         const author = toLayerAuthorSignature(prev.operatorIdentity);
         const layerMeta = {
           id,
-          name: trimmed,
-          fileName,
+          name: trimmed || `${location.team.name} · ${location.categorySlug}`,
+          fileName: location.fileName,
+          relativePath: location.relativePath,
+          teamId: location.team.id,
+          category: location.categorySlug,
+          immutable: false,
           author,
         };
         const nextLayer: VectorLayer = {
@@ -869,6 +967,18 @@ export function WorkspaceShell() {
     [editingLayerId]
   );
 
+  const handleQuickCreateOwnLayer = useCallback(() => {
+    const team = resolveOperatorTeam(
+      bundle.operationManifest,
+      bundle.operatorIdentity.teamId
+    );
+    const defaultCategory =
+      team.allowedCategories[0] ??
+      bundle.operationManifest.categories[0] ??
+      'obserwacja';
+    handleCreateLayer(`${team.name} · ${defaultCategory}`, defaultCategory);
+  }, [bundle.operationManifest, bundle.operatorIdentity.teamId, handleCreateLayer]);
+
   const handleImportLayerGeoJson = useCallback(
     (raw: string, fileName: string): { ok: boolean } => {
       try {
@@ -882,11 +992,30 @@ export function WorkspaceShell() {
 
         setBundle((prev) => {
           const existingIds = new Set(prev.objects.map((o) => o.id));
-          const existingFiles = new Set(prev.layers.map((l) => l.fileName));
+          const existingPaths = new Set(
+            prev.layers.map((l) =>
+              resolveLayerRelativePath(l, prev.operationManifest)
+            )
+          );
+
           let resolvedFileName = parsed.fileName;
-          if (existingFiles.has(resolvedFileName)) {
+          let resolvedRelPath =
+            parsed.relativePath ??
+            resolveLayerRelativePath(
+              {
+                fileName: resolvedFileName,
+                teamId: parsed.teamId,
+                immutable: parsed.immutable,
+              },
+              prev.operationManifest
+            );
+
+          if (existingPaths.has(resolvedRelPath)) {
+            const slashIdx = resolvedRelPath.lastIndexOf('/');
+            const folder = slashIdx > 0 ? resolvedRelPath.slice(0, slashIdx) : 'layers';
             const base = resolvedFileName.replace(/\.geojson$/i, '');
             resolvedFileName = `${base}-${prev.layers.length + 1}.geojson`;
+            resolvedRelPath = `${folder}/${resolvedFileName}`;
           }
 
           const importedObjects: MapObject[] = parsed.objects.map((o) => {
@@ -904,6 +1033,10 @@ export function WorkspaceShell() {
             id: newLayerId,
             name: parsed.layerName,
             fileName: resolvedFileName,
+            relativePath: resolvedRelPath,
+            ...(parsed.teamId ? { teamId: parsed.teamId } : {}),
+            ...(parsed.category ? { category: parsed.category } : {}),
+            immutable: parsed.immutable,
             author: parsed.author,
           };
 
@@ -947,6 +1080,13 @@ export function WorkspaceShell() {
 
   const handleDeleteLayer = useCallback(
     (layerId: string): { ok: boolean } => {
+      const targetLayer = bundle.layers.find((l) => l.id === layerId);
+      if (
+        !targetLayer ||
+        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid).editable
+      ) {
+        return { ok: false };
+      }
       if (bundle.layers.length <= 1) {
         return { ok: false };
       }
@@ -971,7 +1111,7 @@ export function WorkspaceShell() {
       });
       return { ok: true };
     },
-    [bundle.layers.length, editingLayerId]
+    [bundle.layers, bundle.operatorIdentity.uid, editingLayerId]
   );
 
   const handleConnectDiskFolder = useCallback(async () => {
@@ -992,7 +1132,8 @@ export function WorkspaceShell() {
       const entries = flattenWorkspaceFiles(virtualWorkspaceRoot).map(
         ({ relativePath, content }) => ({ relativePath, content })
       );
-      const result = await writeWorkspaceFilesToDirectory(handle, entries);
+      const emptyDirs = collectWorkspaceDirectoryPaths(virtualWorkspaceRoot);
+      const result = await writeWorkspaceFilesToDirectory(handle, entries, emptyDirs);
       setLastDiskSyncAt(result.syncedAt);
       setBundle((prev) => ({
         ...prev,
@@ -1014,8 +1155,12 @@ export function WorkspaceShell() {
     const handle = diskHandleRef.current;
     if (!handle) return { ok: false, count: 0 };
     try {
-      const files = await readGeoJsonLayersFromDirectory(handle);
-      if (files.length === 0) {
+      const scanned = await readWorkspaceFromDirectory(
+        handle,
+        bundle.operationId,
+        bundle.operationName
+      );
+      if (scanned.layers.length === 0 && !scanned.manifest) {
         return { ok: true, count: 0 };
       }
 
@@ -1023,19 +1168,26 @@ export function WorkspaceShell() {
       const now = new Date().toISOString();
 
       setBundle((prev) => {
+        const nextManifest = scanned.manifest ?? prev.operationManifest;
         let nextLayers = [...prev.layers];
         let nextObjects = [...prev.objects];
         let nextActiveLayerId = prev.activeLayerId;
 
-        for (const file of files) {
+        for (const file of scanned.layers) {
           try {
             const parsed = parseGeoJsonToLayerImport(
               file.raw,
               file.fileName,
-              prev.operatorIdentity
+              prev.operatorIdentity,
+              file.relativePath
             );
+            const targetRelPath =
+              parsed.relativePath ?? file.relativePath;
+
             const existingLayer = nextLayers.find(
-              (l) => l.fileName === parsed.fileName
+              (l) =>
+                resolveLayerRelativePath(l, nextManifest) === targetRelPath ||
+                l.fileName === parsed.fileName
             );
             const targetLayerId = existingLayer
               ? existingLayer.id
@@ -1061,6 +1213,10 @@ export function WorkspaceShell() {
               id: targetLayerId,
               name: parsed.layerName,
               fileName: parsed.fileName,
+              relativePath: targetRelPath,
+              ...(parsed.teamId ? { teamId: parsed.teamId } : {}),
+              ...(parsed.category ? { category: parsed.category } : {}),
+              immutable: parsed.immutable,
               author: parsed.author,
             };
             const computedHash =
@@ -1071,12 +1227,11 @@ export function WorkspaceShell() {
                 l.id === targetLayerId
                   ? {
                       ...l,
-                      name: parsed.layerName,
+                      ...layerMeta,
                       locked: true,
                       revision: parsed.revision,
                       contentHash: computedHash,
                       lastSyncedHash: computedHash,
-                      author: parsed.author,
                       updatedAt: now,
                     }
                   : l
@@ -1102,8 +1257,20 @@ export function WorkspaceShell() {
           }
         }
 
+        const resolvedTeam = resolveOperatorTeam(
+          nextManifest,
+          prev.operatorIdentity.teamId
+        );
+
         return {
           ...prev,
+          operationId: nextManifest.operationId,
+          operationName: nextManifest.name,
+          operationManifest: nextManifest,
+          operatorIdentity: {
+            ...prev.operatorIdentity,
+            teamId: resolvedTeam.id,
+          },
           activeLayerId: nextActiveLayerId,
           layers: nextLayers,
           objects: nextObjects,
@@ -1114,7 +1281,7 @@ export function WorkspaceShell() {
     } catch {
       return { ok: false, count: 0 };
     }
-  }, []);
+  }, [bundle.operationId, bundle.operationName]);
 
   const handleSendReport = useCallback(
     async (input: {
@@ -1283,10 +1450,12 @@ export function WorkspaceShell() {
             movingObjectId={movingObjectId}
             selectedObjectId={selectedObjectId}
             showInactive={showInactiveObjects}
+            operatorIdentity={bundle.operatorIdentity}
             draftCoords={draftObjectCoords}
             onToggleShowInactive={() => setShowInactiveObjects((prev) => !prev)}
             onClearDraftCoords={() => setDraftObjectCoords(null)}
             onStartPickObjectOnMap={() => handleChangePickMode('pick_object')}
+            onQuickCreateOwnLayer={handleQuickCreateOwnLayer}
             onStartEditLayer={handleStartEditLayer}
             onCommitEditLayer={handleCommitEditLayer}
             onDiscardEditLayer={handleDiscardEditLayer}
@@ -1362,6 +1531,7 @@ export function WorkspaceShell() {
             onConnectFolder={handleConnectDiskFolder}
             onSaveToDisk={handleSaveWorkspaceToDisk}
             onLoadLayersFromDisk={handleLoadLayersFromDisk}
+            onOpenHqConfig={() => setHqModalOpen(true)}
             onClosePanel={() => updateUiLayoutPreferences({ drawerOpen: false })}
           />
         );
@@ -1375,6 +1545,7 @@ export function WorkspaceShell() {
         onToggleNetworkMode={handleToggleNetworkMode}
         pendingQueueCount={pendingQueueCount}
         operatorIdentity={bundle.operatorIdentity}
+        operationManifest={bundle.operationManifest}
         onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
         onExportJson={handleExportJson}
         onOpenChangelog={() => setChangelogOpen(true)}
@@ -1480,6 +1651,8 @@ export function WorkspaceShell() {
                   activeLayerId={bundle.activeLayerId}
                   editingLayerId={editingLayerId}
                   objects={effectiveObjects}
+                  operatorIdentity={bundle.operatorIdentity}
+                  operationManifest={bundle.operationManifest}
                   onClose={() =>
                     updateUiLayoutPreferences({ layerManagerOpen: false })
                   }
@@ -1508,6 +1681,12 @@ export function WorkspaceShell() {
         </div>
       </main>
 
+      <OperationManifestModal
+        open={hqModalOpen}
+        manifest={bundle.operationManifest}
+        onClose={() => setHqModalOpen(false)}
+        onSaveManifest={handleUpdateOperationManifest}
+      />
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
     </div>
   );

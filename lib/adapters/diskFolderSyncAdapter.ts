@@ -1,4 +1,6 @@
 import { APP_BRAND } from '@/lib/config/appBrand';
+import { normalizeOperationManifest } from '@/lib/operation/operationManifest';
+import type { OperationManifest } from '@/lib/types/domain';
 
 export interface DirectoryPickerWindow extends Window {
   showDirectoryPicker?: (options?: {
@@ -8,9 +10,20 @@ export interface DirectoryPickerWindow extends Window {
 }
 
 export interface DiskWorkspaceFileEntry {
-  /** Path relative to the .horizon workspace root, e.g. "operations/beskid-sadecki/layers/01-obserwacja.geojson" */
+  /** Path relative to the .horizon workspace root, e.g. "operations/beskid-sadecki/layers/zwiad/usr-local-01_obserwacja.geojson" */
   relativePath: string;
   content: string;
+}
+
+export interface DiskGeoJsonLayerFile {
+  fileName: string;
+  relativePath: string;
+  raw: string;
+}
+
+export interface DiskWorkspaceReadResult {
+  layers: DiskGeoJsonLayerFile[];
+  manifest: OperationManifest | null;
 }
 
 export interface DiskDirectoryConnection {
@@ -82,12 +95,20 @@ async function ensureSubdirectory(
 
 export async function writeWorkspaceFilesToDirectory(
   rootHandle: FileSystemDirectoryHandle,
-  files: DiskWorkspaceFileEntry[]
+  files: DiskWorkspaceFileEntry[],
+  emptyDirectoryPaths: string[] = []
 ): Promise<{ writtenCount: number; syncedAt: string }> {
   const workspaceRoot = await rootHandle.getDirectoryHandle(
     `.${APP_BRAND.technicalId}`,
     { create: true }
   );
+
+  for (const dirPath of emptyDirectoryPaths) {
+    const segments = dirPath.split('/').filter(Boolean);
+    if (segments.length > 0) {
+      await ensureSubdirectory(workspaceRoot, segments);
+    }
+  }
 
   let writtenCount = 0;
   for (const file of files) {
@@ -108,12 +129,29 @@ export async function writeWorkspaceFilesToDirectory(
   };
 }
 
-async function collectGeoJsonFilesRecursive(
+function extractLayerRelativePath(fullPath: string, fileName: string): string {
+  const normalized = fullPath.replace(/\\/g, '/');
+  const marker = '/layers/';
+  const idx = normalized.lastIndexOf(marker);
+  if (idx >= 0) {
+    return normalized.slice(idx + 1); // starts with "layers/..."
+  }
+  if (normalized.startsWith('layers/')) return normalized;
+  return `layers/${fileName}`;
+}
+
+async function collectWorkspaceFilesRecursive(
   dirHandle: FileSystemDirectoryHandle,
+  currentPrefix = '',
   depth = 0
-): Promise<Array<{ fileName: string; raw: string }>> {
-  if (depth > 4) return [];
-  const collected: Array<{ fileName: string; raw: string }> = [];
+): Promise<{
+  layers: DiskGeoJsonLayerFile[];
+  operationJsonRaw: string | null;
+}> {
+  if (depth > 6) return { layers: [], operationJsonRaw: null };
+  const layers: DiskGeoJsonLayerFile[] = [];
+  let operationJsonRaw: string | null = null;
+
   const entries = (
     dirHandle as unknown as {
       values: () => AsyncIterable<FileSystemDirectoryHandle | FileSystemFileHandle>;
@@ -121,35 +159,66 @@ async function collectGeoJsonFilesRecursive(
   ).values();
 
   for await (const entry of entries) {
+    const nextPath = currentPrefix ? `${currentPrefix}/${entry.name}` : entry.name;
     if (entry.kind === 'file') {
       if (entry.name.toLowerCase().endsWith('.geojson')) {
         const file = await (entry as FileSystemFileHandle).getFile();
-        collected.push({
+        layers.push({
           fileName: entry.name,
+          relativePath: extractLayerRelativePath(nextPath, entry.name),
           raw: await file.text(),
         });
+      } else if (entry.name === 'operation.json' && !operationJsonRaw) {
+        const file = await (entry as FileSystemFileHandle).getFile();
+        operationJsonRaw = await file.text();
       }
     } else if (entry.kind === 'directory') {
-      const nested = await collectGeoJsonFilesRecursive(
+      const nested = await collectWorkspaceFilesRecursive(
         entry as FileSystemDirectoryHandle,
+        nextPath,
         depth + 1
       );
-      collected.push(...nested);
+      layers.push(...nested.layers);
+      if (!operationJsonRaw && nested.operationJsonRaw) {
+        operationJsonRaw = nested.operationJsonRaw;
+      }
     }
   }
-  return collected;
+  return { layers, operationJsonRaw };
 }
 
-export async function readGeoJsonLayersFromDirectory(
-  rootHandle: FileSystemDirectoryHandle
-): Promise<Array<{ fileName: string; raw: string }>> {
+export async function readWorkspaceFromDirectory(
+  rootHandle: FileSystemDirectoryHandle,
+  fallbackOperationId: string,
+  fallbackOperationName: string
+): Promise<DiskWorkspaceReadResult> {
+  let scanned: { layers: DiskGeoJsonLayerFile[]; operationJsonRaw: string | null };
   try {
     const workspaceRoot = await rootHandle.getDirectoryHandle(
       `.${APP_BRAND.technicalId}`,
       { create: false }
     );
-    return await collectGeoJsonFilesRecursive(workspaceRoot);
+    scanned = await collectWorkspaceFilesRecursive(workspaceRoot);
   } catch {
-    return await collectGeoJsonFilesRecursive(rootHandle);
+    scanned = await collectWorkspaceFilesRecursive(rootHandle);
   }
+
+  let manifest: OperationManifest | null = null;
+  if (scanned.operationJsonRaw) {
+    try {
+      const parsed = JSON.parse(scanned.operationJsonRaw) as Partial<OperationManifest>;
+      manifest = normalizeOperationManifest(
+        parsed,
+        fallbackOperationId,
+        fallbackOperationName
+      );
+    } catch {
+      manifest = null;
+    }
+  }
+
+  return {
+    layers: scanned.layers,
+    manifest,
+  };
 }

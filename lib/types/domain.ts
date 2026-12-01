@@ -22,9 +22,40 @@ export type IdentityMode =
 export interface OperatorIdentity {
   uid: string;
   displayName: string;
+  teamId: string;
   identityMode: IdentityMode;
   publicKeyFingerprint: string | null;
   centralIssuerUrl: string | null;
+}
+
+export type OperationTeamUploadPolicy = 'immutable' | 'owner_within_team';
+
+export interface OperationTeamDefinition {
+  id: string;
+  name: string;
+  parentTeamId: string | null;
+  folder: string;
+  mediaFolder: string;
+  namingPattern: string;
+  uploadPolicy: OperationTeamUploadPolicy;
+  allowedCategories: string[];
+}
+
+export interface OperationRosterEntry {
+  userId: string;
+  displayName: string;
+  teamId: string;
+}
+
+export interface OperationManifest {
+  version: '1.0.0';
+  operationId: string;
+  name: string;
+  baselineImmutable: boolean;
+  defaultNamingPattern: string;
+  categories: string[];
+  teams: OperationTeamDefinition[];
+  roster?: OperationRosterEntry[];
 }
 
 export interface LayerAuthorSignature {
@@ -76,6 +107,10 @@ export interface VectorLayer {
   id: string;
   name: string;
   fileName: string;
+  relativePath?: string;
+  teamId?: string;
+  category?: string;
+  immutable?: boolean;
   visible: boolean;
   locked: boolean;
   revision: number;
@@ -218,6 +253,7 @@ export interface AppStateBundle {
   exportedAt: string;
   operationId: string;
   operationName: string;
+  operationManifest: OperationManifest;
   activeLayerId: string;
   layers: VectorLayer[];
   activeOperatorId: string;

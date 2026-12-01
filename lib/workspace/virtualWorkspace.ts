@@ -3,8 +3,20 @@ import type { FontPresetId } from '@/lib/config/typography';
 import type { UiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { serializeLayerGeoJson } from '@/lib/formats/geojsonLayer';
 import { generateOperationalMarkdown } from '@/lib/formats/markdownGenerator';
+import {
+  getLayerEditPermission,
+  getLayerSyncDirection,
+  normalizeManifestFolderPath,
+  resolveLayerRelativePath,
+  type LayerSyncDirection,
+} from '@/lib/operation/operationManifest';
 import type { ThemeMode } from '@/lib/theme';
-import type { AppStateBundle, Locale, ViewshedResult } from '@/lib/types/domain';
+import type {
+  AppStateBundle,
+  Locale,
+  VectorLayer,
+  ViewshedResult,
+} from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
 
 export type WorkspaceNodeKind = 'folder' | 'file';
@@ -26,6 +38,9 @@ export interface VirtualWorkspaceNode {
   path: string;
   kind: WorkspaceNodeKind;
   readonly: boolean;
+  immutable?: boolean;
+  syncDirection?: LayerSyncDirection;
+  teamId?: string;
   isActiveEditZone?: boolean;
   isEmpty?: boolean;
   metaLabel?: string;
@@ -48,6 +63,44 @@ export interface BuildVirtualWorkspaceParams {
   editingLayerId: string | null;
 }
 
+function buildLayerFileNode(
+  layer: VectorLayer,
+  relativeLayerPath: string,
+  bundle: AppStateBundle,
+  editingLayerId: string | null,
+  operationPrefix: string
+): VirtualWorkspaceNode {
+  const count = bundle.objects.filter((o) => o.layerId === layer.id).length;
+  const isDraftEditing = layer.id === editingLayerId;
+  const perm = getLayerEditPermission(layer, bundle.operatorIdentity.uid);
+  const syncDirection = getLayerSyncDirection(
+    layer,
+    bundle.operationManifest,
+    bundle.operatorIdentity
+  );
+  const syncStatus: WorkspaceFileSyncStatus = isDraftEditing
+    ? 'draft'
+    : layer.lastSyncedHash && layer.lastSyncedHash === layer.contentHash
+      ? 'synced'
+      : 'modified';
+
+  return {
+    id: `file-layer-${layer.id}`,
+    name: layer.fileName,
+    path: `${operationPrefix}${relativeLayerPath}`,
+    kind: 'file',
+    readonly: !perm.editable || !isDraftEditing,
+    immutable: Boolean(layer.immutable),
+    syncDirection,
+    teamId: layer.teamId,
+    role: 'layer',
+    mimeType: 'application/geo+json',
+    metaLabel: `${count}`,
+    syncStatus,
+    content: serializeLayerGeoJson(layer, bundle.objects),
+  };
+}
+
 export function buildVirtualWorkspaceTree({
   bundle,
   uiLayout,
@@ -60,6 +113,13 @@ export function buildVirtualWorkspaceTree({
   editingLayerId,
 }: BuildVirtualWorkspaceParams): VirtualWorkspaceNode {
   const rootPrefix = `.${APP_BRAND.technicalId}`;
+  const operationPrefix = `${rootPrefix}/operations/${bundle.operationId}/`;
+  const manifest = bundle.operationManifest;
+
+  const layerVisibility: Record<string, boolean> = {};
+  for (const layer of bundle.layers) {
+    layerVisibility[layer.id] = layer.visible;
+  }
 
   const configJson = JSON.stringify(
     {
@@ -79,8 +139,8 @@ export function buildVirtualWorkspaceTree({
       workspace: {
         activeOperationId: bundle.operationId,
         activeLayerId: bundle.activeLayerId,
-        activeOperatorId: bundle.activeOperatorId,
         operatorIdentity: bundle.operatorIdentity,
+        layerVisibility,
       },
       visibilityDefaults: {
         humanHeightM: bundle.visibilityConfig.observerHumanHeightM,
@@ -116,6 +176,7 @@ export function buildVirtualWorkspaceTree({
             activeOperationId: { type: 'string' },
             activeLayerId: { type: 'string' },
             operatorIdentity: { type: 'object' },
+            layerVisibility: { type: 'object' },
           },
         },
       },
@@ -172,21 +233,28 @@ export function buildVirtualWorkspaceTree({
 
   const operationJson = JSON.stringify(
     {
-      version: '1.0.0',
-      operationId: bundle.operationId,
-      name: bundle.operationName,
+      version: manifest.version,
+      operationId: manifest.operationId,
+      name: manifest.name,
+      baselineImmutable: manifest.baselineImmutable,
+      defaultNamingPattern: manifest.defaultNamingPattern,
+      categories: manifest.categories,
+      teams: manifest.teams,
+      ...(manifest.roster && manifest.roster.length > 0
+        ? { roster: manifest.roster }
+        : {}),
       camera: uiLayout.mapCamera ?? {
         lat: bundle.visibilityConfig.observerLat,
         lon: bundle.visibilityConfig.observerLon,
         zoom: 12.2,
       },
-      activeLayerId: bundle.activeLayerId,
       layers: bundle.layers.map((layer) => ({
         id: layer.id,
         name: layer.name,
-        file: `layers/${layer.fileName}`,
-        visible: layer.visible,
-        locked: layer.locked,
+        file: resolveLayerRelativePath(layer, manifest),
+        teamId: layer.teamId ?? null,
+        category: layer.category ?? null,
+        immutable: Boolean(layer.immutable),
         revision: layer.revision,
         contentHash: layer.contentHash,
         author: {
@@ -201,26 +269,117 @@ export function buildVirtualWorkspaceTree({
     2
   );
 
-  const layerNodes: VirtualWorkspaceNode[] = bundle.layers.map((layer) => {
-    const count = bundle.objects.filter((o) => o.layerId === layer.id).length;
-    const isDraftEditing = layer.id === editingLayerId;
-    const syncStatus: WorkspaceFileSyncStatus = isDraftEditing
-      ? 'draft'
-      : layer.lastSyncedHash && layer.lastSyncedHash === layer.contentHash
-        ? 'synced'
-        : 'modified';
+  // Build dynamic team folders under layers/ driven by operation.json manifest
+  const layersFolderMap = new Map<
+    string,
+    {
+      folderRel: string;
+      folderName: string;
+      readonly: boolean;
+      immutable: boolean;
+      teamId?: string;
+      syncDirection: LayerSyncDirection;
+      children: VirtualWorkspaceNode[];
+    }
+  >();
 
+  for (const team of manifest.teams) {
+    const folderRel = normalizeManifestFolderPath(team.folder, 'layers', team.id);
+    const subName = folderRel.startsWith('layers/')
+      ? folderRel.slice('layers/'.length)
+      : folderRel;
+    const isImmutable = team.uploadPolicy === 'immutable';
+    const isUserTeam = !isImmutable && team.id === bundle.operatorIdentity.teamId;
+
+    layersFolderMap.set(folderRel, {
+      folderRel,
+      folderName: `${subName}/`,
+      readonly: !isUserTeam,
+      immutable: isImmutable,
+      teamId: team.id,
+      syncDirection: isUserTeam ? 'upload' : 'download',
+      children: [],
+    });
+  }
+
+  const rootLayerFiles: VirtualWorkspaceNode[] = [];
+
+  for (const layer of bundle.layers) {
+    const relPath = resolveLayerRelativePath(layer, manifest);
+    const fileNode = buildLayerFileNode(
+      layer,
+      relPath,
+      bundle,
+      editingLayerId,
+      operationPrefix
+    );
+
+    const lastSlash = relPath.lastIndexOf('/');
+    const parentFolderRel = lastSlash > 0 ? relPath.slice(0, lastSlash) : 'layers';
+
+    if (parentFolderRel === 'layers') {
+      rootLayerFiles.push(fileNode);
+    } else {
+      let bucket = layersFolderMap.get(parentFolderRel);
+      if (!bucket) {
+        const subName = parentFolderRel.startsWith('layers/')
+          ? parentFolderRel.slice('layers/'.length)
+          : parentFolderRel;
+        const isImmutable = Boolean(layer.immutable) || subName === '_hq';
+        const isUserTeam =
+          !isImmutable && layer.teamId === bundle.operatorIdentity.teamId;
+        bucket = {
+          folderRel: parentFolderRel,
+          folderName: `${subName}/`,
+          readonly: !isUserTeam,
+          immutable: isImmutable,
+          teamId: layer.teamId,
+          syncDirection: isUserTeam ? 'upload' : 'download',
+          children: [],
+        };
+        layersFolderMap.set(parentFolderRel, bucket);
+      }
+      bucket.children.push(fileNode);
+    }
+  }
+
+  const layerFolderNodes: VirtualWorkspaceNode[] = [
+    ...Array.from(layersFolderMap.values()).map((bucket) => ({
+      id: `dir-layers-${bucket.folderRel.replace(/[^a-z0-9_-]+/gi, '-')}`,
+      name: bucket.folderName,
+      path: `${operationPrefix}${bucket.folderRel}/`,
+      kind: 'folder' as const,
+      readonly: bucket.readonly,
+      immutable: bucket.immutable,
+      syncDirection: bucket.syncDirection,
+      teamId: bucket.teamId,
+      isEmpty: bucket.children.length === 0,
+      metaLabel:
+        bucket.children.length > 0 ? `${bucket.children.length}` : undefined,
+      children: bucket.children,
+    })),
+    ...rootLayerFiles,
+  ];
+
+  // Dynamic media/ subfolders driven by manifest.teams
+  const mediaFolderNodes: VirtualWorkspaceNode[] = manifest.teams.map((team) => {
+    const mediaRel = normalizeManifestFolderPath(team.mediaFolder, 'media', team.id);
+    const subName = mediaRel.startsWith('media/')
+      ? mediaRel.slice('media/'.length)
+      : mediaRel;
+    const isImmutable = team.uploadPolicy === 'immutable';
+    const isUserTeam = !isImmutable && team.id === bundle.operatorIdentity.teamId;
     return {
-      id: `file-layer-${layer.id}`,
-      name: layer.fileName,
-      path: `${rootPrefix}/operations/${bundle.operationId}/layers/${layer.fileName}`,
-      kind: 'file',
-      readonly: !isDraftEditing && layer.locked,
-      role: 'layer',
-      mimeType: 'application/geo+json',
-      metaLabel: `${count}`,
-      syncStatus,
-      content: serializeLayerGeoJson(layer, bundle.objects),
+      id: `dir-media-${team.id}`,
+      name: `${subName}/`,
+      path: `${operationPrefix}${mediaRel}/`,
+      kind: 'folder',
+      readonly: !isUserTeam,
+      immutable: isImmutable,
+      syncDirection: isUserTeam ? 'upload' : 'download',
+      teamId: team.id,
+      isEmpty: true,
+      children: [],
     };
   });
 
@@ -237,7 +396,7 @@ export function buildVirtualWorkspaceTree({
           {
             id: 'file-outbox-queue',
             name: 'pending-outbox.json',
-            path: `${rootPrefix}/operations/${bundle.operationId}/outbox/pending-outbox.json`,
+            path: `${operationPrefix}outbox/pending-outbox.json`,
             kind: 'file',
             readonly: true,
             role: 'outbox',
@@ -336,7 +495,7 @@ export function buildVirtualWorkspaceTree({
           {
             id: `dir-op-${bundle.operationId}`,
             name: `${bundle.operationId}/`,
-            path: `${rootPrefix}/operations/${bundle.operationId}/`,
+            path: operationPrefix,
             kind: 'folder',
             readonly: false,
             isActiveEditZone: true,
@@ -345,9 +504,10 @@ export function buildVirtualWorkspaceTree({
               {
                 id: 'file-operation-meta',
                 name: 'operation.json',
-                path: `${rootPrefix}/operations/${bundle.operationId}/operation.json`,
+                path: `${operationPrefix}operation.json`,
                 kind: 'file',
                 readonly: true,
+                immutable: manifest.baselineImmutable,
                 role: 'operation',
                 mimeType: 'application/json',
                 content: operationJson,
@@ -355,16 +515,16 @@ export function buildVirtualWorkspaceTree({
               {
                 id: 'dir-layers',
                 name: 'layers/',
-                path: `${rootPrefix}/operations/${bundle.operationId}/layers/`,
+                path: `${operationPrefix}layers/`,
                 kind: 'folder',
                 readonly: false,
-                metaLabel: `${layerNodes.length}`,
-                children: layerNodes,
+                metaLabel: `${bundle.layers.length}`,
+                children: layerFolderNodes,
               },
               {
                 id: 'dir-notes',
                 name: 'notes/',
-                path: `${rootPrefix}/operations/${bundle.operationId}/notes/`,
+                path: `${operationPrefix}notes/`,
                 kind: 'folder',
                 readonly: true,
                 metaLabel: '1 .md',
@@ -372,7 +532,7 @@ export function buildVirtualWorkspaceTree({
                   {
                     id: 'file-operational-summary',
                     name: 'operational-summary.md',
-                    path: `${rootPrefix}/operations/${bundle.operationId}/notes/operational-summary.md`,
+                    path: `${operationPrefix}notes/operational-summary.md`,
                     kind: 'file',
                     readonly: true,
                     role: 'note',
@@ -384,16 +544,16 @@ export function buildVirtualWorkspaceTree({
               {
                 id: 'dir-media',
                 name: 'media/',
-                path: `${rootPrefix}/operations/${bundle.operationId}/media/`,
+                path: `${operationPrefix}media/`,
                 kind: 'folder',
-                readonly: true,
-                isEmpty: true,
-                children: [],
+                readonly: false,
+                metaLabel: `${mediaFolderNodes.length}`,
+                children: mediaFolderNodes,
               },
               {
                 id: 'dir-outbox',
                 name: 'outbox/',
-                path: `${rootPrefix}/operations/${bundle.operationId}/outbox/`,
+                path: `${operationPrefix}outbox/`,
                 kind: 'folder',
                 readonly: true,
                 isEmpty: outboxChildren.length === 0,
@@ -434,4 +594,28 @@ export function flattenWorkspaceFiles(
 
   visit(node);
   return result;
+}
+
+export function collectWorkspaceDirectoryPaths(
+  node: VirtualWorkspaceNode
+): string[] {
+  const dirs: string[] = [];
+  const rootPrefix = `.${APP_BRAND.technicalId}/`;
+
+  function visit(current: VirtualWorkspaceNode) {
+    if (current.kind === 'folder' && current.id !== 'root-horizon') {
+      const rel = current.path.startsWith(rootPrefix)
+        ? current.path.slice(rootPrefix.length).replace(/\/+$/, '')
+        : current.path.replace(/\/+$/, '');
+      if (rel) dirs.push(rel);
+    }
+    if (current.children) {
+      for (const child of current.children) {
+        visit(child);
+      }
+    }
+  }
+
+  visit(node);
+  return dirs;
 }

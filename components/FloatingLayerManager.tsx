@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
   Download,
@@ -10,25 +10,40 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Shield,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import type { MapObject, VectorLayer } from '@/lib/types/domain';
+import {
+  buildDynamicLayerLocation,
+  getLayerEditPermission,
+  getLayerSyncDirection,
+  resolveLayerRelativePath,
+  resolveOperatorTeam,
+} from '@/lib/operation/operationManifest';
+import type {
+  MapObject,
+  OperationManifest,
+  OperatorIdentity,
+  VectorLayer,
+} from '@/lib/types/domain';
 
 interface FloatingLayerManagerProps {
   layers: VectorLayer[];
   activeLayerId: string;
   editingLayerId: string | null;
   objects: MapObject[];
+  operatorIdentity: OperatorIdentity;
+  operationManifest: OperationManifest;
   onClose: () => void;
   onSelectActiveLayer: (layerId: string) => void;
   onToggleVisibility: (layerId: string) => void;
   onStartEditLayer: (layerId: string) => void;
   onCommitEditLayer: () => void;
   onDiscardEditLayer: () => void;
-  onCreateLayer: (name: string) => void;
+  onCreateLayer: (name: string, category?: string) => void;
   onImportGeoJson: (raw: string, fileName: string) => { ok: boolean };
   onExportLayer: (layerId: string) => void;
   onDeleteLayer: (layerId: string) => { ok: boolean };
@@ -39,6 +54,8 @@ export function FloatingLayerManager({
   activeLayerId,
   editingLayerId,
   objects,
+  operatorIdentity,
+  operationManifest,
   onClose,
   onSelectActiveLayer,
   onToggleVisibility,
@@ -51,6 +68,21 @@ export function FloatingLayerManager({
   onDeleteLayer,
 }: FloatingLayerManagerProps) {
   const { t } = useI18n();
+  const userTeam = useMemo(
+    () => resolveOperatorTeam(operationManifest, operatorIdentity.teamId),
+    [operationManifest, operatorIdentity.teamId]
+  );
+  const categoryOptions = useMemo(
+    () =>
+      userTeam.allowedCategories.length > 0
+        ? userTeam.allowedCategories
+        : operationManifest.categories,
+    [operationManifest.categories, userTeam.allowedCategories]
+  );
+
+  const [selectedCategory, setSelectedCategory] = useState(
+    categoryOptions[0] ?? 'obserwacja'
+  );
   const [newLayerName, setNewLayerName] = useState('');
   const [feedback, setFeedback] = useState<{
     kind: 'success' | 'error';
@@ -58,11 +90,36 @@ export function FloatingLayerManager({
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const existingPaths = useMemo(
+    () =>
+      new Set(
+        layers.map((l) => resolveLayerRelativePath(l, operationManifest))
+      ),
+    [layers, operationManifest]
+  );
+
+  const previewTarget = useMemo(() => {
+    const categoryOrName = newLayerName.trim() || selectedCategory || 'obserwacja';
+    return buildDynamicLayerLocation({
+      manifest: operationManifest,
+      identity: operatorIdentity,
+      categoryOrName,
+      existingRelativePaths: existingPaths,
+    });
+  }, [
+    existingPaths,
+    newLayerName,
+    operationManifest,
+    operatorIdentity,
+    selectedCategory,
+  ]);
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = newLayerName.trim();
-    if (!trimmed) return;
-    onCreateLayer(trimmed);
+    const displayName =
+      newLayerName.trim() || `${userTeam.name} · ${selectedCategory}`;
+    const category = newLayerName.trim() || selectedCategory;
+    onCreateLayer(displayName, category);
     setNewLayerName('');
     setFeedback(null);
   };
@@ -91,7 +148,7 @@ export function FloatingLayerManager({
     <aside
       aria-label={t('layers.title')}
       data-panel-id="floating_layer_manager"
-      className="absolute top-3 left-3 z-20 w-[355px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden"
+      className="absolute top-3 left-3 z-20 w-[375px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden"
     >
       {/* Header */}
       <header className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
@@ -100,7 +157,7 @@ export function FloatingLayerManager({
             {t('layers.title')}
           </div>
           <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-            {t('layers.subtitle')} · {layers.length}
+            {userTeam.name} · {layers.length}
           </div>
         </div>
         <button
@@ -116,22 +173,44 @@ export function FloatingLayerManager({
 
       {/* Create & Import Controls */}
       <div className="shrink-0 p-3 border-b border-[var(--border-subtle)] space-y-2 bg-[var(--surface-primary)]">
-        <form onSubmit={handleCreate} className="flex items-center gap-1.5">
-          <input
-            type="text"
-            value={newLayerName}
-            onChange={(e) => setNewLayerName(e.target.value)}
-            placeholder={t('layers.newLayerPlaceholder')}
-            className="flex-1 min-w-0 min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
-          />
-          <button
-            type="submit"
-            disabled={!newLayerName.trim()}
-            className="min-h-[40px] md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('layers.createBtn')}</span>
-          </button>
+        <form onSubmit={handleCreate} className="space-y-2">
+          <div className="grid grid-cols-[120px_1fr] gap-1.5">
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              aria-label={t('layers.categoryLabel')}
+              className="min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            >
+              {categoryOptions.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={newLayerName}
+              onChange={(e) => setNewLayerName(e.target.value)}
+              placeholder={t('layers.customCategoryPlaceholder')}
+              className="min-w-0 min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1 text-[10px] font-mono text-[var(--text-muted)] truncate">
+              {t('layers.pathPreviewLabel')}:{' '}
+              <span className="text-[var(--text-primary)]">
+                {previewTarget.relativePath}
+              </span>
+            </div>
+            <button
+              type="submit"
+              className="min-h-[40px] md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t('layers.createBtn')}</span>
+            </button>
+          </div>
         </form>
 
         <div className="flex items-center justify-between gap-2">
@@ -172,6 +251,13 @@ export function FloatingLayerManager({
           const isEditingThis = layer.id === editingLayerId;
           const anotherEditing = editingLayerId !== null && !isEditingThis;
           const count = objects.filter((o) => o.layerId === layer.id).length;
+          const perm = getLayerEditPermission(layer, operatorIdentity.uid);
+          const syncDir = getLayerSyncDirection(
+            layer,
+            operationManifest,
+            operatorIdentity
+          );
+          const relPath = resolveLayerRelativePath(layer, operationManifest);
 
           return (
             <div
@@ -192,8 +278,13 @@ export function FloatingLayerManager({
                   className="min-w-0 flex-1 text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
-                    {!isEditingThis && layer.locked && (
-                      <Lock className="w-3 h-3 text-[var(--text-subtle)] shrink-0" />
+                    {layer.immutable ? (
+                      <Shield className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
+                    ) : (
+                      !isEditingThis &&
+                      (layer.locked || !perm.editable) && (
+                        <Lock className="w-3 h-3 text-[var(--text-subtle)] shrink-0" />
+                      )
                     )}
                     <span
                       className={`text-[13px] truncate ${
@@ -210,7 +301,7 @@ export function FloatingLayerManager({
                       {count} {t('layers.objectsCount')}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="truncate max-w-[140px]">{layer.fileName}</span>
+                    <span className="truncate max-w-[200px]">{relPath}</span>
                     <span aria-hidden="true">·</span>
                     <span className="truncate max-w-[130px] text-[var(--text-secondary)]">
                       {layer.author.displayName}
@@ -220,22 +311,43 @@ export function FloatingLayerManager({
                       {t('layers.revisionPrefix')}
                       {layer.revision}
                     </span>
-                    {isEditingThis ? (
+                    {perm.reason === 'immutable_hq' ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[var(--text-muted)]">
+                          {t('layers.hqImmutableBadge')}
+                        </span>
+                      </>
+                    ) : perm.reason === 'not_owner' ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[var(--text-muted)]">
+                          {t('layers.foreignReadonlyBadge')}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={
+                            syncDir === 'upload'
+                              ? 'text-[var(--status-clear)]'
+                              : 'text-[var(--text-muted)]'
+                          }
+                        >
+                          {syncDir === 'upload'
+                            ? t('layers.syncUploadBadge')
+                            : t('layers.syncDownloadBadge')}
+                        </span>
+                      </>
+                    )}
+                    {isEditingThis && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="text-[var(--status-clear)] font-medium">
                           {t('layers.draftShort')}
                         </span>
                       </>
-                    ) : (
-                      isActive && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[var(--text-primary)] font-medium">
-                            {t('layers.activeTag')}
-                          </span>
-                        </>
-                      )
                     )}
                     {!layer.visible && (
                       <>
@@ -248,7 +360,7 @@ export function FloatingLayerManager({
               </div>
 
               {/* Layer Action Row */}
-              {isEditingThis ? (
+              {isEditingThis && perm.editable ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
@@ -285,20 +397,22 @@ export function FloatingLayerManager({
                       </span>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={anotherEditing}
-                      onClick={() => onStartEditLayer(layer.id)}
-                      title={
-                        anotherEditing
-                          ? t('layers.otherLayerEditingNotice')
-                          : t('layers.editLayerBtn')
-                      }
-                      className="min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      <span>{t('layers.editLayerBtn')}</span>
-                    </button>
+                    {perm.editable && (
+                      <button
+                        type="button"
+                        disabled={anotherEditing}
+                        onClick={() => onStartEditLayer(layer.id)}
+                        title={
+                          anotherEditing
+                            ? t('layers.otherLayerEditingNotice')
+                            : t('layers.editLayerBtn')
+                        }
+                        className="min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>{t('layers.editLayerBtn')}</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -335,26 +449,28 @@ export function FloatingLayerManager({
                       <Download className="w-3.5 h-3.5" />
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={anotherEditing}
-                      onClick={() => {
-                        const res = onDeleteLayer(layer.id);
-                        if (!res.ok) {
-                          setFeedback({
-                            kind: 'error',
-                            text: t('layers.cannotDeleteLast'),
-                          });
-                        } else {
-                          setFeedback(null);
-                        }
-                      }}
-                      title={t('layers.deleteLayer')}
-                      aria-label={t('layers.deleteLayer')}
-                      className={`${actionBtnClass} bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:border-[var(--status-blocked)]/50 disabled:opacity-40`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {perm.editable && (
+                      <button
+                        type="button"
+                        disabled={anotherEditing}
+                        onClick={() => {
+                          const res = onDeleteLayer(layer.id);
+                          if (!res.ok) {
+                            setFeedback({
+                              kind: 'error',
+                              text: t('layers.cannotDeleteLast'),
+                            });
+                          } else {
+                            setFeedback(null);
+                          }
+                        }}
+                        title={t('layers.deleteLayer')}
+                        aria-label={t('layers.deleteLayer')}
+                        className={`${actionBtnClass} bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:border-[var(--status-blocked)]/50 disabled:opacity-40`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

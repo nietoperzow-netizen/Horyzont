@@ -15,7 +15,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import type { MapObject, MapObjectKind, VectorLayer } from '@/lib/types/domain';
+import { getLayerEditPermission } from '@/lib/operation/operationManifest';
+import type {
+  MapObject,
+  MapObjectKind,
+  OperatorIdentity,
+  VectorLayer,
+} from '@/lib/types/domain';
 import { PanelFrame } from './panels/PanelFrame';
 
 type ObjectFormPayload = Pick<
@@ -31,10 +37,12 @@ interface ObjectsPanelProps {
   movingObjectId: string | null;
   selectedObjectId: string | null;
   showInactive: boolean;
+  operatorIdentity: OperatorIdentity;
   draftCoords: { lat: number; lon: number; groundElevationM: number } | null;
   onToggleShowInactive: () => void;
   onClearDraftCoords: () => void;
   onStartPickObjectOnMap: () => void;
+  onQuickCreateOwnLayer: () => void;
   onStartEditLayer: (layerId: string) => void;
   onCommitEditLayer: () => void;
   onDiscardEditLayer: () => void;
@@ -217,10 +225,12 @@ export function ObjectsPanel({
   movingObjectId,
   selectedObjectId,
   showInactive,
+  operatorIdentity,
   draftCoords,
   onToggleShowInactive,
   onClearDraftCoords,
   onStartPickObjectOnMap,
+  onQuickCreateOwnLayer,
   onStartEditLayer,
   onCommitEditLayer,
   onDiscardEditLayer,
@@ -237,8 +247,12 @@ export function ObjectsPanel({
 
   const activeLayer =
     layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
+  const activeLayerPermission = activeLayer
+    ? getLayerEditPermission(activeLayer, operatorIdentity.uid)
+    : null;
+  const activeLayerEditable = Boolean(activeLayerPermission?.editable);
   const activeLayerEditing = Boolean(
-    activeLayer && activeLayer.id === editingLayerId
+    activeLayer && activeLayerEditable && activeLayer.id === editingLayerId
   );
   const anotherLayerEditing = Boolean(
     editingLayerId && activeLayer && editingLayerId !== activeLayer.id
@@ -374,6 +388,22 @@ export function ObjectsPanel({
                     <span>{t('layers.discardEditBtn')}</span>
                   </button>
                 </div>
+              </div>
+            ) : !activeLayerEditable && activeLayerPermission ? (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {activeLayerPermission.reason === 'immutable_hq'
+                    ? t('layers.hqImmutableNotice')
+                    : t('layers.foreignReadonlyNotice')}
+                </p>
+                <button
+                  type="button"
+                  onClick={onQuickCreateOwnLayer}
+                  className="min-h-[40px] md:min-h-0 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <MapPinPlus className="w-3 h-3" />
+                  <span>{t('layers.createOwnLayerBtn')}</span>
+                </button>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">

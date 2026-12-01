@@ -42,14 +42,14 @@ export function slugifyLayerFileName(name: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^a-z0-9_.-]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const base = normalized || 'layer';
   return base.endsWith('.geojson') ? base : `${base}.geojson`;
 }
 
 export function computeLayerContentHash(
-  layer: Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'author'>,
+  layer: Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'author' | 'immutable' | 'teamId'>,
   objects: MapObject[]
 ): string {
   const canonicalObjects = objects
@@ -80,6 +80,8 @@ export function computeLayerContentHash(
     id: layer.id,
     name: layer.name,
     fileName: layer.fileName,
+    immutable: Boolean(layer.immutable),
+    teamId: layer.teamId ?? null,
     authorUid: layer.author.uid,
     objects: canonicalObjects,
   });
@@ -121,7 +123,6 @@ export function layerToGeoJson(
         ...(obj.attachments && obj.attachments.length > 0
           ? { attachments: obj.attachments }
           : {}),
-        syncStatus: obj.syncStatus,
       },
     })),
   };
@@ -139,8 +140,10 @@ export function serializeLayerGeoJson(
       horizonLayer: {
         id: layer.id,
         fileName: layer.fileName,
-        visible: layer.visible,
-        locked: layer.locked,
+        ...(layer.relativePath ? { relativePath: layer.relativePath } : {}),
+        ...(layer.teamId ? { teamId: layer.teamId } : {}),
+        ...(layer.category ? { category: layer.category } : {}),
+        immutable: Boolean(layer.immutable),
         revision: layer.revision,
         contentHash: layer.contentHash,
         author: layer.author,
@@ -198,7 +201,7 @@ function parseAuthorSignature(
     const displayName =
       typeof a.displayName === 'string' && a.displayName.trim()
         ? a.displayName.trim()
-        : fallbackIdentity.displayName;
+        : fallbackIdentity.displayName || uid;
     const identityMode: IdentityMode =
       typeof a.identityMode === 'string' &&
       VALID_IDENTITY_MODES.has(a.identityMode as IdentityMode)
@@ -287,6 +290,10 @@ function parseLifecycleLog(
 export interface ImportedGeoJsonLayerPayload {
   layerName: string;
   fileName: string;
+  relativePath?: string;
+  teamId?: string;
+  category?: string;
+  immutable: boolean;
   locked: boolean;
   revision: number;
   contentHash: string | null;
@@ -297,7 +304,8 @@ export interface ImportedGeoJsonLayerPayload {
 export function parseGeoJsonToLayerImport(
   rawJson: string,
   fallbackFileName: string,
-  fallbackIdentity?: OperatorIdentity
+  fallbackIdentity?: OperatorIdentity,
+  fallbackRelativePath?: string
 ): ImportedGeoJsonLayerPayload {
   const parsed = JSON.parse(rawJson) as Record<string, unknown>;
   if (
@@ -326,8 +334,25 @@ export function parseGeoJsonToLayerImport(
       ? slugifyLayerFileName(meta.fileName.trim())
       : slugifyLayerFileName(fallbackFileName);
 
-  // Imported/shared layers default to locked (read-only until operator clicks Edit)
-  const locked = typeof meta?.locked === 'boolean' ? meta.locked : true;
+  const relativePath =
+    meta && typeof meta.relativePath === 'string' && meta.relativePath.trim()
+      ? meta.relativePath.trim()
+      : fallbackRelativePath;
+  const teamId =
+    meta && typeof meta.teamId === 'string' && meta.teamId.trim()
+      ? meta.teamId.trim()
+      : undefined;
+  const category =
+    meta && typeof meta.category === 'string' && meta.category.trim()
+      ? meta.category.trim()
+      : undefined;
+  const immutable =
+    typeof meta?.immutable === 'boolean'
+      ? meta.immutable
+      : Boolean(relativePath && relativePath.includes('/_hq/'));
+
+  // Imported/shared layers always default to locked in UI
+  const locked = immutable ? true : typeof meta?.locked === 'boolean' ? meta.locked : true;
   const revision =
     typeof meta?.revision === 'number' &&
     Number.isFinite(meta.revision) &&
@@ -444,6 +469,10 @@ export function parseGeoJsonToLayerImport(
   return {
     layerName,
     fileName,
+    relativePath,
+    teamId,
+    category,
+    immutable,
     locked,
     revision,
     contentHash,

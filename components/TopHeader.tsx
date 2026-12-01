@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
@@ -14,16 +14,31 @@ import {
 } from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
+import { normalizeUserId } from '@/lib/identity/operatorIdentity';
+import {
+  buildDynamicLayerLocation,
+  resolveEditableTeams,
+  resolveOperatorTeam,
+} from '@/lib/operation/operationManifest';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import { APP_VERSION } from '@/lib/version';
-import type { Locale, OperatorIdentity } from '@/lib/types/domain';
+import type {
+  Locale,
+  OperationManifest,
+  OperatorIdentity,
+} from '@/lib/types/domain';
 
 interface TopHeaderProps {
   networkMode: 'online_hub' | 'offgrid';
   onToggleNetworkMode: () => void;
   pendingQueueCount: number;
   operatorIdentity: OperatorIdentity;
-  onUpdateOperatorIdentity: (displayName: string) => void;
+  operationManifest: OperationManifest;
+  onUpdateOperatorIdentity: (patch: {
+    uid: string;
+    displayName: string;
+    teamId: string;
+  }) => void;
   onExportJson: () => void;
   onOpenChangelog: () => void;
 }
@@ -33,6 +48,7 @@ export function TopHeader({
   onToggleNetworkMode,
   pendingQueueCount,
   operatorIdentity,
+  operationManifest,
   onUpdateOperatorIdentity,
   onExportJson,
   onOpenChangelog,
@@ -41,15 +57,28 @@ export function TopHeader({
   const { theme, setTheme } = useTheme();
   const isOnline = networkMode === 'online_hub';
 
+  const editableTeams = useMemo(
+    () => resolveEditableTeams(operationManifest),
+    [operationManifest]
+  );
+  const currentTeam = useMemo(
+    () => resolveOperatorTeam(operationManifest, operatorIdentity.teamId),
+    [operationManifest, operatorIdentity.teamId]
+  );
+
   const [identityOpen, setIdentityOpen] = useState(false);
+  const [draftUid, setDraftUid] = useState(operatorIdentity.uid);
   const [draftDisplayName, setDraftDisplayName] = useState(
     operatorIdentity.displayName
   );
+  const [draftTeamId, setDraftTeamId] = useState(currentTeam.id);
 
   const hasCustomName = operatorIdentity.displayName.trim().length > 0;
 
   const handleToggleIdentity = () => {
+    setDraftUid(operatorIdentity.uid);
     setDraftDisplayName(operatorIdentity.displayName);
+    setDraftTeamId(currentTeam.id);
     setIdentityOpen((prev) => !prev);
   };
 
@@ -66,11 +95,36 @@ export function TopHeader({
     };
   }, [identityOpen]);
 
+  const previewPath = useMemo(() => {
+    const cleanUid = normalizeUserId(draftUid, operatorIdentity.uid);
+    const sampleCategory = operationManifest.categories[0] || 'obserwacja';
+    return buildDynamicLayerLocation({
+      manifest: operationManifest,
+      identity: {
+        ...operatorIdentity,
+        uid: cleanUid,
+        displayName: draftDisplayName.trim() || cleanUid,
+        teamId: draftTeamId,
+      },
+      categoryOrName: sampleCategory,
+      existingRelativePaths: new Set(),
+    }).relativePath;
+  }, [
+    draftDisplayName,
+    draftTeamId,
+    draftUid,
+    operationManifest,
+    operatorIdentity,
+  ]);
+
   const handleSubmitIdentity = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = draftDisplayName.trim();
-    if (!trimmed) return;
-    onUpdateOperatorIdentity(trimmed);
+    const cleanUid = normalizeUserId(draftUid, operatorIdentity.uid);
+    onUpdateOperatorIdentity({
+      uid: cleanUid,
+      displayName: draftDisplayName.trim(),
+      teamId: draftTeamId,
+    });
     setIdentityOpen(false);
   };
 
@@ -125,7 +179,7 @@ export function TopHeader({
           )}
         </button>
 
-        {/* User Profile / Username Trigger */}
+        {/* User Profile / User ID + Team Trigger */}
         <button
           type="button"
           onClick={handleToggleIdentity}
@@ -140,10 +194,10 @@ export function TopHeader({
           }`}
         >
           <User className="w-3.5 h-3.5 shrink-0" />
-          <span className="max-w-[120px] sm:max-w-[180px] truncate">
+          <span className="max-w-[140px] sm:max-w-[210px] truncate">
             {hasCustomName
-              ? operatorIdentity.displayName
-              : t('header.setUsernameShort')}
+              ? `${operatorIdentity.displayName} · ${currentTeam.id}`
+              : `${t('header.setUsernameShort')} · ${currentTeam.id}`}
           </span>
           <Pencil className="w-3 h-3 opacity-60 shrink-0" />
         </button>
@@ -203,7 +257,7 @@ export function TopHeader({
         </button>
       </div>
 
-      {/* Portal-mounted User Profile Dialog (avoids header backdrop-filter/overflow clipping) */}
+      {/* Portal-mounted User Profile Dialog */}
       {identityOpen &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -216,7 +270,7 @@ export function TopHeader({
               aria-modal="true"
               aria-label={t('header.identityTitle')}
               onClick={(e) => e.stopPropagation()}
-              className="w-[340px] max-w-[calc(100vw-24px)] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-4 space-y-3"
+              className="w-[370px] max-w-[calc(100vw-24px)] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <div className="flex items-center gap-2 min-w-0">
@@ -238,21 +292,64 @@ export function TopHeader({
               <form onSubmit={handleSubmitIdentity} className="space-y-2.5">
                 <label className="block space-y-1">
                   <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                    {t('header.identityDisplayName')}
+                    {t('header.identityUserId')}
                   </span>
                   <input
                     type="text"
                     required
+                    value={draftUid}
+                    onChange={(e) => setDraftUid(e.target.value)}
+                    placeholder={t('header.identityUserIdPlaceholder')}
+                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+                  />
+                  <span className="block text-[10px] text-[var(--text-subtle)] leading-snug">
+                    {t('header.identityUserIdHint')}
+                  </span>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {t('header.identityDisplayName')}
+                  </span>
+                  <input
+                    type="text"
                     autoFocus
                     value={draftDisplayName}
                     onChange={(e) => setDraftDisplayName(e.target.value)}
                     placeholder={t('header.identityPlaceholder')}
-                    className="w-full min-h-[44px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
                   />
                 </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {t('header.identityTeamLabel')}
+                  </span>
+                  <select
+                    value={draftTeamId}
+                    onChange={(e) => setDraftTeamId(e.target.value)}
+                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                  >
+                    {editableTeams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name} ({team.folder}/)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="p-2 rounded-[6px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] space-y-0.5">
+                  <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                    {t('header.identityFilePreviewLabel')}
+                  </div>
+                  <div className="text-[11px] font-mono text-[var(--text-primary)] break-all">
+                    {previewPath}
+                  </div>
+                </div>
+
                 <button
                   type="submit"
-                  disabled={!draftDisplayName.trim()}
+                  disabled={!draftUid.trim()}
                   className="w-full min-h-[44px] md:min-h-0 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -261,14 +358,6 @@ export function TopHeader({
               </form>
 
               <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] font-mono">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">
-                    {t('header.identityUid')}
-                  </span>
-                  <span className="text-[var(--text-primary)] tabular-nums truncate">
-                    {operatorIdentity.uid}
-                  </span>
-                </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[var(--text-muted)] shrink-0">
                     {t('header.identityModeLabel')}
