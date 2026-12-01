@@ -1,0 +1,89 @@
+export interface VersionEntry {
+  version: string;
+  date: string;
+  summaryPl: string;
+  summaryEn: string;
+}
+
+export const APP_VERSION = '0.4.2';
+
+export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.4.2',
+    date: '2026-11-30',
+    summaryPl:
+      'Zmieniono skróconą angielską nazwę aplikacji na Horizon oraz powiększono napis nazwy aplikacji w nagłówku o 20% (15px -> 18px).',
+    summaryEn:
+      'Updated the English short application name to Horizon and enlarged the header brand wordmark by 20% (15px -> 18px).',
+  },
+  {
+    version: '0.4.1',
+    date: '2026-11-30',
+    summaryPl:
+      'Naprawiono błąd niezgodności hydracji SSR/klient (Hydration Mismatch) przez przeniesienie odczytu motywu, fontu i języka z localStorage do bezpiecznego dla SSR hooka useSyncExternalStore oraz deterministyczne znaczniki czasu w stanie początkowym.',
+    summaryEn:
+      'Fixed SSR/client hydration mismatch by migrating theme, font preset, and locale localStorage reads to SSR-safe useSyncExternalStore and making initial seed bundle timestamps deterministic.',
+  },
+  {
+    version: '0.4.0',
+    date: '2026-11-30',
+    summaryPl:
+      'Dodano wąski pionowy pasek ikon po lewej stronie (ActivityRail) integrujący przełączanie paneli (Widoczność, Obiekty, Meldunki, Kolejka i Dane z tymi samymi ikonami i zwijaniem/rozwijaniem szuflady) oraz szybkie funkcje i widoki mapy (wybór obserwatora, sprawdzenie LoS, dodanie obiektu, podkład OSM/Ciemna, centrowanie i widoczność dolnego profilu LoS).',
+    summaryEn:
+      'Added a narrow vertical left icon rail (ActivityRail) integrating panel switching (Visibility, Objects, Reports, Queue & Data using their matching tab icons with drawer collapse/expand) alongside quick map functions and view toggles (pick observer, LoS target, add object, OSM/Dark basemap, recenter, and LoS profile tray toggle).',
+  },
+  {
+    version: '0.3.0',
+    date: '2026-11-30',
+    summaryPl:
+      'Dodano monochromatyczny motyw ciemny oparty o odwrócenie palety Refero ze zróżnicowaniem odcieni czerni (#0A0A0A / #0E0E0E / #121212 / #181818), przełącznik Jasny | Ciemny w nagłówku zsynchronizowany z mapą, usunięto ikonę przy nazwie aplikacji oraz przygotowano centralną konfigurację presetów czcionek (lib/config/typography.ts) z obsługą Plus Jakarta Sans i Chakra Petch.',
+    summaryEn:
+      'Added monochromatic dark theme inverting the Refero paper-white palette with layered charcoal/black shades (#0A0A0A / #0E0E0E / #121212 / #181818), Light | Dark header switcher synced with the map, removed the brand mark icon, and added central typography preset configuration (lib/config/typography.ts) supporting Plus Jakarta Sans and Chakra Petch.',
+  },
+  {
+    version: '0.2.1',
+    date: '2026-11-30',
+    summaryPl:
+      'Dostosowanie systemu wizualnego do estetyki „Typeset terminal on white paper” (Refero): jasna paleta papierowo-białych powierzchni (#FAFAFA / #FFFFFF), obramowania włosowate #EBEBEB, promień 6px, wypełnione przyciski główne #171717, akcent Terminal Green (#297A3A), typografia Plus Jakarta Sans + JetBrains Mono oraz domyślnie jasny podkład mapy z zachowaniem modułowej architektury paneli.',
+    summaryEn:
+      'Aligned visual system to "Typeset terminal on white paper" (Refero): paper-white surfaces (#FAFAFA / #FFFFFF), #EBEBEB hairline borders, 6px radii, #171717 primary action fills, Terminal Green (#297A3A) indicator accents, Plus Jakarta Sans + JetBrains Mono typography, and light-first map basemap while preserving standalone panel architecture.',
+  },
+  {
+    version: '0.2.0',
+    date: '2026-11-30',
+    summaryPl:
+      'Stylistyka terminalowa HUD (Chakra Petch + JetBrains Mono, ostre narożniki 2px, siatka CRT) przy zachowaniu dotychczasowej palety barw oraz wydzielenie wszystkich paneli jako samodzielnych modułów gotowych do zmiany układu.',
+    summaryEn:
+      'Terminal HUD styling (Chakra Petch + JetBrains Mono, sharp 2px geometry, subtle CRT scanlines) preserving the existing palette, plus standalone position-agnostic panel modules ready for layout repositioning.',
+  },
+  {
+    version: '0.1.2',
+    date: '2026-11-30',
+    summaryPl:
+      'Wydzielenie konfigurowalnej nazwy aplikacji (Horyzont / Horizon SAMS), ujednolicenie nazw wewnętrznych po angielsku i użycie prefiksu horizon tylko tam, gdzie jest technicznie wymagany.',
+    summaryEn:
+      'Extracted configurable brand naming (Horizon SAMS / Horyzont), standardized internal code identifiers in English, and scoped technical horizon prefix strictly where needed.',
+  },
+  {
+    version: '0.1.1',
+    date: '2026-11-30',
+    summaryPl:
+      'Poprawka ładowania Web Workera MapLibre GL JS w Next.js (jawna ścieżka /maplibre-gl-worker.mjs).',
+    summaryEn:
+      'Fixed MapLibre GL JS Web Worker loading in Next.js via explicit /maplibre-gl-worker.mjs worker URL.',
+  },
+  {
+    version: '0.1.0',
+    date: '2026-11-30',
+    summaryPl:
+      'Pierwsze wydanie rozwojowe: mapa 2D MapLibre, analiza LoS/Viewshed z Terrarium DEM, obiekty i meldunki dla ~30 osób, kolejka offgrid, eksport JSON/.md oraz porty pod hub, Signal/self-hosted i LoRa/VHF.',
+    summaryEn:
+      'Initial development release: 2D MapLibre view, Terrarium DEM LoS/Viewshed analysis, objects & reports for ~30 users, offgrid queue, JSON/.md export, and modular Hub, Signal/self-hosted, and LoRa/VHF ports.',
+  },
+  {
+    version: '0.0.0',
+    date: '2026-11-30',
+    summaryPl: 'Wersja bazowa: inicjalizacja projektu i architektury modułowej.',
+    summaryEn: 'Baseline release: project initialization and modular architecture setup.',
+  },
+];

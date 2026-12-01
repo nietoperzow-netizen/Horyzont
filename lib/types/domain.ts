@@ -1,0 +1,156 @@
+export type Locale = 'pl' | 'en';
+
+export type MapObjectKind = 'observation_post' | 'landmark' | 'hazard' | 'relay';
+
+export type SyncStatus = 'synced_hub' | 'queued_offgrid' | 'local_only' | 'queued_radio';
+
+export type ReportPriority = 'routine' | 'priority' | 'urgent';
+
+export type DeliveryChannel =
+  | 'hub_custom'
+  | 'signal_bridge'
+  | 'self_hosted'
+  | 'radio_lora_vhf';
+
+export type ElevationSourceMode = 'terrarium_live' | 'terrarium_cache' | 'synthetic_fallback';
+
+export interface OperatorProfile {
+  id: string;
+  callsign: string;
+  role: string;
+  online: boolean;
+}
+
+export interface MapObject {
+  id: string;
+  kind: MapObjectKind;
+  name: string;
+  lat: number;
+  lon: number;
+  groundElevationM: number;
+  heightOffsetM: number;
+  notesMd: string;
+  authorId: string;
+  updatedAt: string;
+  syncStatus: SyncStatus;
+}
+
+export interface VisibilityConfig {
+  observerObjectId: string | null;
+  observerLat: number;
+  observerLon: number;
+  observerHumanHeightM: number;
+  postureOffsetM: number;
+  targetHeightM: number;
+  radiusM: number;
+  azimuthDeg: number;
+  sectorAngleDeg: number; // 360 = full circle
+  rayCount: number;
+  samplesPerRay: number;
+  earthCurvature: boolean;
+}
+
+export interface LosSamplePoint {
+  distanceM: number;
+  lat: number;
+  lon: number;
+  terrainM: number;
+  losHeightM: number;
+  effectiveTerrainM: number;
+  visible: boolean;
+}
+
+export interface LosProfileResult {
+  fromLat: number;
+  fromLon: number;
+  toLat: number;
+  toLon: number;
+  distanceM: number;
+  azimuthDeg: number;
+  observerTotalM: number;
+  targetTotalM: number;
+  isClear: boolean;
+  firstObstructionDistanceM: number | null;
+  maxClearanceDeficitM: number;
+  elevationSource: ElevationSourceMode;
+  samples: LosSamplePoint[];
+}
+
+export interface ViewshedRayResult {
+  azimuthDeg: number;
+  maxVisibleDistanceM: number;
+  visibleSegments: Array<[number, number]>; // [startDistM, endDistM]
+  endLat: number;
+  endLon: number;
+}
+
+export interface ViewshedResult {
+  observerLat: number;
+  observerLon: number;
+  observerTotalM: number;
+  radiusM: number;
+  computedAt: string;
+  durationMs: number;
+  elevationSource: ElevationSourceMode;
+  visibleAreaPercent: number;
+  rays: ViewshedRayResult[];
+  // Pre-built GeoJSON polygons/lines for fast 2D map rendering
+  visiblePolygonGeoJson: GeoJSON.FeatureCollection;
+  sectorOutlineGeoJson: GeoJSON.FeatureCollection;
+}
+
+export interface FieldReport {
+  id: string;
+  authorId: string;
+  priority: ReportPriority;
+  text: string;
+  linkedObjectId: string | null;
+  lat: number | null;
+  lon: number | null;
+  targetChannel: DeliveryChannel;
+  createdAt: string;
+  syncStatus: SyncStatus;
+}
+
+export interface SyncQueueItem {
+  id: string;
+  entityType: 'object_upsert' | 'object_delete' | 'report_create';
+  entityId: string;
+  channel: DeliveryChannel;
+  summary: string;
+  payloadJson: string;
+  byteSize: number;
+  createdAt: string;
+  attempts: number;
+  status: 'pending' | 'delivered';
+}
+
+export interface CompactRadioPacket {
+  v: 1;
+  t: 'obj' | 'rep' | 'pos';
+  id: string;
+  src: string;
+  ch: string;
+  p: Record<string, string | number | boolean | null>;
+}
+
+export interface ChannelConfig {
+  channel: DeliveryChannel;
+  enabled: boolean;
+  endpointHint: string;
+}
+
+export interface AppStateBundle {
+  schemaVersion: '1.0';
+  appVersion: string;
+  exportedAt: string;
+  activeOperatorId: string;
+  networkMode: 'online_hub' | 'offgrid';
+  activeChannel: DeliveryChannel;
+  channelConfigs: ChannelConfig[];
+  operators: OperatorProfile[];
+  objects: MapObject[];
+  reports: FieldReport[];
+  outbox: SyncQueueItem[];
+  visibilityConfig: VisibilityConfig;
+}

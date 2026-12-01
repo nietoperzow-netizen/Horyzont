@@ -1,0 +1,8 @@
+{
+  "name": "Remix Horyzont ",
+  "description": "Modułowa baza systemu wymiany informacji i danych przestrzennych 2D z analizą widoczności LoS/Viewshed, pracą offgrid oraz portami pod lokalny hub i łączność.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
