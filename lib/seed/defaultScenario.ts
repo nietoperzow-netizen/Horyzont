@@ -288,6 +288,9 @@ export function createDefaultStateBundle(): AppStateBundle {
     schemaVersion: '1.0',
     appVersion: APP_VERSION,
     exportedAt: '2026-11-30T15:50:00.000Z',
+    workspaceMode: 'hq_create',
+    modeSelected: false,
+    identityLocked: false,
     operationId: DEFAULT_OPERATION_ID,
     operationName: DEFAULT_OPERATION_NAME,
     operationManifest: createDefaultOperationManifest(
@@ -306,5 +309,62 @@ export function createDefaultStateBundle(): AppStateBundle {
     reports: DEFAULT_REPORTS,
     outbox: [],
     visibilityConfig: DEFAULT_VISIBILITY_CONFIG,
+  };
+}
+
+export function createCleanHqOperationBundle(params: {
+  operationId: string;
+  operationName: string;
+  prevBundle: AppStateBundle;
+}): AppStateBundle {
+  const { operationId, operationName, prevBundle } = params;
+  const manifest = createDefaultOperationManifest(operationId, operationName);
+  const now = new Date().toISOString();
+  const hqBaselineMeta = {
+    id: `layer-hq-${operationId}`,
+    name: `${operationName} · HQ`,
+    fileName: '01-zalozenia-hq.geojson',
+    relativePath: 'layers/_hq/01-zalozenia-hq.geojson',
+    opTeamId: HQ_DEFAULT_OP_TEAM_ID,
+    layerCat: 'zalozenia',
+    immutable: true,
+    author: {
+      uid: 'hq-staff',
+      displayName: 'Sztab (HQ)',
+      identityMode: 'local_self_asserted' as const,
+      publicKeyFingerprint: null,
+      signature: null,
+    },
+  };
+  const hqLayer: VectorLayer = {
+    ...hqBaselineMeta,
+    visible: true,
+    locked: true,
+    revision: 1,
+    contentHash: computeLayerContentHash(hqBaselineMeta, []),
+    lastSyncedHash: null,
+    updatedAt: now,
+  };
+
+  return {
+    ...prevBundle,
+    exportedAt: now,
+    workspaceMode: 'hq_create',
+    modeSelected: true,
+    identityLocked: false,
+    operationId: manifest.operationId,
+    operationName: manifest.name,
+    operationManifest: manifest,
+    operationRoster: {
+      version: '1.0.0',
+      hashAlgorithm: 'sha256',
+      operationId: manifest.operationId,
+      entries: [],
+    },
+    activeLayerId: hqLayer.id,
+    layers: [hqLayer],
+    objects: [],
+    reports: [],
+    outbox: [],
   };
 }

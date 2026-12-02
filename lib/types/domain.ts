@@ -247,12 +247,32 @@ export interface ChannelConfig {
 
 export type SyncBackendType = 'google_drive' | 'nas_ip' | 'local_offline';
 
+export type WorkspaceMode = 'hq_create' | 'field_join';
+
+export type PeriodicSyncIntervalMin = 0 | 1 | 5 | 10;
+
+export interface HashedRosterEntry {
+  emailHash: string;
+  opTeamId: string;
+  callsignHint?: string;
+}
+
+export interface OperationRosterDocument {
+  version: '1.0.0';
+  hashAlgorithm: 'sha256';
+  operationId: string;
+  entries: HashedRosterEntry[];
+}
+
 export interface SyncConfigState {
   backend: SyncBackendType;
   googleDriveConnected: boolean;
   googleDriveUserEmail?: string;
   googleDriveFolderId?: string;
   googleDriveFolderName?: string;
+  googleDriveOperationFolderId?: string;
+  autoSyncOnCommit?: boolean;
+  periodicSyncIntervalMin?: PeriodicSyncIntervalMin;
   nasEndpoint: string;
   status: 'idle' | 'syncing' | 'synced' | 'error';
   lastSyncedAt?: string;
@@ -262,9 +282,13 @@ export interface AppStateBundle {
   schemaVersion: '1.0';
   appVersion: string;
   exportedAt: string;
+  workspaceMode?: WorkspaceMode;
+  modeSelected?: boolean;
+  identityLocked?: boolean;
   operationId: string;
   operationName: string;
   operationManifest: OperationManifest;
+  operationRoster?: OperationRosterDocument;
   activeLayerId: string;
   layers: VectorLayer[];
   activeOperatorId: string;

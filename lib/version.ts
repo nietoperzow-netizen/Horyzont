@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.8.1';
+export const APP_VERSION = '0.9.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.9.0',
+    date: '2026-12-02',
+    summaryPl:
+      'Wdrożono wybór dwóch trybów pracy przy starcie i w nagłówku: „Utwórz nową operację” (HQ — pełna synchronizacja środowiska .horizon/) oraz „Dołącz do operacji” (Teren — kreator wyszukiwania operacji z .horizon/operations/ lub bezpośredniego linku, pobieranie wyłącznie wybranej operacji, bezpieczny Pull chroniący lokalne szkice i Push ograniczony do własnych warstw). Dodano prywatny rejestr zespołów roster.json oparty o hashe SHA-256 e-maili, jednorazową blokadę callsign/userId po pierwszej warstwie lub edycji, opcję natychmiastowej synchronizacji po zatwierdzeniu edycji, harmonogram okresowy (1 / 5 / 10 min) oraz osobny poradnik workflow w docs/workflow-trybow-i-synchronizacji.md.',
+    summaryEn:
+      'Implemented dual workspace mode selection at startup and in the header: "Create new operation" (HQ — full .horizon/ environment sync) and "Join operation" (Field — discovery wizard from .horizon/operations/ or direct link, single-operation pull, local-edit-safe Pull and owner-only layer Push). Added privacy-preserving SHA-256 hashed roster.json team assignments, one-time callsign/userId lock after the first layer creation or edit, immediate auto-sync on layer commit, periodic background sync intervals (1 / 5 / 10 min), and standalone workflow guide docs/workflow-trybow-i-synchronizacji.md.',
+  },
   {
     version: '0.8.1',
     date: '2026-12-02',

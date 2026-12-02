@@ -26,19 +26,31 @@ import {
   openGoogleFolderPicker,
   parseDriveFolderId,
 } from '@/lib/adapters/googleDriveSyncAdapter';
-import type { SyncBackendType, SyncConfigState } from '@/lib/types/domain';
+import type {
+  PeriodicSyncIntervalMin,
+  SyncBackendType,
+  SyncConfigState,
+  WorkspaceMode,
+} from '@/lib/types/domain';
 
 interface SyncConfigModalProps {
   open: boolean;
   syncConfig: SyncConfigState;
+  workspaceMode?: WorkspaceMode;
   onClose: () => void;
   onSaveSyncConfig: (nextConfig: SyncConfigState) => void;
-  onSyncWorkspace?: () => Promise<{ ok: boolean; count: number; error?: string }>;
+  onSyncWorkspace?: () => Promise<{
+    ok: boolean;
+    count: number;
+    pulledCount?: number;
+    error?: string;
+  }>;
 }
 
 export function SyncConfigModal({
   open,
   syncConfig,
+  workspaceMode = 'hq_create',
   onClose,
   onSaveSyncConfig,
   onSyncWorkspace,
@@ -57,6 +69,7 @@ export function SyncConfigModal({
   return (
     <SyncConfigModalContent
       syncConfig={syncConfig}
+      workspaceMode={workspaceMode}
       onClose={onClose}
       onSaveSyncConfig={onSaveSyncConfig}
       onSyncWorkspace={onSyncWorkspace}
@@ -66,6 +79,7 @@ export function SyncConfigModal({
 
 function SyncConfigModalContent({
   syncConfig,
+  workspaceMode = 'hq_create',
   onClose,
   onSaveSyncConfig,
   onSyncWorkspace,
@@ -88,6 +102,11 @@ function SyncConfigModalContent({
   const [manualInputOpen, setManualInputOpen] = useState(false);
   const [rawFolderInput, setRawFolderInput] = useState('');
   const [isResolvingFolder, setIsResolvingFolder] = useState(false);
+  const [autoSyncOnCommit, setAutoSyncOnCommit] = useState(
+    Boolean(syncConfig.autoSyncOnCommit)
+  );
+  const [periodicSyncIntervalMin, setPeriodicSyncIntervalMin] =
+    useState<PeriodicSyncIntervalMin>(syncConfig.periodicSyncIntervalMin ?? 0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
@@ -176,7 +195,11 @@ function SyncConfigModalContent({
       if (onSyncWorkspace) {
         const res = await onSyncWorkspace();
         if (res.ok) {
-          setSyncFeedback(`${t('sync.syncSuccessCount')} (${res.count})`);
+          const pullNote =
+            typeof res.pulledCount === 'number' && res.pulledCount > 0
+              ? ` · ${t('sync.pullSyncResult')}: ${res.pulledCount}`
+              : '';
+          setSyncFeedback(`${t('sync.syncSuccessCount')} (${res.count})${pullNote}`);
         } else {
           setSyncFeedback(res.error || t('sync.statusError'));
         }
@@ -199,6 +222,9 @@ function SyncConfigModalContent({
       googleDriveUserEmail: googleConnected ? (userEmail || 'operator@gmail.com') : undefined,
       googleDriveFolderId: targetFolderId.trim() || undefined,
       googleDriveFolderName: targetFolderName.trim() || undefined,
+      googleDriveOperationFolderId: syncConfig.googleDriveOperationFolderId,
+      autoSyncOnCommit,
+      periodicSyncIntervalMin,
       nasEndpoint: nasEndpoint.trim(),
       status: 'synced',
       lastSyncedAt: new Date().toISOString(),
@@ -242,6 +268,16 @@ function SyncConfigModalContent({
 
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+            {/* Active Workspace Mode Scope Notice */}
+            <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-xs text-[var(--text-secondary)] flex items-start gap-2">
+              <Info className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" />
+              <span>
+                {workspaceMode === 'field_join'
+                  ? t('sync.modeScopeField')
+                  : t('sync.modeScopeHq')}
+              </span>
+            </div>
+
             {/* Backend Selector Options */}
             <div className="space-y-2">
               {/* Option 1: Google Drive */}
@@ -465,6 +501,63 @@ function SyncConfigModalContent({
                   </p>
                 </div>
               </label>
+            </div>
+
+            {/* Sync Automation & Periodic Interval */}
+            <div className="p-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] space-y-3">
+              <div className="text-xs font-mono font-medium text-[var(--text-primary)]">
+                {t('sync.cadenceTitle')}
+              </div>
+
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoSyncOnCommit}
+                  onChange={(e) => setAutoSyncOnCommit(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[var(--accent-primary)] cursor-pointer"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-medium text-[var(--text-primary)] block">
+                    {t('sync.autoSyncOnCommitLabel')}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)] block leading-snug">
+                    {t('sync.autoSyncOnCommitHint')}
+                  </span>
+                </div>
+              </label>
+
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-mono text-[var(--text-muted)] block">
+                  {t('sync.periodicIntervalLabel')}
+                </span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {([0, 1, 5, 10] as PeriodicSyncIntervalMin[]).map((minutes) => {
+                    const active = periodicSyncIntervalMin === minutes;
+                    const label =
+                      minutes === 0
+                        ? t('sync.intervalOff')
+                        : minutes === 1
+                          ? t('sync.interval1m')
+                          : minutes === 5
+                            ? t('sync.interval5m')
+                            : t('sync.interval10m');
+                    return (
+                      <button
+                        key={minutes}
+                        type="button"
+                        onClick={() => setPeriodicSyncIntervalMin(minutes)}
+                        className={`min-h-[40px] md:min-h-[34px] px-2 py-1 rounded-[6px] border text-xs font-mono transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
+                            : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-hover)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {syncFeedback && (

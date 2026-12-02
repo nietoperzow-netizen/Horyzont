@@ -1,5 +1,14 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.9.0] - 2026-12-02
+### Dodano i zmieniono
+- **Dwa tryby pracy („Utwórz nową operację” — HQ oraz „Dołącz do operacji” — Teren):** dodano modal startowy i przełącznik w nagłówku (`OperationModeModal`, `TopHeader`), pozwalający wybrać między budowaniem pełnego środowiska `.horizon/` w trybie HQ a dołączeniem do pojedynczej wybranej operacji na Google Drive (skanowanie `.horizon/operations/` lub wklejenie bezpośredniego linku/ID folderu misji).
+- **Selektywna dwukierunkowa synchronizacja (`field_join` vs `hq_create`):** w trybie terenowym pobierany jest wyłącznie folder wybranej operacji, Pull bezpiecznie scala zmiany innych zespołów i `_hq/` bez nadpisywania lokalnych roboczych edycji operatora (`mergePulledOperationIntoBundle`), a Push ogranicza wysyłkę wyłącznie do własnych, edytowalnych warstw operatora (`author.uid === userId && !immutable`).
+- **Prywatny rejestr zespołów (`roster.json`) bez jawnych e-maili:** sztab w `OperationManifestModal` może przypisać adresy e-mail do zespołów `opTeamId` — adres jest natychmiast hashowany przez SHA-256 i zapisywany w osobnym pliku `roster.json` (`lib/operation/roster.ts`), dzięki czemu żaden użytkownik nie widzi adresów innych operatorów.
+- **Jednorazowa blokada `User ID` i `Callsign`:** identyfikator i wywołanie można zmienić wyłącznie przed utworzeniem pierwszej warstwy lub pierwszą edycją w operacji; po tym fakcie pola zostają zablokowane dla zachowania spójności nazw plików `{userName}_{userId}_{layerCat}.geojson`.
+- **Automatyzacja synchronizacji (`SyncConfigModal` + `WorkspaceShell`):** dodano opcję natychmiastowej wysyłki zmodyfikowanego pliku `.geojson` po kliknięciu „Zatwierdź edycję” oraz okresowej synchronizacji w tle co `1`, `5` lub `10` minut.
+- **Poradnik workflow (`docs/workflow-trybow-i-synchronizacji.md`):** zapisano niezależną dokumentację przepływu pracy do późniejszego wykorzystania w module pomocy.
+
 ## [0.8.1] - 2026-12-02
 ### Dodano
 - **Wybór folderu docelowego i inteligentna struktura na Google Drive:** dodano w modalnej konfiguracji synchronizacji możliwość wyboru folderu docelowego na Dysku Google za pomocą Google Picker API lub manualnego wklejenia linku/ID, zaimplementowano inteligentne wykrywanie istniejącego katalogu `.horizon` we wskazanym miejscu i tworzenie podkatalogów operacji wewnątrz `.horizon/operations/<opId>` bez zbędnego dublowania ścieżek.

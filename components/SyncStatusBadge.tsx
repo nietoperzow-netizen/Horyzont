@@ -3,22 +3,27 @@
 import React from 'react';
 import { Cloud, HardDrive, RefreshCw, Server, WifiOff } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import type { SyncConfigState } from '@/lib/types/domain';
+import type { SyncConfigState, WorkspaceMode } from '@/lib/types/domain';
 
 interface SyncStatusBadgeProps {
   syncConfig: SyncConfigState;
   networkMode: 'online_hub' | 'offgrid';
+  workspaceMode: WorkspaceMode;
   onOpenSyncModal: () => void;
 }
 
 export function SyncStatusBadge({
   syncConfig,
   networkMode,
+  workspaceMode,
   onOpenSyncModal,
 }: SyncStatusBadgeProps) {
   const { t } = useI18n();
 
   const getBackendIcon = () => {
+    if (syncConfig.status === 'syncing') {
+      return <RefreshCw className="w-3.5 h-3.5 text-[var(--text-primary)] animate-spin shrink-0" />;
+    }
     if (networkMode === 'offgrid') return <WifiOff className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0" />;
     switch (syncConfig.backend) {
       case 'google_drive':
@@ -35,7 +40,7 @@ export function SyncStatusBadge({
     if (networkMode === 'offgrid') return t('header.offgridMode');
     switch (syncConfig.backend) {
       case 'google_drive':
-        return syncConfig.googleDriveConnected ? 'Google Drive' : 'G-Drive (Niepołączony)';
+        return syncConfig.googleDriveConnected ? 'Google Drive' : 'Google Drive';
       case 'nas_ip':
         return 'NAS / IP';
       case 'local_offline':
@@ -54,7 +59,14 @@ export function SyncStatusBadge({
       >
         {getBackendIcon()}
         <span className="font-medium">{getBackendLabel()}</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-clear)] animate-pulse shrink-0" />
+        <span className="text-[var(--text-subtle)]" aria-hidden="true">
+          ·
+        </span>
+        <span className="text-[var(--text-muted)]">
+          {workspaceMode === 'field_join'
+            ? t('header.modeFieldBadge')
+            : t('header.modeHqBadge')}
+        </span>
       </button>
     </div>
   );

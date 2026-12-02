@@ -241,9 +241,6 @@ export function buildVirtualWorkspaceTree({
       fixedLayerFilenameSchema: FIXED_LAYER_FILENAME_SCHEMA,
       layerCats: manifest.layerCats,
       opTeams: manifest.opTeams,
-      ...(manifest.roster && manifest.roster.length > 0
-        ? { roster: manifest.roster }
-        : {}),
       camera: uiLayout.mapCamera ?? {
         lat: bundle.visibilityConfig.observerLat,
         lon: bundle.visibilityConfig.observerLon,
@@ -513,6 +510,23 @@ export function buildVirtualWorkspaceTree({
                 mimeType: 'application/json',
                 content: operationJson,
               },
+              ...(bundle.operationRoster &&
+              bundle.operationRoster.entries.length > 0
+                ? [
+                    {
+                      id: 'file-operation-roster',
+                      name: 'roster.json',
+                      path: `${operationPrefix}roster.json`,
+                      kind: 'file' as const,
+                      readonly: true,
+                      immutable: manifest.baselineImmutable,
+                      role: 'operation' as const,
+                      mimeType: 'application/json',
+                      metaLabel: `${bundle.operationRoster.entries.length}`,
+                      content: JSON.stringify(bundle.operationRoster, null, 2),
+                    },
+                  ]
+                : []),
               {
                 id: 'dir-layers',
                 name: 'layers/',

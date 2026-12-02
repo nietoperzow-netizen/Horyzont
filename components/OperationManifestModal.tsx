@@ -4,13 +4,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, FolderCog, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { slugifyIdentityToken } from '@/lib/identity/operatorIdentity';
 import {
   FIXED_LAYER_FILENAME_SCHEMA,
   normalizeOperationManifest,
 } from '@/lib/operation/operationManifest';
-import { slugifyIdentityToken } from '@/lib/identity/operatorIdentity';
+import {
+  addHashedEmailToRoster,
+  createEmptyOperationRoster,
+  formatShortHash,
+  removeHashFromRoster,
+} from '@/lib/operation/roster';
 import type {
   OperationManifest,
+  OperationRosterDocument,
   OperationTeamDefinition,
   OperationTeamUploadPolicy,
 } from '@/lib/types/domain';
@@ -18,13 +25,18 @@ import type {
 interface OperationManifestModalProps {
   open: boolean;
   manifest: OperationManifest;
+  roster?: OperationRosterDocument;
   onClose: () => void;
-  onSaveManifest: (nextManifest: OperationManifest) => void;
+  onSaveManifest: (
+    nextManifest: OperationManifest,
+    nextRoster?: OperationRosterDocument
+  ) => void;
 }
 
 export function OperationManifestModal({
   open,
   manifest,
+  roster,
   onClose,
   onSaveManifest,
 }: OperationManifestModalProps) {
@@ -42,6 +54,7 @@ export function OperationManifestModal({
   return (
     <OperationManifestModalContent
       manifest={manifest}
+      roster={roster}
       onClose={onClose}
       onSaveManifest={onSaveManifest}
     />
@@ -50,6 +63,7 @@ export function OperationManifestModal({
 
 function OperationManifestModalContent({
   manifest,
+  roster,
   onClose,
   onSaveManifest,
 }: Omit<OperationManifestModalProps, 'open'>) {
@@ -62,6 +76,16 @@ function OperationManifestModalContent({
   const [opTeams, setOpTeams] = useState<OperationTeamDefinition[]>(() =>
     manifest.opTeams.map((item) => ({ ...item }))
   );
+  const [draftRoster, setDraftRoster] = useState<OperationRosterDocument>(
+    () => roster ?? createEmptyOperationRoster(manifest.operationId)
+  );
+  const [rosterEmailInput, setRosterEmailInput] = useState('');
+  const [rosterTeamInput, setRosterTeamInput] = useState(
+    manifest.opTeams.find((team) => team.uploadPolicy !== 'immutable')?.id ??
+      manifest.opTeams[0]?.id ??
+      'zwiad'
+  );
+  const [rosterHintInput, setRosterHintInput] = useState('');
   const [importFeedback, setImportFeedback] = useState<{
     kind: 'success' | 'error';
     text: string;
@@ -130,6 +154,26 @@ function OperationManifestModalContent({
     }
   };
 
+  const handleAddRosterEntry = () => {
+    if (!rosterEmailInput.trim() || !rosterTeamInput) return;
+    const next = addHashedEmailToRoster(
+      draftRoster,
+      operationId || manifest.operationId,
+      rosterEmailInput,
+      rosterTeamInput,
+      rosterHintInput
+    );
+    setDraftRoster(next);
+    // Immediately wipe plaintext email from component state
+    setRosterEmailInput('');
+    setRosterHintInput('');
+  };
+
+  const handleRemoveRosterEntry = (emailHash: string) => {
+    const next = removeHashFromRoster(draftRoster, emailHash);
+    if (next) setDraftRoster(next);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsedLayerCats = layerCatsText
@@ -146,13 +190,17 @@ function OperationManifestModalContent({
         layerCats:
           parsedLayerCats.length > 0 ? parsedLayerCats : manifest.layerCats,
         opTeams,
-        roster: manifest.roster,
       },
       manifest.operationId,
       manifest.name
     );
 
-    onSaveManifest(normalized);
+    const syncedRoster: OperationRosterDocument = {
+      ...draftRoster,
+      operationId: normalized.operationId,
+    };
+
+    onSaveManifest(normalized, syncedRoster);
     onClose();
   };
 
@@ -401,6 +449,100 @@ function OperationManifestModalContent({
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Hashed Roster (roster.json) */}
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+              <div className="space-y-0.5">
+                <div className="font-mono text-[13px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)]">
+                  {t('workspace.hqRosterTitle')} ({draftRoster.entries.length})
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {t('workspace.hqRosterHint')}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="email"
+                  value={rosterEmailInput}
+                  onChange={(e) => setRosterEmailInput(e.target.value)}
+                  placeholder={t('workspace.hqRosterEmailPlaceholder')}
+                  className="sm:col-span-5 min-h-[40px] md:min-h-[36px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+                <select
+                  value={rosterTeamInput}
+                  onChange={(e) => setRosterTeamInput(e.target.value)}
+                  className="sm:col-span-3 min-h-[40px] md:min-h-[36px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                >
+                  {opTeams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name} ({team.id})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={rosterHintInput}
+                  onChange={(e) => setRosterHintInput(e.target.value)}
+                  placeholder={t('workspace.hqRosterHintPlaceholder')}
+                  className="sm:col-span-2 min-h-[40px] md:min-h-[36px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddRosterEntry}
+                  disabled={!rosterEmailInput.trim()}
+                  className="sm:col-span-2 min-h-[40px] md:min-h-[36px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-mono flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t('workspace.hqRosterAddBtn')}</span>
+                </button>
+              </div>
+
+              {draftRoster.entries.length === 0 ? (
+                <p className="text-xs text-[var(--text-subtle)]">
+                  {t('workspace.hqRosterEmpty')}
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {draftRoster.entries.map((entry) => (
+                    <div
+                      key={entry.emailHash}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-xs font-mono"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[var(--text-primary)] truncate">
+                          sha256:{formatShortHash(entry.emailHash)}
+                        </span>
+                        <span className="text-[var(--text-subtle)]" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-[var(--text-secondary)]">
+                          {entry.opTeamId}
+                        </span>
+                        {entry.callsignHint && (
+                          <>
+                            <span className="text-[var(--text-subtle)]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-[var(--text-muted)]">
+                              {entry.callsignHint}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRosterEntry(entry.emailHash)}
+                        title={t('workspace.hqRosterRemove')}
+                        className="min-w-[32px] min-h-[32px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

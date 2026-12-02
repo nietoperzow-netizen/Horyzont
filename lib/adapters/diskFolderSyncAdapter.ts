@@ -1,6 +1,6 @@
 import { APP_BRAND } from '@/lib/config/appBrand';
 import { normalizeOperationManifest } from '@/lib/operation/operationManifest';
-import type { OperationManifest } from '@/lib/types/domain';
+import type { OperationManifest, OperationRosterDocument } from '@/lib/types/domain';
 
 export interface DirectoryPickerWindow extends Window {
   showDirectoryPicker?: (options?: {
@@ -24,6 +24,7 @@ export interface DiskGeoJsonLayerFile {
 export interface DiskWorkspaceReadResult {
   layers: DiskGeoJsonLayerFile[];
   manifest: OperationManifest | null;
+  roster: OperationRosterDocument | null;
 }
 
 export interface DiskDirectoryConnection {
@@ -147,10 +148,12 @@ async function collectWorkspaceFilesRecursive(
 ): Promise<{
   layers: DiskGeoJsonLayerFile[];
   operationJsonRaw: string | null;
+  rosterJsonRaw: string | null;
 }> {
-  if (depth > 6) return { layers: [], operationJsonRaw: null };
+  if (depth > 6) return { layers: [], operationJsonRaw: null, rosterJsonRaw: null };
   const layers: DiskGeoJsonLayerFile[] = [];
   let operationJsonRaw: string | null = null;
+  let rosterJsonRaw: string | null = null;
 
   const entries = (
     dirHandle as unknown as {
@@ -171,6 +174,9 @@ async function collectWorkspaceFilesRecursive(
       } else if (entry.name === 'operation.json' && !operationJsonRaw) {
         const file = await (entry as FileSystemFileHandle).getFile();
         operationJsonRaw = await file.text();
+      } else if (entry.name === 'roster.json' && !rosterJsonRaw) {
+        const file = await (entry as FileSystemFileHandle).getFile();
+        rosterJsonRaw = await file.text();
       }
     } else if (entry.kind === 'directory') {
       const nested = await collectWorkspaceFilesRecursive(
@@ -182,9 +188,12 @@ async function collectWorkspaceFilesRecursive(
       if (!operationJsonRaw && nested.operationJsonRaw) {
         operationJsonRaw = nested.operationJsonRaw;
       }
+      if (!rosterJsonRaw && nested.rosterJsonRaw) {
+        rosterJsonRaw = nested.rosterJsonRaw;
+      }
     }
   }
-  return { layers, operationJsonRaw };
+  return { layers, operationJsonRaw, rosterJsonRaw };
 }
 
 export async function readWorkspaceFromDirectory(
@@ -192,7 +201,11 @@ export async function readWorkspaceFromDirectory(
   fallbackOperationId: string,
   fallbackOperationName: string
 ): Promise<DiskWorkspaceReadResult> {
-  let scanned: { layers: DiskGeoJsonLayerFile[]; operationJsonRaw: string | null };
+  let scanned: {
+    layers: DiskGeoJsonLayerFile[];
+    operationJsonRaw: string | null;
+    rosterJsonRaw: string | null;
+  };
   try {
     const workspaceRoot = await rootHandle.getDirectoryHandle(
       `.${APP_BRAND.technicalId}`,
@@ -217,8 +230,18 @@ export async function readWorkspaceFromDirectory(
     }
   }
 
+  let roster: OperationRosterDocument | null = null;
+  if (scanned.rosterJsonRaw) {
+    try {
+      roster = JSON.parse(scanned.rosterJsonRaw) as OperationRosterDocument;
+    } catch {
+      roster = null;
+    }
+  }
+
   return {
     layers: scanned.layers,
     manifest,
+    roster,
   };
 }

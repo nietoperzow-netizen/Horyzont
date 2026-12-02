@@ -9,6 +9,7 @@ import {
   normalizeOperationManifest,
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
+import { normalizeOperationRoster } from '@/lib/operation/roster';
 import {
   DEFAULT_LAYERS,
   DEFAULT_OPERATION_ID,
@@ -220,11 +221,25 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     };
   });
 
+  const workspaceMode =
+    bundle.workspaceMode === 'field_join' ? 'field_join' : 'hq_create';
+  const modeSelected =
+    typeof bundle.modeSelected === 'boolean' ? bundle.modeSelected : true;
+  const identityLocked = Boolean(bundle.identityLocked);
+  const operationRoster = normalizeOperationRoster(
+    bundle.operationRoster,
+    operationManifest.operationId
+  );
+
   return {
     ...bundle,
+    workspaceMode,
+    modeSelected,
+    identityLocked,
     operationId: operationManifest.operationId,
     operationName: operationManifest.name,
     operationManifest,
+    ...(operationRoster ? { operationRoster } : {}),
     activeLayerId,
     operatorIdentity,
     layers,

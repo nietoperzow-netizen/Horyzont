@@ -5,7 +5,9 @@ import { createPortal } from 'react-dom';
 import {
   Check,
   Cloud,
+  Compass,
   Download,
+  Lock,
   Pencil,
   ShieldCheck,
   User,
@@ -27,12 +29,16 @@ import type {
   Locale,
   OperationManifest,
   OperatorIdentity,
+  WorkspaceMode,
 } from '@/lib/types/domain';
 
 interface TopHeaderProps {
   networkMode: 'online_hub' | 'offgrid';
   onToggleNetworkMode: () => void;
   pendingQueueCount: number;
+  workspaceMode: WorkspaceMode;
+  operationName: string;
+  identityLocked: boolean;
   operatorIdentity: OperatorIdentity;
   operationManifest: OperationManifest;
   onUpdateOperatorIdentity: (patch: {
@@ -43,18 +49,23 @@ interface TopHeaderProps {
   onExportJson: () => void;
   onOpenChangelog: () => void;
   onOpenSyncModal: () => void;
+  onOpenModeModal: () => void;
 }
 
 export function TopHeader({
   networkMode,
   onToggleNetworkMode,
   pendingQueueCount,
+  workspaceMode,
+  operationName,
+  identityLocked,
   operatorIdentity,
   operationManifest,
   onUpdateOperatorIdentity,
   onExportJson,
   onOpenChangelog,
   onOpenSyncModal,
+  onOpenModeModal,
 }: TopHeaderProps) {
   const { locale, setLocale, t } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -156,6 +167,27 @@ export function TopHeader({
 
       {/* Zone 2 & 3: Operational Status, User Profile, Theme & Language Controls, Primary Export */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Workspace Mode & Operation Switcher */}
+        <button
+          type="button"
+          onClick={onOpenModeModal}
+          title={t('header.switchModeTitle')}
+          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Compass className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+          <span>
+            {workspaceMode === 'field_join'
+              ? t('header.modeFieldBadge')
+              : t('header.modeHqBadge')}
+          </span>
+          <span className="hidden lg:inline text-[var(--text-subtle)]" aria-hidden="true">
+            ·
+          </span>
+          <span className="hidden lg:inline max-w-[130px] truncate text-[var(--text-muted)]">
+            {operationName}
+          </span>
+        </button>
+
         {/* Google Drive & Storage Sync Trigger */}
         <button
           type="button"
@@ -304,6 +336,17 @@ export function TopHeader({
               </div>
 
               <form onSubmit={handleSubmitIdentity} className="space-y-2.5">
+                {identityLocked ? (
+                  <div className="p-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[11px] text-[var(--text-secondary)] flex items-start gap-2">
+                    <Lock className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0 mt-0.5" />
+                    <span>{t('header.identityLockedNotice')}</span>
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+                    {t('header.identitySingleUseHint')}
+                  </div>
+                )}
+
                 <label className="block space-y-1">
                   <span className="text-[11px] font-mono text-[var(--text-muted)]">
                     {t('header.identityUserId')}
@@ -311,10 +354,11 @@ export function TopHeader({
                   <input
                     type="text"
                     required
+                    disabled={identityLocked}
                     value={draftUid}
                     onChange={(e) => setDraftUid(e.target.value)}
                     placeholder={t('header.identityUserIdPlaceholder')}
-                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                   <span className="block text-[10px] text-[var(--text-subtle)] leading-snug">
                     {t('header.identityUserIdHint')}
@@ -327,11 +371,12 @@ export function TopHeader({
                   </span>
                   <input
                     type="text"
-                    autoFocus
+                    autoFocus={!identityLocked}
+                    disabled={identityLocked}
                     value={draftDisplayName}
                     onChange={(e) => setDraftDisplayName(e.target.value)}
                     placeholder={t('header.identityPlaceholder')}
-                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </label>
 

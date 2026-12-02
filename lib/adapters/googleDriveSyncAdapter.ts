@@ -6,9 +6,20 @@
  * - Uses Google Identity Services (GIS) token client popup flow directly in the browser.
  * - Stores access tokens purely in RAM memory cache (never in localStorage/cookies).
  * - Manages .horizon root directory inside user-selected target folder (or Google Drive root).
- * - Ensures operations are structured cleanly inside .horizon/operations/<operationId>/.
- * - Integrates with Google Picker API and manual Folder ID / URL input.
+ * - Supports HQ full workspace sync and Field Join selective single-operation pull/push.
  */
+
+import {
+  createDefaultOperationManifest,
+  normalizeOperationManifest,
+} from '@/lib/operation/operationManifest';
+import { normalizeOperationRoster } from '@/lib/operation/roster';
+import type { RemoteLayerFilePayload } from '@/lib/operation/syncMerge';
+import type {
+  OperationManifest,
+  OperationRosterDocument,
+  WorkspaceMode,
+} from '@/lib/types/domain';
 
 declare global {
   interface Window {
@@ -467,40 +478,628 @@ async function uploadFileToFolder(
   }
 }
 
-/**
- * Synchronizes workspace files to Google Drive.
- *
- * Requirements:
- * 1. Target destination: inside targetFolderId (or 'root' if not specified).
- * 2. If .horizon does NOT exist in target destination: creates .horizon root folder.
- * 3. If .horizon ALREADY exists in target destination: uses the existing .horizon folder.
- * 4. Files are placed strictly inside .horizon/:
- *    - horizon.config.json
- *    - gis/
- *    - operations/<operationId>/... (layers, media, operation.json)
- */
-export async function syncWorkspaceToGoogleDrive(params: {
-  operationId: string;
-  files: Array<{ relativePath: string; content: string }>;
-  targetFolderId?: string;
-}): Promise<{ ok: boolean; count: number; error?: string; simulated?: boolean }> {
-  const { files, targetFolderId } = params;
+async function findDriveFolderByName(
+  token: string,
+  folderName: string,
+  parentFolderId?: string
+): Promise<string | null> {
+  const queryParts = [
+    `mimeType = 'application/vnd.google-apps.folder'`,
+    `name = '${folderName.replace(/'/g, "\\'")}'`,
+    'trashed = false',
+  ];
+  if (parentFolderId && parentFolderId !== 'root') {
+    queryParts.push(`'${parentFolderId}' in parents`);
+  } else {
+    queryParts.push(`'root' in parents`);
+  }
 
-  // If in simulated mode or token not real Google token
+  const query = encodeURIComponent(queryParts.join(' and '));
+  const searchRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,mimeType)`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+
+  if (!searchRes.ok) return null;
+  const data = await searchRes.json();
+  if (data.files && data.files.length > 0) {
+    return (data.files[0] as DriveFileItem).id;
+  }
+  return null;
+}
+
+async function listDriveChildren(
+  token: string,
+  parentFolderId: string
+): Promise<DriveFileItem[]> {
+  const parentRef = parentFolderId && parentFolderId !== 'root' ? parentFolderId : 'root';
+  const query = encodeURIComponent(`'${parentRef}' in parents and trashed = false`);
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=200&fields=files(id,name,mimeType)`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (Array.isArray(data.files) ? data.files : []) as DriveFileItem[];
+}
+
+async function downloadDriveFileText(
+  token: string,
+  fileId: string
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+export interface DiscoveredDriveOperation {
+  folderId: string;
+  folderName: string;
+  operationId: string;
+  name: string;
+  teamCount: number;
+  manifest: OperationManifest | null;
+  roster: OperationRosterDocument | null;
+  isDirectLink?: boolean;
+  layerFiles?: RemoteLayerFilePayload[];
+}
+
+async function inspectDriveOperationFolder(
+  token: string,
+  folderId: string,
+  folderName: string,
+  isDirectLink = false
+): Promise<DiscoveredDriveOperation> {
+  const children = await listDriveChildren(token, folderId);
+  const opFile = children.find((c) => c.name === 'operation.json');
+  const rosterFile = children.find((c) => c.name === 'roster.json');
+
+  let manifest: OperationManifest | null = null;
+  let roster: OperationRosterDocument | null = null;
+
+  if (opFile) {
+    const rawOp = await downloadDriveFileText(token, opFile.id);
+    if (rawOp) {
+      try {
+        manifest = normalizeOperationManifest(
+          JSON.parse(rawOp),
+          folderName,
+          folderName
+        );
+      } catch {
+        manifest = null;
+      }
+    }
+  }
+
+  if (rosterFile) {
+    const rawRoster = await downloadDriveFileText(token, rosterFile.id);
+    if (rawRoster) {
+      try {
+        roster =
+          normalizeOperationRoster(
+            JSON.parse(rawRoster),
+            manifest?.operationId ?? folderName
+          ) ?? null;
+      } catch {
+        roster = null;
+      }
+    }
+  }
+
+  const operationId = manifest?.operationId ?? folderName;
+  const name = manifest?.name ?? folderName;
+  const teamCount = manifest?.opTeams.length ?? 0;
+
+  return {
+    folderId,
+    folderName,
+    operationId,
+    name,
+    teamCount,
+    manifest,
+    roster,
+    isDirectLink,
+  };
+}
+
+/**
+ * Discovers operations inside `.horizon/operations/` under the specified folder (or root),
+ * or recognizes when the pasted link points directly to an operation folder containing operation.json/layers/.
+ */
+export async function discoverOperationsOnDrive(
+  targetFolderOrLinkId?: string
+): Promise<{
+  ok: boolean;
+  operations: DiscoveredDriveOperation[];
+  resolvedHorizonFolderId?: string;
+  error?: string;
+  simulated?: boolean;
+}> {
   if (!cachedAccessToken || cachedAccessToken === 'simulated-token-local') {
-    await new Promise((r) => setTimeout(r, 800));
+    await new Promise((r) => setTimeout(r, 450));
+    const sampleManifest = createDefaultOperationManifest(
+      'beskid-sadecki',
+      'Beskid Sądecki'
+    );
     return {
       ok: true,
-      count: files.length,
+      simulated: true,
+      operations: [
+        {
+          folderId: 'sim-op-beskid-sadecki',
+          folderName: 'beskid-sadecki',
+          operationId: sampleManifest.operationId,
+          name: sampleManifest.name,
+          teamCount: sampleManifest.opTeams.length,
+          manifest: sampleManifest,
+          roster: null,
+        },
+      ],
+    };
+  }
+
+  try {
+    const token = cachedAccessToken;
+    const cleanTargetId = targetFolderOrLinkId
+      ? parseDriveFolderId(targetFolderOrLinkId)
+      : 'root';
+
+    // 1. Inspect selected folder directly
+    const directChildren = await listDriveChildren(token, cleanTargetId);
+    const hasOpJsonDirectly = directChildren.some((c) => c.name === 'operation.json');
+    const hasLayersDirectly = directChildren.some(
+      (c) =>
+        c.name === 'layers' &&
+        c.mimeType === 'application/vnd.google-apps.folder'
+    );
+
+    if (hasOpJsonDirectly || hasLayersDirectly) {
+      const directName =
+        (await fetchDriveFolderName(cleanTargetId)) || 'operacja';
+      const op = await inspectDriveOperationFolder(
+        token,
+        cleanTargetId,
+        directName,
+        true
+      );
+      return {
+        ok: true,
+        operations: [op],
+        simulated: false,
+      };
+    }
+
+    // 2. Check if selected folder IS `.horizon` or contains `.horizon` or `operations`
+    let horizonFolderId: string | null = null;
+    let operationsFolderId: string | null = null;
+
+    const directOperationsChild = directChildren.find(
+      (c) =>
+        c.name === 'operations' &&
+        c.mimeType === 'application/vnd.google-apps.folder'
+    );
+    if (directOperationsChild) {
+      horizonFolderId = cleanTargetId;
+      operationsFolderId = directOperationsChild.id;
+    } else {
+      const horizonChild = directChildren.find(
+        (c) =>
+          c.name === '.horizon' &&
+          c.mimeType === 'application/vnd.google-apps.folder'
+      );
+      if (horizonChild) {
+        horizonFolderId = horizonChild.id;
+        operationsFolderId = await findDriveFolderByName(
+          token,
+          'operations',
+          horizonChild.id
+        );
+      }
+    }
+
+    if (!operationsFolderId) {
+      return {
+        ok: true,
+        operations: [],
+        resolvedHorizonFolderId: horizonFolderId ?? undefined,
+        simulated: false,
+      };
+    }
+
+    const opSubfolders = (await listDriveChildren(token, operationsFolderId)).filter(
+      (c) => c.mimeType === 'application/vnd.google-apps.folder'
+    );
+
+    const discovered: DiscoveredDriveOperation[] = [];
+    for (const folder of opSubfolders) {
+      const opInfo = await inspectDriveOperationFolder(
+        token,
+        folder.id,
+        folder.name,
+        false
+      );
+      discovered.push(opInfo);
+    }
+
+    return {
+      ok: true,
+      operations: discovered,
+      resolvedHorizonFolderId: horizonFolderId ?? undefined,
+      simulated: false,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      operations: [],
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się odczytać listy operacji z Google Drive.',
+    };
+  }
+}
+
+async function collectGeoJsonFromDriveLayers(
+  token: string,
+  folderId: string,
+  relativePrefix: string,
+  depth = 0
+): Promise<RemoteLayerFilePayload[]> {
+  if (depth > 4) return [];
+  const children = await listDriveChildren(token, folderId);
+  const collected: RemoteLayerFilePayload[] = [];
+
+  for (const child of children) {
+    if (child.mimeType === 'application/vnd.google-apps.folder') {
+      const nested = await collectGeoJsonFromDriveLayers(
+        token,
+        child.id,
+        `${relativePrefix}/${child.name}`,
+        depth + 1
+      );
+      collected.push(...nested);
+    } else if (child.name.toLowerCase().endsWith('.geojson')) {
+      const raw = await downloadDriveFileText(token, child.id);
+      if (raw) {
+        collected.push({
+          fileName: child.name,
+          relativePath: `${relativePrefix}/${child.name}`,
+          raw,
+        });
+      }
+    }
+  }
+
+  return collected;
+}
+
+/**
+ * Downloads ONLY a single operation (`operation.json`, optional `roster.json`, and `layers/**\/*.geojson`)
+ * from Google Drive without modifying global `.horizon` config or sibling operations.
+ */
+export async function pullOperationFromGoogleDrive(params: {
+  operationId: string;
+  targetFolderId?: string;
+  operationFolderId?: string;
+}): Promise<{
+  ok: boolean;
+  operationId: string;
+  operationFolderId?: string;
+  manifest: OperationManifest | null;
+  roster: OperationRosterDocument | null;
+  layerFiles: RemoteLayerFilePayload[];
+  error?: string;
+  simulated?: boolean;
+}> {
+  const { operationId, targetFolderId, operationFolderId } = params;
+
+  if (!cachedAccessToken || cachedAccessToken === 'simulated-token-local') {
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      ok: true,
+      operationId,
+      operationFolderId: operationFolderId || `sim-op-${operationId}`,
+      manifest: createDefaultOperationManifest(operationId, operationId),
+      roster: null,
+      layerFiles: [],
       simulated: true,
     };
   }
 
   try {
     const token = cachedAccessToken;
-    const parentContainerId = targetFolderId ? parseDriveFolderId(targetFolderId) : 'root';
+    let resolvedOpFolderId = operationFolderId
+      ? parseDriveFolderId(operationFolderId)
+      : null;
 
-    // 1. Ensure the root .horizon folder exists in the selected target container
+    if (!resolvedOpFolderId) {
+      const parentContainerId = targetFolderId
+        ? parseDriveFolderId(targetFolderId)
+        : 'root';
+      const horizonId = await findDriveFolderByName(
+        token,
+        '.horizon',
+        parentContainerId
+      );
+      const opsId = horizonId
+        ? await findDriveFolderByName(token, 'operations', horizonId)
+        : await findDriveFolderByName(token, 'operations', parentContainerId);
+
+      if (opsId) {
+        resolvedOpFolderId = await findDriveFolderByName(
+          token,
+          operationId,
+          opsId
+        );
+      }
+    }
+
+    if (!resolvedOpFolderId) {
+      return {
+        ok: false,
+        operationId,
+        manifest: null,
+        roster: null,
+        layerFiles: [],
+        error: `Nie znaleziono folderu operacji "${operationId}" na Google Drive.`,
+      };
+    }
+
+    const children = await listDriveChildren(token, resolvedOpFolderId);
+    const opJsonItem = children.find((c) => c.name === 'operation.json');
+    const rosterJsonItem = children.find((c) => c.name === 'roster.json');
+    const layersDirItem = children.find(
+      (c) =>
+        c.name === 'layers' &&
+        c.mimeType === 'application/vnd.google-apps.folder'
+    );
+
+    let manifest: OperationManifest | null = null;
+    if (opJsonItem) {
+      const rawOp = await downloadDriveFileText(token, opJsonItem.id);
+      if (rawOp) {
+        try {
+          manifest = normalizeOperationManifest(
+            JSON.parse(rawOp),
+            operationId,
+            operationId
+          );
+        } catch {
+          manifest = null;
+        }
+      }
+    }
+
+    let roster: OperationRosterDocument | null = null;
+    if (rosterJsonItem) {
+      const rawRoster = await downloadDriveFileText(token, rosterJsonItem.id);
+      if (rawRoster) {
+        try {
+          roster =
+            normalizeOperationRoster(
+              JSON.parse(rawRoster),
+              manifest?.operationId ?? operationId
+            ) ?? null;
+        } catch {
+          roster = null;
+        }
+      }
+    }
+
+    const layerFiles = layersDirItem
+      ? await collectGeoJsonFromDriveLayers(token, layersDirItem.id, 'layers')
+      : [];
+
+    return {
+      ok: true,
+      operationId: manifest?.operationId ?? operationId,
+      operationFolderId: resolvedOpFolderId,
+      manifest,
+      roster,
+      layerFiles,
+      simulated: false,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      operationId,
+      manifest: null,
+      roster: null,
+      layerFiles: [],
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się pobrać plików operacji z Google Drive.',
+    };
+  }
+}
+
+async function ensureNestedFolderPath(
+  token: string,
+  rootFolderId: string,
+  folderSegments: string[],
+  folderCache: Record<string, string>
+): Promise<string> {
+  let currentParentId = rootFolderId;
+  let runningPath = '';
+  for (const dirName of folderSegments) {
+    if (!dirName) continue;
+    runningPath = runningPath ? `${runningPath}/${dirName}` : dirName;
+    if (!folderCache[runningPath]) {
+      folderCache[runningPath] = await findOrCreateDriveFolder(
+        token,
+        dirName,
+        currentParentId
+      );
+    }
+    currentParentId = folderCache[runningPath];
+  }
+  return currentParentId;
+}
+
+/**
+ * Uploads a single modified GeoJSON layer immediately (used by auto-sync on layer commit).
+ */
+export async function pushSingleLayerToGoogleDrive(params: {
+  operationId: string;
+  layerRelativePath: string; // e.g. "layers/zwiad/Tomek_Eagle-01_obserwacja.geojson"
+  content: string;
+  targetFolderId?: string;
+  operationFolderId?: string;
+}): Promise<{ ok: boolean; error?: string; simulated?: boolean }> {
+  const {
+    operationId,
+    layerRelativePath,
+    content,
+    targetFolderId,
+    operationFolderId,
+  } = params;
+
+  if (!cachedAccessToken || cachedAccessToken === 'simulated-token-local') {
+    await new Promise((r) => setTimeout(r, 250));
+    return { ok: true, simulated: true };
+  }
+
+  try {
+    const token = cachedAccessToken;
+    const cleanRel = layerRelativePath.replace(/^\/+/, '');
+    const parts = cleanRel.split('/').filter(Boolean);
+    const fileName = parts.pop();
+    if (!fileName) return { ok: false, error: 'Nieprawidłowa ścieżka warstwy.' };
+
+    let baseFolderId: string;
+    if (operationFolderId) {
+      baseFolderId = parseDriveFolderId(operationFolderId);
+    } else {
+      const parentContainerId = targetFolderId
+        ? parseDriveFolderId(targetFolderId)
+        : 'root';
+      const horizonRootId = await findOrCreateDriveFolder(
+        token,
+        '.horizon',
+        parentContainerId
+      );
+      const opsId = await findOrCreateDriveFolder(
+        token,
+        'operations',
+        horizonRootId
+      );
+      baseFolderId = await findOrCreateDriveFolder(token, operationId, opsId);
+    }
+
+    const folderCache: Record<string, string> = { '': baseFolderId };
+    const targetDirId = await ensureNestedFolderPath(
+      token,
+      baseFolderId,
+      parts,
+      folderCache
+    );
+    await uploadFileToFolder(token, fileName, content, targetDirId);
+    return { ok: true, simulated: false };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się wysłać pojedynczej warstwy na Google Drive.',
+    };
+  }
+}
+
+/**
+ * Synchronizes workspace files to Google Drive.
+ *
+ * Mode behavior:
+ * - `hq_create`: syncs full `.horizon/` workspace inside targetFolderId (or 'root').
+ * - `field_join`: pushes ONLY files listed in `allowedRelativePaths` (operator's own layers),
+ *   never touching `.horizon` root configs, `operation.json`, `roster.json`, or sibling operations.
+ */
+export async function syncWorkspaceToGoogleDrive(params: {
+  operationId: string;
+  files: Array<{ relativePath: string; content: string }>;
+  targetFolderId?: string;
+  operationFolderId?: string;
+  workspaceMode?: WorkspaceMode;
+  allowedRelativePaths?: string[];
+}): Promise<{ ok: boolean; count: number; error?: string; simulated?: boolean }> {
+  const {
+    operationId,
+    files,
+    targetFolderId,
+    operationFolderId,
+    workspaceMode = 'hq_create',
+    allowedRelativePaths,
+  } = params;
+
+  const filesToUpload =
+    workspaceMode === 'field_join'
+      ? files.filter((f) => {
+          if (!allowedRelativePaths) return false;
+          return allowedRelativePaths.includes(f.relativePath);
+        })
+      : files;
+
+  // If in simulated mode or token not real Google token
+  if (!cachedAccessToken || cachedAccessToken === 'simulated-token-local') {
+    await new Promise((r) => setTimeout(r, 600));
+    return {
+      ok: true,
+      count: filesToUpload.length,
+      simulated: true,
+    };
+  }
+
+  try {
+    const token = cachedAccessToken;
+    let syncedCount = 0;
+
+    if (workspaceMode === 'field_join' && operationFolderId) {
+      // Operator joined via direct operation folder (or already resolved op folderId)
+      const directOpFolderId = parseDriveFolderId(operationFolderId);
+      const opPrefix = `operations/${operationId}/`;
+      const folderCache: Record<string, string> = { '': directOpFolderId };
+
+      for (const file of filesToUpload) {
+        const innerRel = file.relativePath.startsWith(opPrefix)
+          ? file.relativePath.slice(opPrefix.length)
+          : file.relativePath;
+        const parts = innerRel.split('/').filter(Boolean);
+        const fileName = parts.pop();
+        if (!fileName) continue;
+
+        const targetDirId = await ensureNestedFolderPath(
+          token,
+          directOpFolderId,
+          parts,
+          folderCache
+        );
+        await uploadFileToFolder(token, fileName, file.content, targetDirId);
+        syncedCount++;
+      }
+
+      return { ok: true, count: syncedCount, simulated: false };
+    }
+
+    const parentContainerId = targetFolderId
+      ? parseDriveFolderId(targetFolderId)
+      : 'root';
+
+    // Ensure the root `.horizon` folder exists in the selected target container
     const horizonRootFolderId = await findOrCreateDriveFolder(
       token,
       '.horizon',
@@ -511,32 +1110,23 @@ export async function syncWorkspaceToGoogleDrive(params: {
       '': horizonRootFolderId,
     };
 
-    let syncedCount = 0;
+    for (const file of filesToUpload) {
+      const parts = file.relativePath.split('/').filter(Boolean);
+      const fileName = parts.pop();
+      if (!fileName) continue;
 
-    for (const file of files) {
-      const parts = file.relativePath.split('/');
-      const fileName = parts.pop()!;
-      const dirPath = parts.join('/');
-
-      // Ensure directory tree exists inside .horizon/
-      if (!folderCache[dirPath]) {
-        let currentParentId = horizonRootFolderId;
-        let runningPath = '';
-        for (const dirName of parts) {
-          runningPath = runningPath ? `${runningPath}/${dirName}` : dirName;
-          if (!folderCache[runningPath]) {
-            folderCache[runningPath] = await findOrCreateDriveFolder(
-              token,
-              dirName,
-              currentParentId
-            );
-          }
-          currentParentId = folderCache[runningPath];
-        }
-      }
-
-      const targetFolderIdForFile = folderCache[dirPath] || horizonRootFolderId;
-      await uploadFileToFolder(token, fileName, file.content, targetFolderIdForFile);
+      const targetFolderIdForFile = await ensureNestedFolderPath(
+        token,
+        horizonRootFolderId,
+        parts,
+        folderCache
+      );
+      await uploadFileToFolder(
+        token,
+        fileName,
+        file.content,
+        targetFolderIdForFile
+      );
       syncedCount++;
     }
 

@@ -29,7 +29,11 @@ import {
 import { simulatedHubAdapter } from '@/lib/adapters/simulatedHubAdapter';
 import { messageTransportRegistry } from '@/lib/adapters/messageTransportAdapters';
 import { compactRadioAdapter } from '@/lib/adapters/compactRadioAdapter';
-import { syncWorkspaceToGoogleDrive } from '@/lib/adapters/googleDriveSyncAdapter';
+import {
+  pullOperationFromGoogleDrive,
+  pushSingleLayerToGoogleDrive,
+  syncWorkspaceToGoogleDrive,
+} from '@/lib/adapters/googleDriveSyncAdapter';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
 import {
   computeLineOfSightProfile,
@@ -58,7 +62,11 @@ import {
   resolveLayerRelativePath,
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
-import { createDefaultStateBundle } from '@/lib/seed/defaultScenario';
+import { mergePulledOperationIntoBundle, type PulledOperationPayload } from '@/lib/operation/syncMerge';
+import {
+  createCleanHqOperationBundle,
+  createDefaultStateBundle,
+} from '@/lib/seed/defaultScenario';
 import {
   buildVirtualWorkspaceTree,
   collectWorkspaceDirectoryPaths,
@@ -72,6 +80,7 @@ import type {
   MapObject,
   ObjectLifecycleEvent,
   OperationManifest,
+  OperationRosterDocument,
   ReportPriority,
   SyncConfigState,
   SyncQueueItem,
@@ -90,6 +99,7 @@ import { ReportsPanel } from './ReportsPanel';
 import { SyncDataPanel } from './SyncDataPanel';
 import { WorkspaceTreePanel } from './WorkspaceTreePanel';
 import { OperationManifestModal } from './OperationManifestModal';
+import { OperationModeModal } from './OperationModeModal';
 import { ChangelogModal } from './ChangelogModal';
 import { SyncConfigModal } from './SyncConfigModal';
 import { SyncStatusBadge } from './SyncStatusBadge';
@@ -131,9 +141,12 @@ export function WorkspaceShell() {
   const [movingObjectId, setMovingObjectId] = useState<string | null>(null);
   const [showInactiveObjects, setShowInactiveObjects] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [modeModalOpen, setModeModalOpen] = useState(false);
   const [syncConfig, setSyncConfig] = useState<SyncConfigState>({
     backend: 'google_drive',
     googleDriveConnected: false,
+    autoSyncOnCommit: false,
+    periodicSyncIntervalMin: 0,
     nasEndpoint: '',
     status: 'synced',
     lastSyncedAt: new Date().toISOString(),
@@ -199,6 +212,7 @@ export function WorkspaceShell() {
 
   const viewshedAbortRef = useRef<AbortController | null>(null);
   const diskHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
+  const syncInFlightRef = useRef(false);
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -207,7 +221,15 @@ export function WorkspaceShell() {
       if (!active) return;
       if (saved) {
         setBundle(saved);
+        if (saved.syncConfig) {
+          setSyncConfig(saved.syncConfig);
+        }
         simulatedHubAdapter.setOnlineMode(saved.networkMode === 'online_hub');
+        if (saved.modeSelected === false) {
+          setModeModalOpen(true);
+        }
+      } else {
+        setModeModalOpen(true);
       }
       setHydrated(true);
     });
@@ -337,12 +359,18 @@ export function WorkspaceShell() {
 
   const handleUpdateOperatorIdentity = useCallback(
     (patch: { uid: string; displayName: string; opTeamId: string }) => {
-      const cleanUid = normalizeUserId(patch.uid, bundle.operatorIdentity.uid);
-      const cleanName = patch.displayName.trim();
       const targetOpTeam = resolveOperatorOpTeam(
         bundle.operationManifest,
         patch.opTeamId
       );
+
+      // Single-use identity lock: after creating or editing a layer, uid and displayName cannot change
+      const cleanUid = bundle.identityLocked
+        ? bundle.operatorIdentity.uid
+        : normalizeUserId(patch.uid, bundle.operatorIdentity.uid);
+      const cleanName = bundle.identityLocked
+        ? bundle.operatorIdentity.displayName
+        : patch.displayName.trim();
 
       if (editingLayerId) {
         const editingLayer = bundle.layers.find((l) => l.id === editingLayerId);
@@ -369,15 +397,17 @@ export function WorkspaceShell() {
       }));
     },
     [
+      bundle.identityLocked,
       bundle.layers,
       bundle.operationManifest,
+      bundle.operatorIdentity.displayName,
       bundle.operatorIdentity.uid,
       editingLayerId,
     ]
   );
 
   const handleUpdateOperationManifest = useCallback(
-    (nextManifest: OperationManifest) => {
+    (nextManifest: OperationManifest, nextRoster?: OperationRosterDocument) => {
       setBundle((prev) => {
         const resolvedOpTeam = resolveOperatorOpTeam(
           nextManifest,
@@ -406,6 +436,7 @@ export function WorkspaceShell() {
           operationId: nextManifest.operationId,
           operationName: nextManifest.name,
           operationManifest: nextManifest,
+          ...(nextRoster !== undefined ? { operationRoster: nextRoster } : {}),
           operatorIdentity: {
             ...prev.operatorIdentity,
             opTeamId: resolvedOpTeam.id,
@@ -589,193 +620,259 @@ export function WorkspaceShell() {
     const draftSnapshot = draftLayerObjects;
     const commitAt = new Date().toISOString();
 
-    setBundle((prev) => {
-      const targetLayer = prev.layers.find((l) => l.id === targetLayerId);
-      if (!targetLayer) return prev;
+      let autoPushJob: {
+        operationId: string;
+        layerId: string;
+        layerRelativePath: string;
+        content: string;
+        contentHash: string;
+      } | null = null;
 
-      const identity = prev.operatorIdentity;
-      const authorDisplayName = resolveOperatorDisplayName(identity);
-      const committedLayerObjs = prev.objects.filter(
-        (o) => o.layerId === targetLayerId
-      );
-      const committedMap = new Map(committedLayerObjs.map((o) => [o.id, o]));
-      const draftIds = new Set(draftSnapshot.map((o) => o.id));
+      setBundle((prev) => {
+        const targetLayer = prev.layers.find((l) => l.id === targetLayerId);
+        if (!targetLayer) return prev;
 
-      let anyChanges = false;
-      const newQueueItems: SyncQueueItem[] = [];
+        const identity = prev.operatorIdentity;
+        const authorDisplayName = resolveOperatorDisplayName(identity);
+        const committedLayerObjs = prev.objects.filter(
+          (o) => o.layerId === targetLayerId
+        );
+        const committedMap = new Map(committedLayerObjs.map((o) => [o.id, o]));
+        const draftIds = new Set(draftSnapshot.map((o) => o.id));
 
-      const committedResultLayerObjs: MapObject[] = draftSnapshot.map((draftObj) => {
-        const prevObj = committedMap.get(draftObj.id);
-        if (!prevObj) {
+        let anyChanges = false;
+        const newQueueItems: SyncQueueItem[] = [];
+
+        const committedResultLayerObjs: MapObject[] = draftSnapshot.map((draftObj) => {
+          const prevObj = committedMap.get(draftObj.id);
+          if (!prevObj) {
+            anyChanges = true;
+            const createdEvent: ObjectLifecycleEvent = {
+              action: 'created',
+              at: commitAt,
+              byUid: identity.uid,
+              byName: authorDisplayName,
+              coordinates: [draftObj.lon, draftObj.lat],
+            };
+            const compact = compactRadioAdapter.encodeObject({
+              ...draftObj,
+              createdAt: commitAt,
+              updatedAt: commitAt,
+            });
+            const { queueItem, syncStatus } = enqueueOrSync(
+              'object_upsert',
+              draftObj.id,
+              prev.activeChannel,
+              `${draftObj.name} (${draftObj.lat.toFixed(4)}, ${draftObj.lon.toFixed(4)})`,
+              compact.json,
+              commitAt
+            );
+            newQueueItems.push(queueItem);
+            return {
+              ...draftObj,
+              authorId: identity.uid,
+              authorName: authorDisplayName,
+              createdAt: commitAt,
+              updatedAt: commitAt,
+              movedAt: [],
+              deactivatedAt: draftObj.status === 'inactive' ? [commitAt] : [],
+              lifecycleLog: [createdEvent],
+              syncStatus,
+            };
+          }
+
+          const coordsChanged =
+            Math.abs(prevObj.lat - draftObj.lat) > 1e-6 ||
+            Math.abs(prevObj.lon - draftObj.lon) > 1e-6;
+          const statusChanged = prevObj.status !== draftObj.status;
+          const metaChanged =
+            prevObj.name !== draftObj.name ||
+            prevObj.kind !== draftObj.kind ||
+            prevObj.heightOffsetM !== draftObj.heightOffsetM ||
+            prevObj.notesMd !== draftObj.notesMd;
+
+          if (!coordsChanged && !statusChanged && !metaChanged) {
+            return prevObj;
+          }
+
           anyChanges = true;
-          const createdEvent: ObjectLifecycleEvent = {
-            action: 'created',
-            at: commitAt,
-            byUid: identity.uid,
-            byName: authorDisplayName,
-            coordinates: [draftObj.lon, draftObj.lat],
-          };
-          const compact = compactRadioAdapter.encodeObject({
+          const appendedEvents: ObjectLifecycleEvent[] = [];
+          if (coordsChanged) {
+            appendedEvents.push({
+              action: 'moved',
+              at: commitAt,
+              byUid: identity.uid,
+              byName: authorDisplayName,
+              coordinates: [draftObj.lon, draftObj.lat],
+            });
+          }
+          if (statusChanged) {
+            appendedEvents.push({
+              action: draftObj.status === 'inactive' ? 'deactivated' : 'reactivated',
+              at: commitAt,
+              byUid: identity.uid,
+              byName: authorDisplayName,
+            });
+          }
+          if (metaChanged && !coordsChanged && !statusChanged) {
+            appendedEvents.push({
+              action: 'edited',
+              at: commitAt,
+              byUid: identity.uid,
+              byName: authorDisplayName,
+            });
+          }
+
+          const nextMovedAt = coordsChanged
+            ? [...prevObj.movedAt, commitAt]
+            : prevObj.movedAt;
+          const nextDeactivatedAt =
+            statusChanged && draftObj.status === 'inactive'
+              ? [...prevObj.deactivatedAt, commitAt]
+              : prevObj.deactivatedAt;
+
+          const nextObjBase: MapObject = {
             ...draftObj,
-            createdAt: commitAt,
             updatedAt: commitAt,
-          });
+            movedAt: nextMovedAt,
+            deactivatedAt: nextDeactivatedAt,
+            lifecycleLog: [...prevObj.lifecycleLog, ...appendedEvents],
+          };
+
+          const compact = compactRadioAdapter.encodeObject(nextObjBase);
           const { queueItem, syncStatus } = enqueueOrSync(
             'object_upsert',
-            draftObj.id,
+            nextObjBase.id,
             prev.activeChannel,
-            `${draftObj.name} (${draftObj.lat.toFixed(4)}, ${draftObj.lon.toFixed(4)})`,
+            `${nextObjBase.name} (${nextObjBase.lat.toFixed(4)}, ${nextObjBase.lon.toFixed(4)})`,
             compact.json,
             commitAt
           );
           newQueueItems.push(queueItem);
+
           return {
-            ...draftObj,
-            authorId: identity.uid,
-            authorName: authorDisplayName,
-            createdAt: commitAt,
-            updatedAt: commitAt,
-            movedAt: [],
-            deactivatedAt: draftObj.status === 'inactive' ? [commitAt] : [],
-            lifecycleLog: [createdEvent],
+            ...nextObjBase,
             syncStatus,
+          };
+        });
+
+        // Handle permanently deleted objects from draft
+        for (const oldObj of committedLayerObjs) {
+          if (!draftIds.has(oldObj.id)) {
+            anyChanges = true;
+            const { queueItem } = enqueueOrSync(
+              'object_delete',
+              oldObj.id,
+              prev.activeChannel,
+              oldObj.name,
+              JSON.stringify({ t: 'del', id: oldObj.id }),
+              commitAt
+            );
+            newQueueItems.push(queueItem);
+          }
+        }
+
+        const otherObjects = prev.objects.filter((o) => o.layerId !== targetLayerId);
+        const nextObjects = [...committedResultLayerObjs, ...otherObjects];
+
+        const nextAuthor =
+          targetLayer.author.uid === identity.uid
+            ? toLayerAuthorSignature(identity)
+            : targetLayer.author;
+
+        let committedUpdatedLayer: VectorLayer | null = null;
+        const updatedLayers = prev.layers.map((layer) => {
+          if (layer.id !== targetLayerId) return layer;
+          const nextLayerMeta = {
+            ...layer,
+            author: nextAuthor,
+          };
+          const nextHash = computeLayerContentHash(nextLayerMeta, nextObjects);
+          committedUpdatedLayer = {
+            ...nextLayerMeta,
+            locked: true,
+            revision: anyChanges ? layer.revision + 1 : layer.revision,
+            contentHash: nextHash,
+            updatedAt: anyChanges ? commitAt : layer.updatedAt,
+          };
+          return committedUpdatedLayer;
+        });
+
+        const activeCfg = prev.syncConfig ?? syncConfig;
+        if (
+          anyChanges &&
+          committedUpdatedLayer &&
+          activeCfg.autoSyncOnCommit &&
+          prev.networkMode === 'online_hub' &&
+          activeCfg.backend === 'google_drive' &&
+          activeCfg.googleDriveConnected
+        ) {
+          const relPath = resolveLayerRelativePath(
+            committedUpdatedLayer,
+            prev.operationManifest
+          );
+          autoPushJob = {
+            operationId: prev.operationId,
+            layerId: targetLayerId,
+            layerRelativePath: relPath,
+            content: serializeLayerGeoJson(committedUpdatedLayer, nextObjects),
+            contentHash: (committedUpdatedLayer as VectorLayer).contentHash,
           };
         }
 
-        const coordsChanged =
-          Math.abs(prevObj.lat - draftObj.lat) > 1e-6 ||
-          Math.abs(prevObj.lon - draftObj.lon) > 1e-6;
-        const statusChanged = prevObj.status !== draftObj.status;
-        const metaChanged =
-          prevObj.name !== draftObj.name ||
-          prevObj.kind !== draftObj.kind ||
-          prevObj.heightOffsetM !== draftObj.heightOffsetM ||
-          prevObj.notesMd !== draftObj.notesMd;
-
-        if (!coordsChanged && !statusChanged && !metaChanged) {
-          return prevObj;
-        }
-
-        anyChanges = true;
-        const appendedEvents: ObjectLifecycleEvent[] = [];
-        if (coordsChanged) {
-          appendedEvents.push({
-            action: 'moved',
-            at: commitAt,
-            byUid: identity.uid,
-            byName: authorDisplayName,
-            coordinates: [draftObj.lon, draftObj.lat],
-          });
-        }
-        if (statusChanged) {
-          appendedEvents.push({
-            action: draftObj.status === 'inactive' ? 'deactivated' : 'reactivated',
-            at: commitAt,
-            byUid: identity.uid,
-            byName: authorDisplayName,
-          });
-        }
-        if (metaChanged && !coordsChanged && !statusChanged) {
-          appendedEvents.push({
-            action: 'edited',
-            at: commitAt,
-            byUid: identity.uid,
-            byName: authorDisplayName,
-          });
-        }
-
-        const nextMovedAt = coordsChanged
-          ? [...prevObj.movedAt, commitAt]
-          : prevObj.movedAt;
-        const nextDeactivatedAt =
-          statusChanged && draftObj.status === 'inactive'
-            ? [...prevObj.deactivatedAt, commitAt]
-            : prevObj.deactivatedAt;
-
-        const nextObjBase: MapObject = {
-          ...draftObj,
-          updatedAt: commitAt,
-          movedAt: nextMovedAt,
-          deactivatedAt: nextDeactivatedAt,
-          lifecycleLog: [...prevObj.lifecycleLog, ...appendedEvents],
-        };
-
-        const compact = compactRadioAdapter.encodeObject(nextObjBase);
-        const { queueItem, syncStatus } = enqueueOrSync(
-          'object_upsert',
-          nextObjBase.id,
-          prev.activeChannel,
-          `${nextObjBase.name} (${nextObjBase.lat.toFixed(4)}, ${nextObjBase.lon.toFixed(4)})`,
-          compact.json,
-          commitAt
-        );
-        newQueueItems.push(queueItem);
-
         return {
-          ...nextObjBase,
-          syncStatus,
+          ...prev,
+          identityLocked: true,
+          layers: updatedLayers,
+          objects: nextObjects,
+          outbox:
+            newQueueItems.length > 0
+              ? [...newQueueItems, ...prev.outbox]
+              : prev.outbox,
         };
       });
 
-      // Handle permanently deleted objects from draft
-      for (const oldObj of committedLayerObjs) {
-        if (!draftIds.has(oldObj.id)) {
-          anyChanges = true;
-          const { queueItem } = enqueueOrSync(
-            'object_delete',
-            oldObj.id,
-            prev.activeChannel,
-            oldObj.name,
-            JSON.stringify({ t: 'del', id: oldObj.id }),
-            commitAt
-          );
-          newQueueItems.push(queueItem);
-        }
+      setEditingLayerId(null);
+      setDraftLayerObjects(null);
+      setMovingObjectId(null);
+      setDraftObjectCoords(null);
+      setPickMode((prev) =>
+        prev === 'pick_object' || prev === 'move_object' ? 'idle' : prev
+      );
+
+      // Immediate single-layer auto-sync if enabled
+      if (autoPushJob) {
+        const job = autoPushJob as {
+          operationId: string;
+          layerId: string;
+          layerRelativePath: string;
+          content: string;
+          contentHash: string;
+        };
+        const activeCfg = bundle.syncConfig ?? syncConfig;
+        pushSingleLayerToGoogleDrive({
+          operationId: job.operationId,
+          layerRelativePath: job.layerRelativePath,
+          content: job.content,
+          targetFolderId: activeCfg.googleDriveFolderId,
+          operationFolderId: activeCfg.googleDriveOperationFolderId,
+        }).then((res) => {
+          if (res.ok) {
+            setBundle((prev) => ({
+              ...prev,
+              layers: prev.layers.map((l) =>
+                l.id === job.layerId ? { ...l, lastSyncedHash: job.contentHash } : l
+              ),
+              syncConfig: {
+                ...(prev.syncConfig ?? syncConfig),
+                status: 'synced',
+                lastSyncedAt: new Date().toISOString(),
+              },
+            }));
+          }
+        });
       }
-
-      const otherObjects = prev.objects.filter((o) => o.layerId !== targetLayerId);
-      const nextObjects = [...committedResultLayerObjs, ...otherObjects];
-
-      const nextAuthor =
-        targetLayer.author.uid === identity.uid
-          ? toLayerAuthorSignature(identity)
-          : targetLayer.author;
-
-      const updatedLayers = prev.layers.map((layer) => {
-        if (layer.id !== targetLayerId) return layer;
-        const nextLayerMeta = {
-          ...layer,
-          author: nextAuthor,
-        };
-        const nextHash = computeLayerContentHash(nextLayerMeta, nextObjects);
-        return {
-          ...nextLayerMeta,
-          locked: true,
-          revision: anyChanges ? layer.revision + 1 : layer.revision,
-          contentHash: nextHash,
-          updatedAt: anyChanges ? commitAt : layer.updatedAt,
-        };
-      });
-
-      return {
-        ...prev,
-        layers: updatedLayers,
-        objects: nextObjects,
-        outbox:
-          newQueueItems.length > 0
-            ? [...newQueueItems, ...prev.outbox]
-            : prev.outbox,
-      };
-    });
-
-    setEditingLayerId(null);
-    setDraftLayerObjects(null);
-    setMovingObjectId(null);
-    setDraftObjectCoords(null);
-    setPickMode((prev) =>
-      prev === 'pick_object' || prev === 'move_object' ? 'idle' : prev
-    );
-  }, [draftLayerObjects, editingLayerId, enqueueOrSync]);
+    }, [bundle.syncConfig, draftLayerObjects, editingLayerId, enqueueOrSync, syncConfig]);
 
   const handleSaveObject = useCallback(
     (
@@ -966,6 +1063,7 @@ export function WorkspaceShell() {
         };
         return {
           ...prev,
+          identityLocked: true,
           activeLayerId: id,
           layers: [...prev.layers, nextLayer],
         };
@@ -1163,41 +1261,260 @@ export function WorkspaceShell() {
   const handleSyncWorkspaceToBackend = useCallback(async (): Promise<{
     ok: boolean;
     count: number;
+    pulledCount?: number;
     error?: string;
   }> => {
+    if (syncInFlightRef.current) {
+      return { ok: true, count: 0 };
+    }
+    syncInFlightRef.current = true;
     try {
-      const files = flattenWorkspaceFiles(virtualWorkspaceRoot).map(
+      const activeSyncConfig = bundle.syncConfig ?? syncConfig;
+      const workspaceMode = bundle.workspaceMode ?? 'hq_create';
+      let pulledCount = 0;
+      let latestBundle = bundle;
+
+      // 1. Bidirectional Pull step: fetch updates from Google Drive operation folder safely
+      if (activeSyncConfig.googleDriveConnected) {
+        const pullRes = await pullOperationFromGoogleDrive({
+          operationId: bundle.operationId,
+          targetFolderId: activeSyncConfig.googleDriveFolderId,
+          operationFolderId: activeSyncConfig.googleDriveOperationFolderId,
+        });
+        if (
+          pullRes.ok &&
+          (pullRes.layerFiles.length > 0 || pullRes.manifest || pullRes.roster)
+        ) {
+          const merged = mergePulledOperationIntoBundle({
+            prev: bundle,
+            pulled: {
+              operationId: pullRes.operationId,
+              manifest: pullRes.manifest,
+              roster: pullRes.roster,
+              layerFiles: pullRes.layerFiles,
+            },
+            editingLayerId,
+            replaceOperation: false,
+          });
+          pulledCount = merged.updatedCount;
+          latestBundle = merged.nextBundle;
+        }
+      }
+
+      // 2. Build files from latest merged state
+      const latestTree = buildVirtualWorkspaceTree({
+        bundle: latestBundle,
+        uiLayout,
+        theme,
+        fontPreset,
+        locale,
+        viewshedResult,
+        connectedFolderName,
+        lastDiskSyncAt,
+        editingLayerId,
+      });
+      const files = flattenWorkspaceFiles(latestTree).map(
         ({ relativePath, content }) => ({ relativePath, content })
       );
-      const activeSyncConfig = bundle.syncConfig ?? syncConfig;
+
+      // In field_join mode, restrict Push strictly to operator's own editable layers
+      const allowedRelativePaths =
+        workspaceMode === 'field_join'
+          ? latestBundle.layers
+              .filter(
+                (layer) =>
+                  !layer.immutable &&
+                  layer.author.uid === latestBundle.operatorIdentity.uid
+              )
+              .map(
+                (layer) =>
+                  `operations/${latestBundle.operationId}/${resolveLayerRelativePath(
+                    layer,
+                    latestBundle.operationManifest
+                  )}`
+              )
+          : undefined;
+
       const res = await syncWorkspaceToGoogleDrive({
-        operationId: bundle.operationId,
+        operationId: latestBundle.operationId,
         files,
         targetFolderId: activeSyncConfig.googleDriveFolderId,
+        operationFolderId: activeSyncConfig.googleDriveOperationFolderId,
+        workspaceMode,
+        allowedRelativePaths,
       });
+
       if (res.ok) {
-        setBundle((prev) => ({
-          ...prev,
+        const syncedSet = allowedRelativePaths ? new Set(allowedRelativePaths) : null;
+        setBundle({
+          ...latestBundle,
           syncConfig: {
-            ...(prev.syncConfig ?? syncConfig),
+            ...activeSyncConfig,
             status: 'synced',
             lastSyncedAt: new Date().toISOString(),
           },
-          layers: prev.layers.map((layer) => ({
-            ...layer,
-            lastSyncedHash: layer.contentHash,
-          })),
-        }));
+          layers: latestBundle.layers.map((layer) => {
+            const fullRel = `operations/${latestBundle.operationId}/${resolveLayerRelativePath(
+              layer,
+              latestBundle.operationManifest
+            )}`;
+            if (!syncedSet || syncedSet.has(fullRel)) {
+              return { ...layer, lastSyncedHash: layer.contentHash };
+            }
+            return layer;
+          }),
+        });
+      } else if (pulledCount > 0) {
+        setBundle(latestBundle);
       }
-      return res;
+
+      return { ...res, pulledCount };
     } catch (err) {
       return {
         ok: false,
         count: 0,
         error: err instanceof Error ? err.message : 'Błąd synchronizacji',
       };
+    } finally {
+      syncInFlightRef.current = false;
     }
-  }, [virtualWorkspaceRoot, bundle.operationId, bundle.syncConfig, syncConfig]);
+  }, [
+    bundle,
+    connectedFolderName,
+    editingLayerId,
+    fontPreset,
+    lastDiskSyncAt,
+    locale,
+    syncConfig,
+    theme,
+    uiLayout,
+    viewshedResult,
+  ]);
+
+  // Periodic background synchronization timer (1 min / 5 min / 10 min)
+  const periodicMinutes = (bundle.syncConfig ?? syncConfig).periodicSyncIntervalMin ?? 0;
+  const activeBackend = (bundle.syncConfig ?? syncConfig).backend;
+  const isGoogleConnected = (bundle.syncConfig ?? syncConfig).googleDriveConnected;
+  useEffect(() => {
+    if (
+      !hydrated ||
+      periodicMinutes === 0 ||
+      bundle.networkMode !== 'online_hub' ||
+      activeBackend !== 'google_drive' ||
+      !isGoogleConnected
+    ) {
+      return;
+    }
+    const intervalMs = periodicMinutes * 60_000;
+    const timer = window.setInterval(() => {
+      handleSyncWorkspaceToBackend();
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [
+    activeBackend,
+    bundle.networkMode,
+    handleSyncWorkspaceToBackend,
+    hydrated,
+    isGoogleConnected,
+    periodicMinutes,
+  ]);
+
+  const handleCreateHqOperation = useCallback(
+    (params: { operationId: string; operationName: string; cleanStart: boolean }) => {
+      setEditingLayerId(null);
+      setDraftLayerObjects(null);
+      setMovingObjectId(null);
+      setDraftObjectCoords(null);
+      setPickMode('idle');
+
+      setBundle((prev) => {
+        if (params.cleanStart) {
+          return createCleanHqOperationBundle({
+            operationId: params.operationId,
+            operationName: params.operationName,
+            prevBundle: prev,
+          });
+        }
+        return {
+          ...prev,
+          workspaceMode: 'hq_create',
+          modeSelected: true,
+          identityLocked: false,
+          operationId: params.operationId,
+          operationName: params.operationName,
+          operationManifest: {
+            ...prev.operationManifest,
+            operationId: params.operationId,
+            name: params.operationName,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const handleJoinFieldOperation = useCallback(
+    (params: {
+      pulled: PulledOperationPayload;
+      operationFolderId?: string;
+      targetFolderId?: string;
+      targetFolderName?: string;
+      googleUserEmail?: string;
+      userId: string;
+      callsign: string;
+      opTeamId: string;
+    }) => {
+      setEditingLayerId(null);
+      setDraftLayerObjects(null);
+      setMovingObjectId(null);
+      setDraftObjectCoords(null);
+      setPickMode('idle');
+      setViewshedResult(null);
+      setLosProfile(null);
+
+      const nowSynced = new Date().toISOString();
+      const nextCfg: SyncConfigState = {
+        ...(bundle.syncConfig ?? syncConfig),
+        backend: 'google_drive',
+        googleDriveConnected: true,
+        googleDriveUserEmail:
+          params.googleUserEmail ?? (bundle.syncConfig ?? syncConfig).googleDriveUserEmail,
+        googleDriveFolderId: params.targetFolderId,
+        googleDriveFolderName: params.targetFolderName,
+        googleDriveOperationFolderId: params.operationFolderId,
+        status: 'synced',
+        lastSyncedAt: nowSynced,
+      };
+      setSyncConfig(nextCfg);
+
+      setBundle((prev) => {
+        const merged = mergePulledOperationIntoBundle({
+          prev,
+          pulled: params.pulled,
+          editingLayerId: null,
+          replaceOperation: true,
+        });
+
+        return {
+          ...merged.nextBundle,
+          workspaceMode: 'field_join',
+          modeSelected: true,
+          identityLocked: false,
+          operatorIdentity: {
+            ...prev.operatorIdentity,
+            uid: params.userId,
+            displayName: params.callsign,
+            opTeamId: params.opTeamId,
+            identityMode: params.pulled.roster
+              ? 'drive_directory_matched'
+              : prev.operatorIdentity.identityMode,
+          },
+          syncConfig: nextCfg,
+        };
+      });
+    },
+    [bundle.syncConfig, syncConfig]
+  );
 
   const handleLoadLayersFromDisk = useCallback(async (): Promise<{
     ok: boolean;
@@ -1463,6 +1780,7 @@ export function WorkspaceShell() {
       lon: fresh.visibilityConfig.observerLon,
       ts: Date.now(),
     });
+    setModeModalOpen(true);
   }, []);
 
   const handleSelectPanelFromRail = useCallback((panelId: SidebarPanelId) => {
@@ -1595,12 +1913,16 @@ export function WorkspaceShell() {
         networkMode={bundle.networkMode}
         onToggleNetworkMode={handleToggleNetworkMode}
         pendingQueueCount={pendingQueueCount}
+        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+        operationName={bundle.operationName}
+        identityLocked={Boolean(bundle.identityLocked)}
         operatorIdentity={bundle.operatorIdentity}
         operationManifest={bundle.operationManifest}
         onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
         onExportJson={handleExportJson}
         onOpenChangelog={() => setChangelogOpen(true)}
         onOpenSyncModal={() => setSyncModalOpen(true)}
+        onOpenModeModal={() => setModeModalOpen(true)}
       />
 
       <main className="flex-1 min-h-0 flex flex-row">
@@ -1677,6 +1999,7 @@ export function WorkspaceShell() {
               <SyncStatusBadge
                 syncConfig={bundle.syncConfig ?? syncConfig}
                 networkMode={bundle.networkMode}
+                workspaceMode={bundle.workspaceMode ?? 'hq_create'}
                 onOpenSyncModal={() => setSyncModalOpen(true)}
               />
               <MapViewport
@@ -1741,13 +2064,31 @@ export function WorkspaceShell() {
       <OperationManifestModal
         open={hqModalOpen}
         manifest={bundle.operationManifest}
+        roster={bundle.operationRoster}
         onClose={() => setHqModalOpen(false)}
         onSaveManifest={handleUpdateOperationManifest}
+      />
+      <OperationModeModal
+        open={modeModalOpen}
+        currentMode={bundle.workspaceMode ?? 'hq_create'}
+        currentOperationName={bundle.operationName}
+        currentUserId={bundle.operatorIdentity.uid}
+        currentCallsign={bundle.operatorIdentity.displayName}
+        syncConfig={bundle.syncConfig ?? syncConfig}
+        onClose={() => {
+          setModeModalOpen(false);
+          if (!bundle.modeSelected) {
+            setBundle((prev) => ({ ...prev, modeSelected: true }));
+          }
+        }}
+        onCreateHqOperation={handleCreateHqOperation}
+        onJoinFieldOperation={handleJoinFieldOperation}
       />
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       <SyncConfigModal
         open={syncModalOpen}
         syncConfig={bundle.syncConfig ?? syncConfig}
+        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
         onClose={() => setSyncModalOpen(false)}
         onSaveSyncConfig={(nextConfig) => {
           setSyncConfig(nextConfig);
