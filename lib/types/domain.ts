@@ -245,6 +245,17 @@ export interface ChannelConfig {
   endpointHint: string;
 }
 
+export type SyncBackendType = 'google_drive' | 'nas_ip' | 'local_offline';
+
+export interface SyncConfigState {
+  backend: SyncBackendType;
+  googleDriveConnected: boolean;
+  googleDriveUserEmail?: string;
+  nasEndpoint: string;
+  status: 'idle' | 'syncing' | 'synced' | 'error';
+  lastSyncedAt?: string;
+}
+
 export interface AppStateBundle {
   schemaVersion: '1.0';
   appVersion: string;
@@ -257,6 +268,7 @@ export interface AppStateBundle {
   activeOperatorId: string;
   operatorIdentity: OperatorIdentity;
   networkMode: 'online_hub' | 'offgrid';
+  syncConfig?: SyncConfigState;
   activeChannel: DeliveryChannel;
   channelConfigs: ChannelConfig[];
   operators: OperatorProfile[];

@@ -5,9 +5,57 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.7.2';
+export const APP_VERSION = '0.8.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.8.0',
+    date: '2026-12-01',
+    summaryPl:
+      'Wdrożono pełną integrację synchronizacji z Google Drive pod wdrożenie na Vercel z wykorzystaniem zmiennej środowiskowej NEXT_PUBLIC_GOOGLE_CLIENT_ID (bez pól do wpisywania kluczy w UI), z obsługą biblioteki Google Identity Services (GIS), automatycznym tworzeniem struktury folderów misji (Horizon-<id>/layers/, media/, operation.json) oraz bezpiecznym trybem symulacji.',
+    summaryEn:
+      'Implemented full Google Drive client-side synchronization for Vercel production deployment powered by NEXT_PUBLIC_GOOGLE_CLIENT_ID environment variable (no key inputs in UI), with Google Identity Services (GIS) token client popup, automated mission folder tree creation (Horizon-<id>/layers/, media/, operation.json), and safe fallback simulation.',
+  },
+  {
+    version: '0.7.7',
+    date: '2026-12-01',
+    summaryPl:
+      'Naprawiono błąd bundlera Next.js (__webpack_modules__ / React Client Manifest) poprzez dynamiczny import biblioteki JSZip na żądanie (on-demand) w module eksportu ZIP oraz zrestartowano proces serwera deweloperskiego.',
+    summaryEn:
+      'Fixed Next.js bundler error (__webpack_modules__ / React Client Manifest) by dynamically importing JSZip on-demand in the ZIP export adapter and restarting the dev server.',
+  },
+  {
+    version: '0.7.6',
+    date: '2026-12-01',
+    summaryPl:
+      'Dodano funkcję pobierania całego środowiska misji jako archiwum ZIP (`download.zip`) w panelu Drzewa Przestrzeni za pomocą biblioteki JSZip, co umożliwia łatwy eksport i zapis danych na pendrive lub dysk w każdej przeglądarce (w tym Brave i Firefox) niezależnie od ograniczeń iframe.',
+    summaryEn:
+      'Added mission workspace ZIP archive download (`download.zip`) in Workspace Tree panel using JSZip, enabling effortless export and backup to disk or pendrive in any browser (including Brave and Firefox) regardless of iframe restrictions.',
+  },
+  {
+    version: '0.7.5',
+    date: '2026-12-01',
+    summaryPl:
+      'Wdrożono prototyp Fazy B synchronizacji środowiska operacji: przycisk magazynu i Google Drive w pasku górnym (na lewo od trybu offgrid), pływający wskaźnik statusu synchronizacji nad mapą (SyncStatusBadge) oraz moduł konfiguracyjny z obsługą Google Drive (OAuth / Cloud), lokalnej sieci NAS (po IP) i pamięci lokalnej (Offline / Pendrive).',
+    summaryEn:
+      'Implemented Phase B operational environment sync prototype: storage and Google Drive button in top header (left of offgrid toggle), floating map sync status badge (SyncStatusBadge), and sync configuration modal supporting Google Drive (OAuth / Cloud), Local Network NAS (by IP), and Local Storage (Offline / Pendrive).',
+  },
+  {
+    version: '0.7.4',
+    date: '2026-12-01',
+    summaryPl:
+      'Zaktualizowano backlog.md o koncepcję dynamicznego wczytywania całego repozytorium misji zdefiniowanego w manifeście operation.json (Git, GitHub ZIP lub Google Drive).',
+    summaryEn:
+      'Updated backlog.md with the concept of loading an entire mission repository defined in the operation.json manifest (Git, GitHub ZIP, or Google Drive).',
+  },
+  {
+    version: '0.7.3',
+    date: '2026-12-01',
+    summaryPl:
+      'Zautomatyzowano generowanie ścieżek folderów zespołów operacyjnych w module konfiguracji struktur HQ (operation.json) – foldery są teraz deterministycznie wyznaczane na podstawie ID zespołu (np. layers/<opTeamId>/) i wyświetlane jako pole tylko do odczytu. Uwydatniono również pełną ścieżkę pliku `.geojson` w Menedżerze Warstw.',
+    summaryEn:
+      'Automated team folder and media folder generation in HQ operation structure config (operation.json) – paths are now deterministically derived from team ID (e.g. layers/<opTeamId>/) and displayed as read-only generated info. Prominently highlighted the full .geojson file path in Layer Manager.',
+  },
   {
     version: '0.7.2',
     date: '2026-12-01',

@@ -292,12 +292,38 @@
     "hqImportSuccess": "Operation structure loaded from operation.json.",
     "hqImportError": "Invalid operation.json file format.",
     "uploadTag": "upload",
-    "downloadTag": "download"
+    "downloadTag": "download",
+    "downloadZipBtn": "Download ZIP Archive",
+    "downloadZipSuccess": "Mission workspace ZIP archive generated and downloaded."
   },
   "status": {
     "synced_hub": "Synced with Hub",
     "queued_offgrid": "Queued offgrid",
     "local_only": "Local only",
     "queued_radio": "Queued LoRa/VHF"
+  },
+  "sync": {
+    "title": "Sync & Storage Management",
+    "subtitle": "Select backend storage and synchronization method for operational environment (Google Drive, Local NAS / IP, or Offline Storage).",
+    "backendGoogle": "Google Drive (OAuth / Cloud)",
+    "backendNas": "Local Network / NAS (by IP)",
+    "backendLocal": "Local Storage (Offline / Pendrive)",
+    "nasEndpointLabel": "NAS Server / IP Address (e.g. http://192.168.1.50:8080/sync)",
+    "connectGoogleBtn": "Connect to Google Drive",
+    "disconnectGoogleBtn": "Disconnect Account",
+    "connectedBadge": "Connected to Google Drive",
+    "notConnected": "Not connected to Google account",
+    "syncNowBtn": "Sync Now",
+    "saveSyncConfig": "Save Configuration",
+    "statusIdle": "Ready",
+    "statusSyncing": "Syncing...",
+    "statusSynced": "Synchronized",
+    "statusError": "Sync Error",
+    "badgeTitle": "Sync Status",
+    "headerSyncBtn": "Storage / Sync",
+    "vercelEnvReady": "Google Client ID active from Vercel production environment.",
+    "vercelEnvMissing": "Simulation mode (set NEXT_PUBLIC_GOOGLE_CLIENT_ID in Vercel environment variables for live connection).",
+    "googleConnectedAccount": "Connected account",
+    "syncSuccessCount": "Synchronized mission files with Google Drive"
   }
 }

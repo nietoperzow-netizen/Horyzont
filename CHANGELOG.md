@@ -1,5 +1,30 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.8.0] - 2026-12-01
+### Dodano
+- **Produkcyjna integracja Google Drive pod Vercel (`googleDriveSyncAdapter`):** podpięto obsługę zmiennej środowiskowej `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (zadeklarowanej w `.env.example`), dynamiczne ładowanie biblioteki Google Identity Services (GIS), autoryzację w bezpiecznym popupie bez opuszczania mapy, automatyczne tworzenie struktury folderów misji na Google Drive (`Horizon-<opId>/layers/`, `media/`, `operation.json`) oraz wykluczono jakiekolwiek pola na klucze w UI, pozostawiając czysty interfejs z przyciskiem „Połącz z Google Drive”.
+
+## [0.7.7] - 2026-12-01
+### Naprawiono
+- **Błąd bundlera Next.js (`__webpack_modules__` / Client Manifest):** zastąpiono bezpośredni import `jszip` dynamicznym importem na żądanie (`await import('jszip')`) w adapterze `zipExportAdapter.ts` oraz zrestartowano serwer deweloperski, co wyeliminowało błąd ładowania modułów na serwerze i w przeglądarce.
+
+## [0.7.6] - 2026-12-01
+### Dodano
+- **Pobieranie paczki ZIP misji (`download.zip`):** dodano przycisk eksportu całego środowiska `.horizon/` jako archiwum ZIP w panelu Drzewa Przestrzeni za pomocą biblioteki JSZip, co umożliwia wygodny zapis danych na dysk lub pendrive w każdej przeglądarce (w tym Brave i Firefox) niezależnie od ograniczeń iframe.
+
+## [0.7.5] - 2026-12-01
+### Dodano
+- **Prototyp synchronizacji Fazy B (Google Drive, NAS, Offline):** dodano przycisk magazynu i Google Drive w pasku górnym (na lewo od przełącznika trybu offgrid), pływający wskaźnik statusu synchronizacji nad mapą (`SyncStatusBadge`) oraz modal konfiguracji synchronizacji (`SyncConfigModal`) obsługujący Google Drive (OAuth / Cloud), lokalną sieć NAS (po IP) oraz pamięć lokalną (Offline / Pendrive).
+
+## [0.7.4] - 2026-12-01
+### Dodano
+- **Wpis w backlogu dotyczący wczytywania całego repozytorium misji:** zaktualizowano `backlog.md` o koncepcję dynamicznego pobierania i inicjalizacji struktury całej misji z repozytorium zdefiniowanego w manifeście `operation.json`.
+
+## [0.7.3] - 2026-12-01
+### Zmieniono
+- **Automatyczne generowanie ścieżek folderów w `operation.json` (`OperationManifestModal`):** usunięto ręczną edycję pól folderów warstw i mediów w oknie struktury HQ. Ścieżki są teraz deterministycznie generowane na podstawie ID zespołu (`layers/<opTeamId>/` oraz `media/<opTeamId>/`, a dla sztabu `layers/_hq/` i `media/_hq/`), co gwarantuje pełną zgodność z parserami.
+- **Widoczność ścieżki warstwy w Menedżerze Warstw (`FloatingLayerManager`):** wyeksponowano pełną ścieżkę i nazwę pliku `.geojson` dla każdej warstwy na liście oraz przy tworzeniu nowej warstwy.
+
 ## [0.7.2] - 2026-12-01
 ### Zmieniono i dodano
 - **Stały schemat nazw plików `.geojson`:** usunięto edytowalne wzorce nazw z konfiguracji HQ (`OperationManifestModal`) i utrwalono jeden wspólny schemat `{userName}_{userId}_{layerCat}.geojson`; w przypadku braku `userName` w profilu operatora automatycznie podstawiane jest `"user"` (np. `Tomek_Eagle-052234_media.geojson` lub `user_Eagle-052234_media.geojson`).

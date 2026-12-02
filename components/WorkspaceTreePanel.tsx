@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { triggerTextDownload } from '@/lib/formats/jsonBundle';
+import { exportWorkspaceZip } from '@/lib/adapters/zipExportAdapter';
 import type { VirtualWorkspaceNode } from '@/lib/workspace/virtualWorkspace';
 import { PanelFrame } from './panels/PanelFrame';
 
@@ -75,6 +76,25 @@ export function WorkspaceTreePanel({
     text: string;
   } | null>(null);
   const [isSyncingDisk, setIsSyncingDisk] = useState(false);
+  const [isExportingZip, setIsExportingZip] = useState(false);
+
+  const handleDownloadZip = async () => {
+    setIsExportingZip(true);
+    try {
+      await exportWorkspaceZip(rootNode, operationId);
+      setDiskNotice({
+        kind: 'success',
+        text: t('workspace.downloadZipSuccess'),
+      });
+    } catch {
+      setDiskNotice({
+        kind: 'error',
+        text: t('workspace.diskSyncError'),
+      });
+    } finally {
+      setIsExportingZip(false);
+    }
+  };
 
   const selectedFile = useMemo(() => {
     if (!selectedFileId) return null;
@@ -398,6 +418,16 @@ export function WorkspaceTreePanel({
             >
               <FolderCog className="w-3.5 h-3.5" />
               <span>{t('workspace.hqConfigBtn')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadZip}
+              disabled={isExportingZip}
+              className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+            >
+              <Download className={`w-3.5 h-3.5 ${isExportingZip ? 'animate-bounce' : ''}`} />
+              <span>{t('workspace.downloadZipBtn')}</span>
             </button>
 
             {diskPickerSupported && (

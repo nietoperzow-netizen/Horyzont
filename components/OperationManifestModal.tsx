@@ -173,11 +173,11 @@ function OperationManifestModalContent({
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2">
               <FolderCog className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
-              <h2 className="font-[family-name:var(--font-display)] text-sm font-medium text-[var(--text-primary)] truncate">
+              <h2 className="font-[family-name:var(--font-display)] text-[15px] font-medium text-[var(--text-primary)] truncate">
                 {t('workspace.hqModalTitle')}
               </h2>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            <p className="text-[13px] text-[var(--text-muted)] leading-snug">
               {t('workspace.hqModalSubtitle')}
             </p>
           </div>
@@ -197,11 +197,11 @@ function OperationManifestModalContent({
             {/* Fixed Filename Schema + Import bar */}
             <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
               <div className="space-y-0.5 min-w-0">
-                <div className="text-[11px] font-mono text-[var(--text-primary)]">
+                <div className="text-[13px] font-mono text-[var(--text-primary)]">
                   {t('workspace.hqFixedFileSchemaLabel')}:{' '}
                   <span className="font-medium">{FIXED_LAYER_FILENAME_SCHEMA}</span>
                 </div>
-                <p className="text-[11px] font-mono text-[var(--text-muted)] leading-snug">
+                <p className="text-[13px] font-mono text-[var(--text-muted)] leading-snug">
                   {t('workspace.hqFixedFileSchemaHint')}
                 </p>
               </div>
@@ -209,7 +209,7 @@ function OperationManifestModalContent({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[40px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[13px] font-mono text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>{t('workspace.hqImportManifestBtn')}</span>
@@ -226,7 +226,7 @@ function OperationManifestModalContent({
 
             {importFeedback && (
               <div
-                className={`text-[11px] font-mono ${
+                className={`text-[13px] font-mono ${
                   importFeedback.kind === 'error'
                     ? 'text-[var(--status-blocked)]'
                     : 'text-[var(--status-clear)]'
@@ -239,95 +239,97 @@ function OperationManifestModalContent({
             {/* Operation Metadata */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
-                <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                <span className="text-[13px] font-mono text-[var(--text-muted)]">
                   {t('workspace.hqOperationIdLabel')}
                 </span>
                 <input
                   type="text"
                   value={operationId}
                   onChange={(e) => setOperationId(e.target.value)}
-                  className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                  className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-sm font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                <span className="text-[13px] font-mono text-[var(--text-muted)]">
                   {t('workspace.hqOperationNameLabel')}
                 </span>
                 <input
                   type="text"
                   value={operationName}
                   onChange={(e) => setOperationName(e.target.value)}
-                  className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                  className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                 />
               </label>
             </div>
 
             <label className="block space-y-1">
-              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+              <span className="text-[13px] font-mono text-[var(--text-muted)]">
                 {t('workspace.hqCategoriesLabel')}
               </span>
               <input
                 type="text"
                 value={layerCatsText}
                 onChange={(e) => setLayerCatsText(e.target.value)}
-                className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-sm font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
               />
             </label>
 
             {/* Operation Teams */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)]">
+                <span className="font-mono text-[13px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)]">
                   {t('workspace.hqTeamsTitle')} ({opTeams.length})
                 </span>
                 <button
                   type="button"
                   onClick={handleAddTeam}
-                  className="min-h-[38px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[13px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{t('workspace.hqAddTeamBtn')}</span>
                 </button>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {opTeams.map((opTeam, idx) => (
                   <div
                     key={`${opTeam.id}-${idx}`}
-                    className="p-3 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] space-y-2.5"
+                    className="p-3 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] space-y-2.5 flex flex-col justify-between"
                   >
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {t('workspace.hqTeamId')}
-                        </span>
-                        <input
-                          type="text"
-                          value={opTeam.id}
-                          onChange={(e) =>
-                            handleTeamChange(idx, { id: e.target.value })
-                          }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                        />
-                      </label>
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-0.5">
+                          <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                            {t('workspace.hqTeamId')}
+                          </span>
+                          <input
+                            type="text"
+                            value={opTeam.id}
+                            onChange={(e) =>
+                              handleTeamChange(idx, { id: e.target.value })
+                            }
+                            className="w-full min-h-[36px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                          />
+                        </label>
 
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {t('workspace.hqTeamName')}
-                        </span>
-                        <input
-                          type="text"
-                          value={opTeam.name}
-                          onChange={(e) =>
-                            handleTeamChange(idx, { name: e.target.value })
-                          }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                        />
-                      </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                            {t('workspace.hqTeamName')}
+                          </span>
+                          <input
+                            type="text"
+                            value={opTeam.name}
+                            onChange={(e) =>
+                              handleTeamChange(idx, { name: e.target.value })
+                            }
+                            className="w-full min-h-[36px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                          />
+                        </label>
+                      </div>
 
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                      <label className="block space-y-0.5">
+                        <span className="text-[11px] font-mono text-[var(--text-muted)]">
                           {t('workspace.hqParentTeam')}
                         </span>
                         <select
@@ -337,7 +339,7 @@ function OperationManifestModalContent({
                               parentOpTeamId: e.target.value || null,
                             })
                           }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                          className="w-full min-h-[36px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                         >
                           <option value="">{t('workspace.hqNoParent')}</option>
                           {opTeams
@@ -349,60 +351,40 @@ function OperationManifestModalContent({
                             ))}
                         </select>
                       </label>
+
+                      <div className="text-[11px] font-mono py-1 space-y-0.5">
+                        <div className="truncate">
+                          <span className="text-[var(--text-muted)]">Folder:</span>{' '}
+                          <span className="text-[var(--text-primary)]">
+                            {opTeam.id === 'hq' || opTeam.id === '_hq' ? 'layers/_hq' : `layers/${opTeam.id}`}
+                          </span>
+                        </div>
+                        <div className="truncate">
+                          <span className="text-[var(--text-muted)]">Media:</span>{' '}
+                          <span className="text-[var(--text-primary)]">
+                            {opTeam.id === 'hq' || opTeam.id === '_hq' ? 'media/_hq' : `media/${opTeam.id}`}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {t('workspace.hqTeamFolder')}
-                        </span>
+                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
                         <input
-                          type="text"
-                          value={opTeam.folder}
-                          onChange={(e) =>
-                            handleTeamChange(idx, { folder: e.target.value })
-                          }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                        />
-                      </label>
-
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {t('workspace.hqMediaFolder')}
-                        </span>
-                        <input
-                          type="text"
-                          value={opTeam.mediaFolder}
-                          onChange={(e) =>
-                            handleTeamChange(idx, { mediaFolder: e.target.value })
-                          }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                        />
-                      </label>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
-                      <label className="space-y-1">
-                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {t('workspace.hqPolicyLabel')}
-                        </span>
-                        <select
-                          value={opTeam.uploadPolicy}
+                          type="checkbox"
+                          checked={opTeam.uploadPolicy === 'immutable'}
                           onChange={(e) =>
                             handleTeamChange(idx, {
-                              uploadPolicy: e.target
-                                .value as OperationTeamUploadPolicy,
+                              uploadPolicy: e.target.checked
+                                ? 'immutable'
+                                : 'owner_within_team',
                             })
                           }
-                          className="w-full min-h-[38px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                        >
-                          <option value="owner_within_team">
-                            {t('workspace.hqPolicyOwnerTeam')}
-                          </option>
-                          <option value="immutable">
-                            {t('workspace.hqPolicyImmutable')}
-                          </option>
-                        </select>
+                          className="w-4 h-4 rounded-[4px] accent-[var(--accent-primary)] cursor-pointer"
+                        />
+                        <span className="text-xs font-mono text-[var(--text-secondary)]">
+                          {t('workspace.hqPolicyImmutable')}
+                        </span>
                       </label>
 
                       <button
@@ -411,7 +393,7 @@ function OperationManifestModalContent({
                         onClick={() => handleRemoveTeam(idx)}
                         title={t('workspace.hqRemoveTeam')}
                         aria-label={t('workspace.hqRemoveTeam')}
-                        className="min-w-[38px] min-h-[38px] md:min-w-0 md:min-h-0 md:h-[30px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:border-[var(--status-blocked)]/50 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                        className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 md:h-[28px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:border-[var(--status-blocked)]/50 disabled:opacity-40 flex items-center justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -427,13 +409,13 @@ function OperationManifestModalContent({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] md:min-h-0 px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="min-h-[40px] md:min-h-0 px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {t('app.closeLabel')}
             </button>
             <button
               type="submit"
-              className="min-h-[40px] md:min-h-0 px-3.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] md:min-h-0 px-3.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-sm font-normal flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{t('workspace.hqApplyBtn')}</span>

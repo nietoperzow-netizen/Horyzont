@@ -292,12 +292,38 @@
     "hqImportSuccess": "Wczytano strukturę operacji z pliku operation.json.",
     "hqImportError": "Nieprawidłowy format pliku operation.json.",
     "uploadTag": "upload",
-    "downloadTag": "download"
+    "downloadTag": "download",
+    "downloadZipBtn": "Pobierz paczkę ZIP",
+    "downloadZipSuccess": "Wygenerowano i pobrano archiwum ZIP ze środowiskiem misji."
   },
   "status": {
     "synced_hub": "Zsynchronizowano z Hubem",
     "queued_offgrid": "W kolejce offgrid",
     "local_only": "Tylko lokalnie",
     "queued_radio": "Kolejka LoRa/VHF"
+  },
+  "sync": {
+    "title": "Zarządzanie synchronizacją",
+    "subtitle": "Wybierz magazyn i metodę synchronizacji środowiska operacji (Google Drive, lokalny NAS / IP, lub pamięć offline).",
+    "backendGoogle": "Google Drive (OAuth / Cloud)",
+    "backendNas": "Lokalna sieć / NAS (po IP)",
+    "backendLocal": "Pamięć lokalna (Offline / Pendrive)",
+    "nasEndpointLabel": "Adres serwera NAS / IP (np. http://192.168.1.50:8080/sync)",
+    "connectGoogleBtn": "Połącz z Google Drive",
+    "disconnectGoogleBtn": "Rozłącz konto",
+    "connectedBadge": "Połączono z Google Drive",
+    "notConnected": "Nie połączono z kontem Google",
+    "syncNowBtn": "Synchronizuj teraz",
+    "saveSyncConfig": "Zapisz konfigurację",
+    "statusIdle": "Gotowy",
+    "statusSyncing": "Trwa synchronizacja...",
+    "statusSynced": "Zsynchronizowano",
+    "statusError": "Błąd synchronizacji",
+    "badgeTitle": "Status synchronizacji",
+    "headerSyncBtn": "Magazyn / Sync",
+    "vercelEnvReady": "Google Client ID aktywny w środowisku produkcyjnym Vercel.",
+    "vercelEnvMissing": "Tryb symulacyjny (dodaj NEXT_PUBLIC_GOOGLE_CLIENT_ID w zmiennych środowiskowych Vercel dla pełnego połączenia).",
+    "googleConnectedAccount": "Zalogowano konto",
+    "syncSuccessCount": "Zsynchronizowano pliki misji z Dyskiem Google"
   }
 }

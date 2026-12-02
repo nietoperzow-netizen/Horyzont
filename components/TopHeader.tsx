@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
+  Cloud,
   Download,
   Pencil,
   ShieldCheck,
@@ -41,6 +42,7 @@ interface TopHeaderProps {
   }) => void;
   onExportJson: () => void;
   onOpenChangelog: () => void;
+  onOpenSyncModal: () => void;
 }
 
 export function TopHeader({
@@ -52,6 +54,7 @@ export function TopHeader({
   onUpdateOperatorIdentity,
   onExportJson,
   onOpenChangelog,
+  onOpenSyncModal,
 }: TopHeaderProps) {
   const { locale, setLocale, t } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -153,6 +156,17 @@ export function TopHeader({
 
       {/* Zone 2 & 3: Operational Status, User Profile, Theme & Language Controls, Primary Export */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Google Drive & Storage Sync Trigger */}
+        <button
+          type="button"
+          onClick={onOpenSyncModal}
+          title={t('sync.title')}
+          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Cloud className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+          <span className="hidden md:inline">{t('sync.headerSyncBtn')}</span>
+        </button>
+
         {/* Network / Offgrid Simulation Switch */}
         <button
           type="button"

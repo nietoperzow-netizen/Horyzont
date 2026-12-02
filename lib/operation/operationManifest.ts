@@ -181,16 +181,8 @@ export function normalizeOperationManifest(
         rawParent && rawParent.trim()
           ? slugifyIdentityToken(rawParent.trim(), HQ_DEFAULT_OP_TEAM_ID)
           : null,
-      folder: normalizeManifestFolderPath(
-        typeof t.folder === 'string' ? t.folder : `layers/${id}`,
-        'layers',
-        id
-      ),
-      mediaFolder: normalizeManifestFolderPath(
-        typeof t.mediaFolder === 'string' ? t.mediaFolder : `media/${id}`,
-        'media',
-        id
-      ),
+      folder: id === 'hq' || id === '_hq' ? 'layers/_hq' : `layers/${id}`,
+      mediaFolder: id === 'hq' || id === '_hq' ? 'media/_hq' : `media/${id}`,
       uploadPolicy,
       allowedLayerCats:
         rawAllowed && rawAllowed.length > 0

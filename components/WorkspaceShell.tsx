@@ -29,6 +29,7 @@ import {
 import { simulatedHubAdapter } from '@/lib/adapters/simulatedHubAdapter';
 import { messageTransportRegistry } from '@/lib/adapters/messageTransportAdapters';
 import { compactRadioAdapter } from '@/lib/adapters/compactRadioAdapter';
+import { syncWorkspaceToGoogleDrive } from '@/lib/adapters/googleDriveSyncAdapter';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
 import {
   computeLineOfSightProfile,
@@ -72,6 +73,7 @@ import type {
   ObjectLifecycleEvent,
   OperationManifest,
   ReportPriority,
+  SyncConfigState,
   SyncQueueItem,
   VectorLayer,
   ViewshedResult,
@@ -89,6 +91,8 @@ import { SyncDataPanel } from './SyncDataPanel';
 import { WorkspaceTreePanel } from './WorkspaceTreePanel';
 import { OperationManifestModal } from './OperationManifestModal';
 import { ChangelogModal } from './ChangelogModal';
+import { SyncConfigModal } from './SyncConfigModal';
+import { SyncStatusBadge } from './SyncStatusBadge';
 import {
   getPanelsForSlot,
   type SidebarPanelId,
@@ -126,6 +130,14 @@ export function WorkspaceShell() {
   );
   const [movingObjectId, setMovingObjectId] = useState<string | null>(null);
   const [showInactiveObjects, setShowInactiveObjects] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [syncConfig, setSyncConfig] = useState<SyncConfigState>({
+    backend: 'google_drive',
+    googleDriveConnected: false,
+    nasEndpoint: '',
+    status: 'synced',
+    lastSyncedAt: new Date().toISOString(),
+  });
 
   const uiLayout = useSyncExternalStore(
     subscribeUiLayout,
@@ -1148,6 +1160,43 @@ export function WorkspaceShell() {
     }
   }, [virtualWorkspaceRoot]);
 
+  const handleSyncWorkspaceToBackend = useCallback(async (): Promise<{
+    ok: boolean;
+    count: number;
+    error?: string;
+  }> => {
+    try {
+      const files = flattenWorkspaceFiles(virtualWorkspaceRoot).map(
+        ({ relativePath, content }) => ({ relativePath, content })
+      );
+      const res = await syncWorkspaceToGoogleDrive({
+        operationId: bundle.operationId,
+        files,
+      });
+      if (res.ok) {
+        setBundle((prev) => ({
+          ...prev,
+          syncConfig: {
+            ...(prev.syncConfig ?? syncConfig),
+            status: 'synced',
+            lastSyncedAt: new Date().toISOString(),
+          },
+          layers: prev.layers.map((layer) => ({
+            ...layer,
+            lastSyncedHash: layer.contentHash,
+          })),
+        }));
+      }
+      return res;
+    } catch (err) {
+      return {
+        ok: false,
+        count: 0,
+        error: err instanceof Error ? err.message : 'Błąd synchronizacji',
+      };
+    }
+  }, [virtualWorkspaceRoot, bundle.operationId, syncConfig]);
+
   const handleLoadLayersFromDisk = useCallback(async (): Promise<{
     ok: boolean;
     count: number;
@@ -1549,6 +1598,7 @@ export function WorkspaceShell() {
         onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
         onExportJson={handleExportJson}
         onOpenChangelog={() => setChangelogOpen(true)}
+        onOpenSyncModal={() => setSyncModalOpen(true)}
       />
 
       <main className="flex-1 min-h-0 flex flex-row">
@@ -1622,6 +1672,11 @@ export function WorkspaceShell() {
               data-slot-id="main_stage"
               className="relative flex-1 min-h-0 flex flex-col"
             >
+              <SyncStatusBadge
+                syncConfig={bundle.syncConfig ?? syncConfig}
+                networkMode={bundle.networkMode}
+                onOpenSyncModal={() => setSyncModalOpen(true)}
+              />
               <MapViewport
                 objects={visibleObjects}
                 editingLayerId={editingLayerId}
@@ -1688,6 +1743,16 @@ export function WorkspaceShell() {
         onSaveManifest={handleUpdateOperationManifest}
       />
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+      <SyncConfigModal
+        open={syncModalOpen}
+        syncConfig={bundle.syncConfig ?? syncConfig}
+        onClose={() => setSyncModalOpen(false)}
+        onSaveSyncConfig={(nextConfig) => {
+          setSyncConfig(nextConfig);
+          setBundle((prev) => ({ ...prev, syncConfig: nextConfig }));
+        }}
+        onSyncWorkspace={handleSyncWorkspaceToBackend}
+      />
     </div>
   );
 }
