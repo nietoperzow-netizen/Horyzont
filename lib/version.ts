@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.8.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.8.1',
+    date: '2026-12-02',
+    summaryPl:
+      'Wdrożono wybór folderu docelowego na Google Drive (zarówno przez Google Picker API, jak i manualny wklej linku/ID) oraz inteligentną strukturę .horizon (automatyczne wykrywanie istniejącego katalogu .horizon i tworzenie w nim podkatalogów operacji bez dublowania ścieżek).',
+    summaryEn:
+      'Implemented Google Drive destination folder selection (via Google Picker API and manual link/ID input) and smart .horizon structure (automatically detecting existing .horizon directories and nesting operation subfolders without path duplication).',
+  },
   {
     version: '0.8.0',
     date: '2026-12-01',

@@ -1,5 +1,9 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.8.1] - 2026-12-02
+### Dodano
+- **Wybór folderu docelowego i inteligentna struktura na Google Drive:** dodano w modalnej konfiguracji synchronizacji możliwość wyboru folderu docelowego na Dysku Google za pomocą Google Picker API lub manualnego wklejenia linku/ID, zaimplementowano inteligentne wykrywanie istniejącego katalogu `.horizon` we wskazanym miejscu i tworzenie podkatalogów operacji wewnątrz `.horizon/operations/<opId>` bez zbędnego dublowania ścieżek.
+
 ## [0.8.0] - 2026-12-01
 ### Dodano
 - **Produkcyjna integracja Google Drive pod Vercel (`googleDriveSyncAdapter`):** podpięto obsługę zmiennej środowiskowej `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (zadeklarowanej w `.env.example`), dynamiczne ładowanie biblioteki Google Identity Services (GIS), autoryzację w bezpiecznym popupie bez opuszczania mapy, automatyczne tworzenie struktury folderów misji na Google Drive (`Horizon-<opId>/layers/`, `media/`, `operation.json`) oraz wykluczono jakiekolwiek pola na klucze w UI, pozostawiając czysty interfejs z przyciskiem „Połącz z Google Drive”.

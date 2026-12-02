@@ -324,6 +324,16 @@
     "vercelEnvReady": "Google Client ID aktywny w środowisku produkcyjnym Vercel.",
     "vercelEnvMissing": "Tryb symulacyjny (dodaj NEXT_PUBLIC_GOOGLE_CLIENT_ID w zmiennych środowiskowych Vercel dla pełnego połączenia).",
     "googleConnectedAccount": "Zalogowano konto",
-    "syncSuccessCount": "Zsynchronizowano pliki misji z Dyskiem Google"
+    "syncSuccessCount": "Zsynchronizowano pliki misji z Dyskiem Google",
+    "targetFolderLabel": "Folder docelowy na Google Drive",
+    "rootFolderLabel": "Katalog główny Dysku Google (root)",
+    "selectFolderPickerBtn": "Wybierz folder (Picker)",
+    "pasteFolderLinkBtn": "Wpisz link lub ID folderu",
+    "folderLinkPlaceholder": "np. https://drive.google.com/drive/folders/1AbC... lub samo ID",
+    "applyFolderBtn": "Zastosuj folder",
+    "resetRootFolderBtn": "Użyj katalogu głównego",
+    "folderNotFound": "Nie udało się odnaleźć wskazanego folderu na Dysku Google.",
+    "folderSelectedSuccess": "Wybrano folder docelowy",
+    "smartHorizonHint": "Aplikacja utworzy lub zaktualizuje katalog .horizon/operations/<id> we wskazanym miejscu bez dublowania struktury."
   }
 }

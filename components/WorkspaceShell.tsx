@@ -1169,9 +1169,11 @@ export function WorkspaceShell() {
       const files = flattenWorkspaceFiles(virtualWorkspaceRoot).map(
         ({ relativePath, content }) => ({ relativePath, content })
       );
+      const activeSyncConfig = bundle.syncConfig ?? syncConfig;
       const res = await syncWorkspaceToGoogleDrive({
         operationId: bundle.operationId,
         files,
+        targetFolderId: activeSyncConfig.googleDriveFolderId,
       });
       if (res.ok) {
         setBundle((prev) => ({
@@ -1195,7 +1197,7 @@ export function WorkspaceShell() {
         error: err instanceof Error ? err.message : 'Błąd synchronizacji',
       };
     }
-  }, [virtualWorkspaceRoot, bundle.operationId, syncConfig]);
+  }, [virtualWorkspaceRoot, bundle.operationId, bundle.syncConfig, syncConfig]);
 
   const handleLoadLayersFromDisk = useCallback(async (): Promise<{
     ok: boolean;

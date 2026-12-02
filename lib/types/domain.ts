@@ -251,6 +251,8 @@ export interface SyncConfigState {
   backend: SyncBackendType;
   googleDriveConnected: boolean;
   googleDriveUserEmail?: string;
+  googleDriveFolderId?: string;
+  googleDriveFolderName?: string;
   nasEndpoint: string;
   status: 'idle' | 'syncing' | 'synced' | 'error';
   lastSyncedAt?: string;

@@ -324,6 +324,16 @@
     "vercelEnvReady": "Google Client ID active from Vercel production environment.",
     "vercelEnvMissing": "Simulation mode (set NEXT_PUBLIC_GOOGLE_CLIENT_ID in Vercel environment variables for live connection).",
     "googleConnectedAccount": "Connected account",
-    "syncSuccessCount": "Synchronized mission files with Google Drive"
+    "syncSuccessCount": "Synchronized mission files with Google Drive",
+    "targetFolderLabel": "Destination folder on Google Drive",
+    "rootFolderLabel": "Google Drive root directory (root)",
+    "selectFolderPickerBtn": "Select folder (Picker)",
+    "pasteFolderLinkBtn": "Enter folder link or ID",
+    "folderLinkPlaceholder": "e.g. https://drive.google.com/drive/folders/1AbC... or bare ID",
+    "applyFolderBtn": "Apply folder",
+    "resetRootFolderBtn": "Use root directory",
+    "folderNotFound": "Could not find the specified folder on Google Drive.",
+    "folderSelectedSuccess": "Destination folder selected",
+    "smartHorizonHint": "The app will create or update the .horizon/operations/<id> folder inside the chosen location without duplicating paths."
   }
 }
