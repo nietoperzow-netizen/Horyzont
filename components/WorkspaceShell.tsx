@@ -103,6 +103,13 @@ import { OperationModeModal } from './OperationModeModal';
 import { ChangelogModal } from './ChangelogModal';
 import { SyncConfigModal } from './SyncConfigModal';
 import { SyncStatusBadge } from './SyncStatusBadge';
+import { MapContextMenu } from './map/MapContextMenu';
+import { MapDataOverlayModule } from './overlays/MapDataOverlayModule';
+import type {
+  MapContextMenuSection,
+  MapContextMenuTarget,
+  MapContextOverlayProvider,
+} from '@/lib/map/contextMenuTypes';
 import {
   getPanelsForSlot,
   type SidebarPanelId,
@@ -125,7 +132,7 @@ function utf8Bytes(str: string): number {
 }
 
 export function WorkspaceShell() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { theme, fontPreset } = useTheme();
 
   const [bundle, setBundle] = useState<AppStateBundle>(() =>
@@ -209,10 +216,22 @@ export function WorkspaceShell() {
   const [hqModalOpen, setHqModalOpen] = useState(false);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
   const [lastDiskSyncAt, setLastDiskSyncAt] = useState<string | null>(null);
+  const [contextMenuState, setContextMenuState] = useState<{
+    target: MapContextMenuTarget;
+    sections: MapContextMenuSection[];
+  } | null>(null);
 
   const viewshedAbortRef = useRef<AbortController | null>(null);
   const diskHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
   const syncInFlightRef = useRef(false);
+  const overlayContextProviderRef = useRef<MapContextOverlayProvider | null>(null);
+
+  const handleRegisterOverlayContextProvider = useCallback(
+    (provider: MapContextOverlayProvider | null) => {
+      overlayContextProviderRef.current = provider;
+    },
+    []
+  );
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -581,6 +600,151 @@ export function WorkspaceShell() {
       updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
     },
     [bundle.activeLayerId, editingLayerId]
+  );
+
+  const handleOpenContextMenu = useCallback(
+    (target: MapContextMenuTarget) => {
+      const sections: MapContextMenuSection[] = [];
+
+      if (target.hitObject) {
+        const obj = target.hitObject;
+        const objectActions: MapContextMenuSection['actions'] = [
+          {
+            id: 'obj-observer',
+            label: t('contextMenu.useObjectAsObserver'),
+            icon: 'observer',
+            tone: 'accent',
+            onSelect: () => {
+              setBundle((prev) => ({
+                ...prev,
+                visibilityConfig: {
+                  ...prev.visibilityConfig,
+                  observerObjectId: obj.id,
+                  observerLat: obj.lat,
+                  observerLon: obj.lon,
+                  postureOffsetM: obj.heightOffsetM,
+                },
+              }));
+              setSelectedObjectId(obj.id);
+              updateUiLayoutPreferences({ activeTab: 'visibility', drawerOpen: true });
+            },
+          },
+          {
+            id: 'obj-los',
+            label: t('contextMenu.checkLosToObject'),
+            icon: 'los',
+            onSelect: () => {
+              void runLosCheck(obj.lat, obj.lon);
+            },
+          },
+          {
+            id: 'obj-edit',
+            label: t('contextMenu.editObjectInPanel'),
+            icon: 'edit',
+            onSelect: () => {
+              setSelectedObjectId(obj.id);
+              updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
+            },
+          },
+        ];
+
+        if (editingLayerId === obj.layerId) {
+          objectActions.push({
+            id: 'obj-move',
+            label: t('contextMenu.moveObjectOnMap'),
+            icon: 'move',
+            onSelect: () => {
+              setMovingObjectId(obj.id);
+              setPickMode('move_object');
+            },
+          });
+        }
+
+        sections.push({
+          id: `object-${obj.id}`,
+          title: t('contextMenu.objectSectionTitle').replace('{name}', obj.name),
+          actions: objectActions,
+        });
+      }
+
+      if (overlayContextProviderRef.current) {
+        sections.push(...overlayContextProviderRef.current(target));
+      }
+
+      sections.push({
+        id: 'map-point-actions',
+        title: t('contextMenu.mapSectionTitle'),
+        actions: [
+          {
+            id: 'map-add-object',
+            label: t('contextMenu.addObjectHere'),
+            icon: 'add_object',
+            onSelect: () => {
+              const activeLayer = bundle.layers.find(
+                (l) => l.id === bundle.activeLayerId
+              );
+              if (
+                activeLayer &&
+                editingLayerId === null &&
+                getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid).editable
+              ) {
+                const layerObjs = bundle.objects.filter(
+                  (o) => o.layerId === activeLayer.id
+                );
+                setEditingLayerId(activeLayer.id);
+                setDraftLayerObjects(layerObjs.map((o) => ({ ...o })));
+              }
+              setDraftObjectCoords({
+                lat: target.lat,
+                lon: target.lon,
+                groundElevationM: target.elevM,
+              });
+              updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
+            },
+          },
+          {
+            id: 'map-set-observer',
+            label: t('contextMenu.setObserverHere'),
+            icon: 'observer',
+            onSelect: () => {
+              handlePickObserver(target.lat, target.lon, target.elevM);
+            },
+          },
+          {
+            id: 'map-check-los',
+            label: t('contextMenu.checkLosHere'),
+            icon: 'los',
+            onSelect: () => {
+              void runLosCheck(target.lat, target.lon);
+            },
+          },
+          {
+            id: 'map-copy-coords',
+            label: t('contextMenu.copyCoords'),
+            icon: 'copy',
+            onSelect: () => {
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(
+                  `${target.lat.toFixed(6)}, ${target.lon.toFixed(6)}`
+                );
+              }
+            },
+          },
+        ],
+      });
+
+      setContextMenuState({ target, sections });
+    },
+    [
+      bundle.activeLayerId,
+      bundle.layers,
+      bundle.objects,
+      bundle.operatorIdentity.uid,
+      editingLayerId,
+      handlePickObserver,
+      runLosCheck,
+      t,
+    ]
   );
 
   // Layer Edit Session Lifecycle (Start Edit -> Draft RAM -> Commit / Discard)
@@ -2022,7 +2186,22 @@ export function WorkspaceShell() {
                   updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
                 }}
                 onChangeMapCamera={handleChangeMapCamera}
+                onOpenContextMenu={handleOpenContextMenu}
                 flyToTarget={flyToTarget}
+                renderOverlaySlot={(slotCtx) => (
+                  <MapDataOverlayModule
+                    {...slotCtx}
+                    isOffgrid={bundle.networkMode === 'offgrid'}
+                    onRegisterContextProvider={handleRegisterOverlayContextProvider}
+                  />
+                )}
+                contextMenuSlot={
+                  <MapContextMenu
+                    target={contextMenuState?.target ?? null}
+                    sections={contextMenuState?.sections ?? []}
+                    onClose={() => setContextMenuState(null)}
+                  />
+                }
               />
 
               {layerManagerOpen && (

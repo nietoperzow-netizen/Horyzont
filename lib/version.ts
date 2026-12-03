@@ -5,9 +5,33 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.10.2';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.10.2',
+    date: '2026-12-03',
+    summaryPl:
+      'Naprawiono niewidoczność rysowanego prostokąta obszaru pogody oraz renderowania warstw pogodowych (wymuszenie aktywacji widoku podczas rysowania/zatwierdzenia, korekta kolejności hydracji pamięci podręcznej i obserwacji wymiarów płótna). Przebudowano menu kontekstowe PPM / długiego przytrzymania na globalny moduł całej mapy (MapContextMenu) dynamicznie prezentujący akcje zależnie od kontekstu (pusta mapa, obiekt taktyczny, obszar pogody), dodano tryb jawnej modyfikacji granic obszaru z 8 uchwytami oraz okienko zmiany nazwy bez promptów systemowych.',
+    summaryEn:
+      'Fixed invisible weather ROI drawing preview rectangle and layer rendering (forcing active display during drawing/confirmation, fixing cache hydration order and canvas resize observation). Refactored right-click / mobile long-press into a global application-wide MapContextMenu module dynamically showing contextual actions (empty map point, tactical object, weather area), added explicit 8-handle area bounds modification mode, and replaced system prompts with an inline rename modal.',
+  },
+  {
+    version: '0.10.1',
+    date: '2026-12-03',
+    summaryPl:
+      'Zmieniono nazwę modułu na „Pogodowe warstwy mapy”, wdrożono obsługę wielu obszarów ROI jednocześnie z automatycznym rozpoznawaniem nazw lokalizacji z mapy (np. miasta), interaktywne przyciski zatwierdzenia i skasowania bezpośrednio przy zakończeniu rysowania, menu kontekstowe PPM z opcjami modyfikacji, zmiany nazwy i usunięcia obszaru, a także podwójne działanie przycisku w prawym górnym rogu (mobilny przełącznik włącz/wyłącz renderowanie pogody oraz dedykowany przycisk palety warstw).',
+    summaryEn:
+      'Renamed module to "Weather Map Layers", implemented multi-ROI simultaneous weather areas with automated map location name recognition (e.g. cities), interactive confirmation and cancellation buttons right at drawing completion point, right-click context menu with modify, rename, and delete options, and dual top-right trigger buttons (mobile weather rendering ON/OFF toggle and dedicated layer palette selector).',
+  },
+  {
+    version: '0.10.0',
+    date: '2026-12-03',
+    summaryPl:
+      'Dodano niezależny, wtyczkowy moduł dodatkowych warstw mapy (MapDataOverlayModule) uruchamiany przyciskiem pod kontrolkami przybliżania i centrowania w prawym górnym rogu mapy. Zintegrowano bezpłatne API Open-Meteo z rysowaniem prostokątnego obszaru renderowania (ROI) na mapie i edycją jego 4 narożników, warstwami wiatru (animowane smugi cząsteczek), opadów (mm/h), zachmurzenia (%), temperatury (°C) oraz ciśnienia i widzialności (izolinie hPa / km), suwakiem prognozy do 48h, odczytem wartości w punkcie oraz pamięcią podręczną zachowującą ostatnią siatkę w trybie Offgrid.',
+    summaryEn:
+      'Added an independent, pluggable Map Data Overlays module (MapDataOverlayModule) triggered below the top-right zoom and center buttons. Integrated the free Open-Meteo API with interactive rectangular ROI drawing and 4-corner resizing on the map, clipped weather layers for wind (animated streamlines), precipitation (mm/h), cloud cover (%), temperature (°C), and pressure/visibility (isobars hPa / km), a 48h forecast timeline slider, point inspection readouts, and isolated cache retention in Offgrid mode.',
+  },
   {
     version: '0.9.0',
     date: '2026-12-02',

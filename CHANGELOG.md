@@ -1,5 +1,28 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.10.2] - 2026-12-03
+### Naprawiono i zmieniono
+- **Widoczność rysowania i renderowania pogody:** naprawiono błąd ukrywania rysowanego prostokąta podglądu i zatwierdzonych obszarów przy wyłączonym stanie początkowym lub wyścigu hydracji cache (`cacheHydratedRef`), dodano obserwację wymiarów płótna (`ResizeObserver`) oraz natychmiastowe tintowanie i obrys obszaru jeszcze w trakcie pobierania siatki z Open-Meteo.
+- **Globalne menu kontekstowe mapy (`MapContextMenu`):** wydzielono niezależny moduł menu modalnego PPM / długiego przytrzymania na ekranach dotykowych działający na całej powierzchni mapy. W zależności od trafionego miejsca prezentuje akcje dla obiektu (obserwator LoS, cel LoS, edycja w panelu, przesunięcie), opcje obszaru pogody (modyfikacja granic, zmiana nazwy, usunięcie) lub akcje ogólne mapy (dodanie obiektu, ustawienie obserwatora, sprawdzenie LoS, rysowanie obszaru pogody, kopiowanie współrzędnych).
+- **Tryb modyfikacji obszaru (8 uchwytów) i zmiana nazwy:** opcja „Modyfikuj obszar pogody” uruchamia dedykowany tryb edycji 4 narożników i 4 krawędzi z zatwierdzeniem „Zastosuj zmiany”, a zmianę nazwy przeniesiono do spójnego modalu tekstowego w aplikacji.
+- **Rozdzielenie sterowania Mobile vs Tablet/Desktop:** na urządzeniach mobilnych główny przycisk chmury przełącza widoczność pogody a suwak otwiera paletę, natomiast na tabletach i desktopie główny przycisk otwiera/zamyka panel wyboru warstw pogodowych.
+
+## [0.10.1] - 2026-12-03
+### Dodano i zmieniono
+- **Zmiana nazwy modułu:** moduł przemianowano na „Pogodowe warstwy mapy” (Weather Map Layers) we wszystkich tekstach interfejsu.
+- **Obsługa wielu obszarów pogody (Multi-ROI):** możliwość jednoczesnego rysowania i wyświetlania wielu niezależnych obszarów renderowania pogody na mapie.
+- **Automatyczne nazywanie lokalizцій (np. miasta):** automatyczne rozpoznawanie najbliższej nazwy miasta lub regionu na podstawie współrzędnych środka obszaru (np. Warszawa, Kraków) z opcją ręcznej zmiany nazwy.
+- **Przyciski zatwierdzenia i skasowania przy rysowaniu:** po zakończeniu rysowania obszaru bezpośrednio przy punkcie zakończenia pojawiają się interaktywne ikony Zatwierdź / Skasuj.
+- **Menu kontekstowe PPM dla obszaru pogody:** kliknięcie prawym przyciskiem myszy na obszar otwiera menu modalne z opcjami „Modyfikuj obszar pogody”, „Zmień nazwę obszaru” oraz „Usuń obszar pogody”.
+- **Dwufunkcyjny przycisk w prawym górnym rogu (Mobile-first vs Tablet/Desktop):** przycisk pod kontrolkami przybliżenia i centrowania działa w sposób zróżnicowany — główna ikona pozwala jednym dotknięciem włączać i wyłączać renderowanie pogody w trybie mobilnym, a dedykowany przycisk palety otwiera panel wyboru warstw na tabletach i dużych ekranach.
+
+## [0.10.0] - 2026-12-03
+### Dodano
+- **Niezależny moduł dodatkowych warstw mapy (`lib/overlays/` + `components/overlays/`):** odseparowany podsystem wtyczkowy montowany w slocie mapy bez zależności od operacji, warstw `.geojson` czy synchronizacji Google Drive.
+- **Przycisk i paleta warstw w prawym górnym rogu mapy:** dodano przycisk pod kontrolkami `+ / - / Centruj` rozwijający kompaktowe okno modalne w prawym górnym rogu mapy (z dopasowaniem pod ekrany mobilne).
+- **Rysowany obszar prostokątny (ROI) z 4 uchwytami narożników:** użytkownik może narysować prostokąt na mapie (przeciągnięciem lub dwoma kliknięciami/dotknięciami) oraz korygować jego granice przeciągając dowolny z 4 narożników; wszystkie wizualizacje są ściśle przycinane do wyznaczonego obszaru.
+- **Integracja Open-Meteo (48h) i wizualizacje w stylu Windy:** zbiorcze pobieranie siatki prognozy dla wybranego prostokąta bez klucza API, warstwy **Wiatr** (animowane smugi cząsteczek z obsługą `prefers-reduced-motion`), **Deszcz i opady** (`mm/h`), **Zachmurzenie** (`%`), **Temperatura** (`°C`), **Ciśnienie i widzialność** (izolinie `hPa` + `km`), suwak prognozy do **48h**, odczyt wartości w wybranym punkcie oraz zachowanie ostatniej pobranej siatki w pamięci podręcznej w trybie **Offgrid**.
+
 ## [0.9.0] - 2026-12-02
 ### Dodano i zmieniono
 - **Dwa tryby pracy („Utwórz nową operację” — HQ oraz „Dołącz do operacji” — Teren):** dodano modal startowy i przełącznik w nagłówku (`OperationModeModal`, `TopHeader`), pozwalający wybrać między budowaniem pełnego środowiska `.horizon/` w trybie HQ a dołączeniem do pojedynczej wybranej operacji na Google Drive (skanowanie `.horizon/operations/` lub wklejenie bezpośredniego linku/ID folderu misji).

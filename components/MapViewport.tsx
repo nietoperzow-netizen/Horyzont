@@ -18,6 +18,7 @@ import {
   getUiLayoutSnapshot,
   type SavedMapCamera,
 } from '@/lib/adapters/uiLayoutStorage';
+import type { MapContextMenuTarget } from '@/lib/map/contextMenuTypes';
 import type {
   ElevationSourceMode,
   LosProfileResult,
@@ -32,6 +33,14 @@ export type MapPickMode =
   | 'pick_target'
   | 'pick_object'
   | 'move_object';
+
+export interface MapViewportOverlayContext {
+  map: maplibregl.Map | null;
+  mapLoaded: boolean;
+  basemapMode: 'osm' | 'dark';
+  suppressInteractions: boolean;
+  topRightControlHost: HTMLElement | null;
+}
 
 interface MapViewportProps {
   objects: MapObject[];
@@ -55,7 +64,10 @@ interface MapViewportProps {
   ) => void;
   onSelectObject: (obj: MapObject) => void;
   onChangeMapCamera?: (camera: SavedMapCamera) => void;
+  onOpenContextMenu?: (target: MapContextMenuTarget) => void;
   flyToTarget: { lat: number; lon: number; ts: number } | null;
+  renderOverlaySlot?: (ctx: MapViewportOverlayContext) => React.ReactNode;
+  contextMenuSlot?: React.ReactNode;
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
@@ -173,12 +185,20 @@ export function MapViewport({
   onMoveObjectCoords,
   onSelectObject,
   onChangeMapCamera,
+  onOpenContextMenu,
   flyToTarget,
+  renderOverlaySlot,
+  contextMenuSlot,
 }: MapViewportProps) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mapLoadedRef = useRef(false);
+  const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
+  const [mapLoadedState, setMapLoadedState] = useState(false);
+  const [topRightControlHost, setTopRightControlHost] = useState<HTMLDivElement | null>(
+    null
+  );
 
   const [cursorReadout, setCursorReadout] = useState<{
     lat: number;
@@ -209,6 +229,7 @@ export function MapViewport({
     onMoveObjectCoords,
     onSelectObject,
     onChangeMapCamera,
+    onOpenContextMenu,
   });
 
   useEffect(() => {
@@ -224,6 +245,7 @@ export function MapViewport({
       onMoveObjectCoords,
       onSelectObject,
       onChangeMapCamera,
+      onOpenContextMenu,
     };
   }, [
     pickMode,
@@ -237,6 +259,7 @@ export function MapViewport({
     onMoveObjectCoords,
     onSelectObject,
     onChangeMapCamera,
+    onOpenContextMenu,
   ]);
 
   // Initialize MapLibre GL JS once
@@ -335,6 +358,8 @@ export function MapViewport({
 
     map.on('load', () => {
       mapLoadedRef.current = true;
+      setMapInstance(map);
+      setMapLoadedState(true);
 
       map.addSource('viewshed-visible', { type: 'geojson', data: EMPTY_FC });
       map.addSource('viewshed-outline', { type: 'geojson', data: EMPTY_FC });
@@ -575,11 +600,72 @@ export function MapViewport({
       });
     });
 
+    const emitContextMenu = (point: maplibregl.Point, lngLat: maplibregl.LngLat) => {
+      if (pickModeRef.current !== 'idle') return;
+      const hitFeatures = map.queryRenderedFeatures(point, {
+        layers: ['objects-circles'],
+      });
+      let hitObject: MapObject | null = null;
+      if (hitFeatures.length > 0) {
+        const objId = hitFeatures[0].properties?.id;
+        hitObject = objectsRef.current.find((o) => o.id === objId) ?? null;
+      }
+      const elevSample = sharedElevationProvider.getElevationSync(lngLat.lat, lngLat.lng);
+      const containerRect = containerRef.current?.getBoundingClientRect();
+      callbacksRef.current.onOpenContextMenu?.({
+        lat: lngLat.lat,
+        lon: lngLat.lng,
+        elevM: elevSample.elevationM,
+        screenX: point.x,
+        screenY: point.y,
+        containerWidth: containerRect?.width ?? 800,
+        containerHeight: containerRect?.height ?? 600,
+        hitObject,
+      });
+    };
+
+    map.on('contextmenu', (e) => {
+      e.originalEvent.preventDefault();
+      emitContextMenu(e.point, e.lngLat);
+    });
+
+    let longPressTimer: number | null = null;
+    let longPressStartPt: { x: number; y: number } | null = null;
+    const cancelLongPress = () => {
+      if (longPressTimer !== null) {
+        window.clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      longPressStartPt = null;
+    };
+
+    map.on('touchstart', (e) => {
+      if (e.points.length !== 1 || pickModeRef.current !== 'idle' || draggingObjectIdRef.current) {
+        cancelLongPress();
+        return;
+      }
+      const pt = e.point;
+      const ll = e.lngLat;
+      longPressStartPt = { x: pt.x, y: pt.y };
+      longPressTimer = window.setTimeout(() => {
+        suppressClickUntilRef.current = performance.now() + 250;
+        emitContextMenu(pt, ll);
+        cancelLongPress();
+      }, 520);
+    });
+
     map.on('touchmove', (e) => {
+      if (longPressStartPt && e.point) {
+        const dist = Math.hypot(e.point.x - longPressStartPt.x, e.point.y - longPressStartPt.y);
+        if (dist > 10) cancelLongPress();
+      }
       if (draggingObjectIdRef.current) {
         updateDraggedObjectPreview(e.lngLat);
       }
     });
+
+    map.on('touchend', cancelLongPress);
+    map.on('touchcancel', cancelLongPress);
 
     map.on('moveend', () => {
       const center = map.getCenter();
@@ -638,6 +724,8 @@ export function MapViewport({
 
     return () => {
       mapLoadedRef.current = false;
+      setMapLoadedState(false);
+      setMapInstance(null);
       map.remove();
       mapRef.current = null;
     };
@@ -889,8 +977,20 @@ export function MapViewport({
         </div>
       )}
 
+      {/* Optional Pluggable Map Data Overlays Slot */}
+      {renderOverlaySlot?.({
+        map: mapInstance,
+        mapLoaded: mapLoadedState,
+        basemapMode,
+        suppressInteractions: pickMode !== 'idle',
+        topRightControlHost,
+      })}
+
+      {/* Global Application Map Context Menu */}
+      {contextMenuSlot}
+
       {/* Top-Right Zoom & Center Controls */}
-      <div className="absolute top-3 right-3 z-10 flex flex-col gap-1">
+      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1">
         <button
           type="button"
           onClick={() => mapRef.current?.zoomIn()}
@@ -921,6 +1021,7 @@ export function MapViewport({
         >
           <LocateFixed className="w-4 h-4" />
         </button>
+        <div ref={setTopRightControlHost} className="contents" />
       </div>
 
       {/* Bottom-Left Coordinate & Elevation Readout + Legend */}
