@@ -1,5 +1,9 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.13.1] - 2026-12-04
+### Naprawiono
+- **Synchronizacja koloru ikon na liście warstw (`FloatingLayerManager`):** ikony rysunków wektorowych (szkic, linia, strzałka, prostokąt, wielokąt), ramek mediów i adnotacji tekstowych w drzewie warstw (Outlinerze) odwzorowują teraz aktualny kolor elementu ustawiony na mapie (z dopasowaniem kontrastu dla motywu jasnego i ciemnego), analogicznie do symboli `point_symbol`.
+
 ## [0.13.0] - 2026-12-04
 ### Dodano i ulepszono
 - **Edycja koloru i rodzaju symbolu (`DrawingPanel`):** w inspektorze zaznaczonego obiektu dodano paletę wyboru koloru dla rysunków, napisów, ramek i symboli oraz siatkę zmiany rodzaju symbolu ze wszystkich dostępnych paczek SVG/JSON (z automatyczną aktualizacją `symbolId`, `packId` i `kind`).

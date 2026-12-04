@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { resolveFeatureRenderColor } from '@/lib/drawing/drawingTypes';
 import {
   buildDynamicLayerLocation,
   getLayerEditPermission,
@@ -38,6 +39,7 @@ import {
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { findSymbolById, type SymbolPack } from '@/lib/symbols/symbolRegistry';
+import { useTheme } from '@/lib/theme';
 import type {
   MapObject,
   OperationManifest,
@@ -79,40 +81,58 @@ const CUSTOM_LAYER_CAT_VALUE = '__custom__';
 
 function renderFeatureOutlinerIcon(
   obj: MapObject,
-  customSymbolPacks: SymbolPack[]
+  customSymbolPacks: SymbolPack[],
+  basemapMode: 'osm' | 'dark'
 ): React.ReactNode {
   const fType = obj.horizonFeatureType;
+  const hasExplicitColor = Boolean(obj.horizonStyle?.color);
+  const resolvedColor = hasExplicitColor
+    ? resolveFeatureRenderColor(obj, basemapMode)
+    : undefined;
+
   if (fType === 'point_symbol') {
     const sym = findSymbolById(obj.horizonStyle?.symbolId, customSymbolPacks);
     return (
       <SymbolGlyph
         symbol={sym}
         size={14}
-        color={obj.horizonStyle?.color ?? 'currentColor'}
+        color={resolvedColor ?? 'currentColor'}
       />
     );
   }
   if (fType === 'text_annotation') {
-    return <Type className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />;
+    return (
+      <Type
+        className={`w-3.5 h-3.5 shrink-0 ${resolvedColor ? '' : 'text-[var(--text-secondary)]'}`}
+        style={resolvedColor ? { color: resolvedColor } : undefined}
+      />
+    );
   }
   if (fType === 'media_frame') {
-    return <Frame className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />;
+    return (
+      <Frame
+        className={`w-3.5 h-3.5 shrink-0 ${resolvedColor ? '' : 'text-[var(--accent-cyan)]'}`}
+        style={resolvedColor ? { color: resolvedColor } : undefined}
+      />
+    );
   }
   if (fType === 'vector_drawing') {
     const shape = obj.horizonStyle?.shapeType;
+    const iconClass = `w-3.5 h-3.5 shrink-0 ${resolvedColor ? '' : 'text-[var(--text-secondary)]'}`;
+    const iconStyle = resolvedColor ? { color: resolvedColor } : undefined;
     if (shape === 'rectangle') {
-      return <Square className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />;
+      return <Square className={iconClass} style={iconStyle} />;
     }
     if (shape === 'polygon') {
-      return <Hexagon className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />;
+      return <Hexagon className={iconClass} style={iconStyle} />;
     }
     if (shape === 'arrow') {
-      return <ArrowUpRight className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />;
+      return <ArrowUpRight className={iconClass} style={iconStyle} />;
     }
     if (shape === 'line') {
-      return <Minus className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />;
+      return <Minus className={iconClass} style={iconStyle} />;
     }
-    return <PenTool className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />;
+    return <PenTool className={iconClass} style={iconStyle} />;
   }
   return <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />;
 }
@@ -146,6 +166,8 @@ export function FloatingLayerManager({
   onDeleteFeature,
 }: FloatingLayerManagerProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
+  const surfaceBasemapMode: 'osm' | 'dark' = theme === 'dark' ? 'dark' : 'osm';
   const userOpTeam = useMemo(
     () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
     [operationManifest, operatorIdentity.opTeamId]
@@ -609,7 +631,11 @@ export function FloatingLayerManager({
                         }`}
                       >
                         <span className="w-4 h-4 flex items-center justify-center shrink-0">
-                          {renderFeatureOutlinerIcon(obj, customSymbolPacks)}
+                          {renderFeatureOutlinerIcon(
+                            obj,
+                            customSymbolPacks,
+                            surfaceBasemapMode
+                          )}
                         </span>
                         <span className="text-xs text-[var(--text-primary)] truncate">
                           {obj.horizonStyle?.textContent ?? obj.name}

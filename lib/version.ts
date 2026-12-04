@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.13.0';
+export const APP_VERSION = '0.13.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.13.1',
+    date: '2026-12-04',
+    summaryPl:
+      'Zsynchronizowano kolor ikon elementów na liście obiektów w Menedżerze Warstw (Outlinerze) dla rysunków wektorowych, ramek mediów i napisów z wybranym kolorem obiektu na mapie.',
+    summaryEn:
+      'Synchronized element icon colors in the Layer Manager (Outliner) object list for vector drawings, media frames, and text annotations with their selected map color.',
+  },
   {
     version: '0.13.0',
     date: '2026-12-04',
