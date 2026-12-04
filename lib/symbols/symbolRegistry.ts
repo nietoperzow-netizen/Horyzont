@@ -19,6 +19,8 @@ export interface SymbolDefinition {
 export interface SymbolPack {
   id: string;
   name: string;
+  namePl?: string;
+  nameEn?: string;
   version: string;
   builtin: boolean;
   symbols: SymbolDefinition[];
@@ -205,11 +207,18 @@ export const BUILTIN_CORE_SYMBOLS: SymbolDefinition[] = [
 
 export const BUILTIN_CORE_PACK: SymbolPack = {
   id: BUILTIN_CORE_PACK_ID,
-  name: 'Horyzont Core 13',
-  version: '1.1.0',
+  name: 'Symbole podstawowe',
+  namePl: 'Symbole podstawowe',
+  nameEn: 'Core Symbols',
+  version: '1.2.0',
   builtin: true,
   symbols: BUILTIN_CORE_SYMBOLS,
 };
+
+export function getSymbolPackName(pack: SymbolPack, locale: Locale): string {
+  if (locale === 'pl') return pack.namePl ?? pack.name;
+  return pack.nameEn ?? pack.name;
+}
 
 /**
  * Strips potentially unsafe script/event markup from imported SVG snippets and normalizes
@@ -420,6 +429,57 @@ export function parseImportedSymbolPackFile(
     id: packId,
     name: packName,
     version,
+    builtin: false,
+    symbols,
+  };
+}
+
+export function parseImportedSvgFilesAsPack(
+  files: Array<{ name: string; raw: string }>,
+  groupName?: string
+): SymbolPack {
+  if (files.length === 0) {
+    throw new Error('No SVG files provided');
+  }
+  const stamp = Date.now().toString(36);
+  const packId = `custom.svgpack.${stamp}`;
+  const fallbackName =
+    files.length === 1
+      ? files[0].name.replace(/\.svg$/i, '').trim() || 'SVG'
+      : `${files[0].name.replace(/\.svg$/i, '').trim() || 'SVG'} (+${files.length - 1})`;
+  const resolvedName = groupName?.trim() ? groupName.trim() : fallbackName;
+
+  const symbols: SymbolDefinition[] = [];
+  files.forEach((file, idx) => {
+    const { viewBox, svgBody } = sanitizeSvgBody(file.raw);
+    const baseName = file.name.replace(/\.svg$/i, '').trim() || `Symbol ${idx + 1}`;
+    const slug =
+      baseName
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `sym-${idx + 1}`;
+    symbols.push({
+      id: `custom.${slug}.${stamp}-${idx}`,
+      packId,
+      category: 'custom',
+      labelPl: baseName,
+      labelEn: baseName,
+      defaultColorLight: '#171717',
+      defaultColorDark: '#ededed',
+      defaultMapKind: 'landmark',
+      viewBox,
+      svgBody,
+    });
+  });
+
+  if (symbols.length === 0) {
+    throw new Error('No valid SVG symbols found');
+  }
+
+  return {
+    id: packId,
+    name: resolvedName,
+    version: '1.0.0',
     builtin: false,
     symbols,
   };

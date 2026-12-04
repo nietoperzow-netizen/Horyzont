@@ -115,6 +115,7 @@ function buildObjectsFeatureCollection(
           status: obj.status,
           isEditingLayer: obj.layerId === editingLayerId,
           isMoving: obj.id === movingObjectId,
+          locked: Boolean(obj.locked),
           color: kindColors[obj.kind],
         },
         geometry: {
@@ -527,8 +528,10 @@ export function MapViewport({
       const feat = e.features?.[0];
       const layerId = feat?.properties?.layerId;
       const objId = feat?.properties?.id;
+      const isLocked = Boolean(feat?.properties?.locked);
       if (
         !objId ||
+        isLocked ||
         !editingLayerIdRef.current ||
         layerId !== editingLayerIdRef.current
       ) {
@@ -545,6 +548,10 @@ export function MapViewport({
 
     map.on('mouseenter', 'objects-circles', (e) => {
       const feat = e.features?.[0];
+      if (feat?.properties?.locked) {
+        map.getCanvas().style.cursor = '';
+        return;
+      }
       if (
         pickModeRef.current === 'idle' &&
         editingLayerIdRef.current &&
@@ -614,7 +621,8 @@ export function MapViewport({
       let hitObject: MapObject | null = null;
       if (hitFeatures.length > 0) {
         const objId = hitFeatures[0].properties?.id;
-        hitObject = objectsRef.current.find((o) => o.id === objId) ?? null;
+        const found = objectsRef.current.find((o) => o.id === objId) ?? null;
+        hitObject = found && !found.locked ? found : null;
       } else {
         hitObject = hitTestDrawingObject(
           map,
@@ -700,7 +708,7 @@ export function MapViewport({
         if (hit.length > 0) {
           const objId = hit[0].properties?.id;
           const found = objectsRef.current.find((o) => o.id === objId);
-          if (found) {
+          if (found && !found.locked) {
             callbacksRef.current.onSelectObject(found);
             return;
           }

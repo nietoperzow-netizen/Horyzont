@@ -1,6 +1,6 @@
 export type SidebarPanelId =
   | 'visibility'
-  | 'drawing'
+  | 'symbols'
   | 'objects'
   | 'reports'
   | 'sync'
@@ -27,10 +27,10 @@ export const PANEL_REGISTRY: PanelRegistryEntry[] = [
     titleI18nKey: 'tabs.visibility',
   },
   {
-    id: 'drawing',
+    id: 'symbols',
     defaultSlot: 'left_rail',
     order: 2,
-    titleI18nKey: 'tabs.drawing',
+    titleI18nKey: 'tabs.symbols',
   },
   {
     id: 'objects',

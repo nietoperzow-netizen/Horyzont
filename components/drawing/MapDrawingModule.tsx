@@ -12,6 +12,7 @@ import {
   MousePointer2,
   PenTool,
   Redo2,
+  RotateCcw,
   RotateCw,
   Shapes,
   Spline,
@@ -78,6 +79,7 @@ interface MapDrawingModuleProps {
   suppressInteractions: boolean;
   objects: MapObject[];
   editingLayerId: string | null;
+  editingLayerName?: string | null;
   selectedObjectId: string | null;
   activeTool: DrawingToolId;
   draftStyle: DrawingDraftStyle;
@@ -89,6 +91,8 @@ interface MapDrawingModuleProps {
   onCloseDrawingBar: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onCommitEditLayer?: () => void;
+  onDiscardEditLayer?: () => void;
   onSelectObject: (obj: MapObject) => void;
   onCreateFeature: (payload: NewDrawingFeaturePayload) => void;
   onTranslateObject: (objectId: string, dLat: number, dLon: number) => void;
@@ -101,6 +105,10 @@ interface MapDrawingModuleProps {
   onRequestTextAnchor: (anchor: TextAnchorTarget) => void;
   onRequestSymbolPicker: (target: TextAnchorTarget) => void;
   onRequestContextMenu?: (target: TextAnchorTarget) => void;
+  onRegisterMapUnproject?: (
+    fn: ((screenX: number, screenY: number) => { lat: number; lon: number } | null) | null
+  ) => void;
+  dockSlot?: React.ReactNode;
 }
 
 interface ProjectedOverlayItem {
@@ -109,6 +117,7 @@ interface ProjectedOverlayItem {
   y: number;
   scaleMult: number;
   color: string;
+  zIndex: number;
 }
 
 type ResizeCorner = 'nw' | 'ne' | 'se' | 'sw';
@@ -225,6 +234,7 @@ export function MapDrawingModule({
   suppressInteractions,
   objects,
   editingLayerId,
+  editingLayerName,
   selectedObjectId,
   activeTool,
   draftStyle,
@@ -236,6 +246,8 @@ export function MapDrawingModule({
   onCloseDrawingBar,
   onUndo,
   onRedo,
+  onCommitEditLayer,
+  onDiscardEditLayer,
   onSelectObject,
   onCreateFeature,
   onTranslateObject,
@@ -244,6 +256,8 @@ export function MapDrawingModule({
   onRequestTextAnchor,
   onRequestSymbolPicker,
   onRequestContextMenu,
+  onRegisterMapUnproject,
+  dockSlot,
 }: MapDrawingModuleProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -369,6 +383,22 @@ export function MapDrawingModule({
     }
   }, [activeTool]);
 
+  // Expose map screen->lat/lon projection helper for SymbolLibraryPanel Drag & Drop
+  useEffect(() => {
+    if (!onRegisterMapUnproject) return;
+    if (!map || !mapLoaded) {
+      onRegisterMapUnproject(null);
+      return;
+    }
+    onRegisterMapUnproject((screenX, screenY) => {
+      const ll = map.unproject([screenX, screenY]);
+      return { lat: ll.lat, lon: ll.lng };
+    });
+    return () => {
+      onRegisterMapUnproject(null);
+    };
+  }, [map, mapLoaded, onRegisterMapUnproject]);
+
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !map || !mapLoaded) return;
@@ -398,7 +428,11 @@ export function MapDrawingModule({
     const nextMediaFrames: ProjectedMediaFrameItem[] = [];
     let nextBbox: ActiveBboxOverlayState | null = null;
 
-    for (const rawObj of objectsRef.current) {
+    // Draw back-to-front so index 0 (top of Layer Manager list) renders on top
+    const allObjs = objectsRef.current;
+    for (let idx = allObjs.length - 1; idx >= 0; idx--) {
+      const rawObj = allObjs[idx];
+      const itemZIndex = allObjs.length - idx;
       let obj =
         geomPreview && geomPreview.id === rawObj.id
           ? (() => {
@@ -448,6 +482,7 @@ export function MapDrawingModule({
           y: pt.y,
           scaleMult: resolveScalePixelMultiplier(style?.scaleMode, zoom),
           color,
+          zIndex: itemZIndex,
         });
         continue;
       }
@@ -580,6 +615,7 @@ export function MapDrawingModule({
                 width: fWidth,
                 height: fHeight,
                 clipPolygonCss,
+                zIndex: itemZIndex,
               });
             }
 
@@ -628,6 +664,7 @@ export function MapDrawingModule({
 
         if (
           isSelected &&
+          !obj.locked &&
           editingLayerId &&
           obj.layerId === editingLayerId &&
           activeToolRef.current === 'select' &&
@@ -902,6 +939,7 @@ export function MapDrawingModule({
       const hit = hitTestDrawingObject(map, objectsRef.current, e.point.x, e.point.y);
       if (
         !hit ||
+        hit.locked ||
         hit.layerId !== editingLayerId ||
         (hit.horizonFeatureType !== 'vector_drawing' && hit.horizonFeatureType !== 'media_frame')
       ) {
@@ -1810,7 +1848,11 @@ export function MapDrawingModule({
   );
 
   return (
-    <div ref={containerRef} className="absolute inset-0 pointer-events-none z-[12]">
+    <div
+      ref={containerRef}
+      data-map-drawing-surface="true"
+      className="absolute inset-0 pointer-events-none z-[12]"
+    >
       {/* Embedded Media Frame Carousels (rendered beneath canvas stroke borders & bbox) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-[1]">
         {projectedMediaFrames.map((frame) => (
@@ -1831,9 +1873,10 @@ export function MapDrawingModule({
 
       {/* Projected SVG Symbols & Text Annotations Layer */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-[3]">
-        {projectedItems.map(({ obj, x, y, scaleMult, color }) => {
+        {projectedItems.map(({ obj, x, y, scaleMult, color, zIndex }) => {
           const isSelected = obj.id === selectedObjectId;
-          const isEditable = obj.layerId === editingLayerId;
+          const isLockedObj = Boolean(obj.locked);
+          const isEditable = obj.layerId === editingLayerId && !isLockedObj;
           const isInactive = obj.status === 'inactive';
 
           if (obj.horizonFeatureType === 'point_symbol') {
@@ -1845,10 +1888,11 @@ export function MapDrawingModule({
                 style={{
                   left: `${x}px`,
                   top: `${y}px`,
+                  zIndex: isSelected ? zIndex + 500 : zIndex,
                   opacity: isInactive ? 0.35 : 1,
                 }}
                 onPointerDown={(ev) => {
-                  if (suppressInteractions || activeTool !== 'select') return;
+                  if (suppressInteractions || activeTool !== 'select' || isLockedObj) return;
                   ev.stopPropagation();
                   onSelectObject(obj);
                   if (!isEditable || !map) return;
@@ -1888,7 +1932,7 @@ export function MapDrawingModule({
                   window.addEventListener('pointerup', onWinUp);
                 }}
                 className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center ${
-                  activeTool === 'select' && !suppressInteractions
+                  activeTool === 'select' && !suppressInteractions && !isLockedObj
                     ? isEditable
                       ? 'pointer-events-auto cursor-grab'
                       : 'pointer-events-auto cursor-pointer'
@@ -1926,12 +1970,13 @@ export function MapDrawingModule({
                 style={{
                   left: `${x}px`,
                   top: `${y}px`,
+                  zIndex: isSelected ? zIndex + 500 : zIndex,
                   color,
                   fontSize: `${fontSizePx}px`,
                   opacity: isInactive ? 0.4 : 1,
                 }}
                 onPointerDown={(ev) => {
-                  if (suppressInteractions || activeTool !== 'select') return;
+                  if (suppressInteractions || activeTool !== 'select' || isLockedObj) return;
                   ev.stopPropagation();
                   onSelectObject(obj);
                   if (!isEditable || !map) return;
@@ -1975,7 +2020,7 @@ export function MapDrawingModule({
                     ? 'bg-[var(--surface-elevated)]/85 border border-[var(--border-subtle)] shadow-xs'
                     : ''
                 } ${isSelected ? 'ring-2 ring-[var(--accent-cyan)]' : ''} ${
-                  activeTool === 'select' && !suppressInteractions
+                  activeTool === 'select' && !suppressInteractions && !isLockedObj
                     ? isEditable
                       ? 'pointer-events-auto cursor-grab'
                       : 'pointer-events-auto cursor-pointer'
@@ -1993,6 +2038,7 @@ export function MapDrawingModule({
 
       {/* Interactive Bounding Box Handles, Vertex Control Points & Attached Name/Delete Badge */}
       {activeBboxOverlay &&
+        !activeBboxOverlay.obj.locked &&
         editingLayerId === activeBboxOverlay.obj.layerId &&
         activeTool === 'select' &&
         !suppressInteractions && (
@@ -2112,8 +2158,8 @@ export function MapDrawingModule({
                   </span>
                   <button
                     type="button"
-                    title={t('contextMenu.deleteObject')}
-                    aria-label={t('contextMenu.deleteObject')}
+                    title={t('contextMenu.deleteFeature')}
+                    aria-label={t('contextMenu.deleteFeature')}
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteFeature?.(obj.id);
@@ -2233,6 +2279,9 @@ export function MapDrawingModule({
         </div>
       )}
 
+      {/* Contextual Floating Dock (Style or Selected Feature Inspector) above Bottom Toolbar */}
+      {dockSlot}
+
       {/* Excalidraw-inspired Floating Map Drawing Toolbar */}
       {(drawingBarOpen || activeTool !== 'select') && (
         <div
@@ -2286,6 +2335,38 @@ export function MapDrawingModule({
               >
                 <Redo2 className="w-4 h-4" />
               </button>
+
+              {onCommitEditLayer && (
+                <>
+                  <div className="w-px h-5 bg-[var(--border-subtle)] mx-0.5 shrink-0" />
+                  {editingLayerName && (
+                    <span className="hidden sm:inline-block px-1.5 text-[10px] font-mono text-[var(--text-muted)] max-w-[90px] truncate select-none">
+                      {editingLayerName}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onCommitEditLayer}
+                    title={t('layers.commitEditBtn')}
+                    aria-label={t('layers.commitEditBtn')}
+                    className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[34px] md:px-2 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">{t('layers.commitEditBtn')}</span>
+                  </button>
+                  {onDiscardEditLayer && (
+                    <button
+                      type="button"
+                      onClick={onDiscardEditLayer}
+                      title={t('layers.discardEditBtn')}
+                      aria-label={t('layers.discardEditBtn')}
+                      className="min-w-[44px] min-h-[44px] md:min-w-[34px] md:min-h-[34px] rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </>
+              )}
             </>
           )}
 

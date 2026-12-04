@@ -141,6 +141,7 @@ export function mergePulledOperationIntoBundle(params: {
         ...(parsed.layerCat ? { layerCat: parsed.layerCat } : {}),
         immutable: parsed.immutable,
         author: parsed.author,
+        ...(parsed.groups && parsed.groups.length > 0 ? { groups: parsed.groups } : {}),
       };
 
       const computedHash =
@@ -152,6 +153,9 @@ export function mergePulledOperationIntoBundle(params: {
             ? {
                 ...l,
                 ...layerMeta,
+                ...(parsed.groups && parsed.groups.length > 0
+                  ? { groups: parsed.groups }
+                  : { groups: undefined }),
                 locked: true,
                 revision: parsed.revision,
                 contentHash: computedHash,

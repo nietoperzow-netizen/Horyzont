@@ -20,6 +20,7 @@ export interface ProjectedMediaFrameItem {
   width: number;
   height: number;
   clipPolygonCss?: string;
+  zIndex?: number;
 }
 
 interface MediaFrameCarouselProps {
@@ -119,22 +120,29 @@ export function MediaFrameCarousel({
         width: `${frame.width}px`,
         height: `${frame.height}px`,
         clipPath: frame.clipPolygonCss,
+        ...(frame.zIndex !== undefined ? { zIndex: frame.zIndex } : {}),
       }}
       onPointerDown={(e) => {
         if (!interactive || e.button === 2) return;
-        e.stopPropagation();
+        const isLocked = Boolean(frame.obj.locked);
+        if (!isLocked) {
+          e.stopPropagation();
+        }
 
-        // Desktop mouse during active edit mode translates frame on map;
-        // Touch gestures and non-edit mode allow swiping through slides directly.
-        if (isEditingLayer && e.pointerType !== 'touch') {
+        // Desktop mouse during active edit mode translates frame on map (unless locked)
+        if (isEditingLayer && !isLocked && e.pointerType !== 'touch') {
           onStartDesktopTranslate(frame.obj, e.clientX, e.clientY);
           return;
         }
 
         if (attachments.length <= 1) {
-          onSelectObject(frame.obj);
+          if (!isLocked) {
+            onSelectObject(frame.obj);
+          }
           return;
         }
+
+        e.stopPropagation();
 
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -186,7 +194,7 @@ export function MediaFrameCarousel({
           } else {
             goPrev();
           }
-        } else if (!s.moved) {
+        } else if (!s.moved && !frame.obj.locked) {
           onSelectObject(frame.obj);
         }
       }}

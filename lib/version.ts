@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.17.0';
+export const APP_VERSION = '0.18.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.18.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Przebudowano workflow rysowania i Biblioteki Symboli: wydzielono osobny panel boczny „Biblioteka Symboli” z rozwijanymi akordeonami paczek („Symbole podstawowe” oraz paczki importowane SVG/JSON) i przeciąganiem symboli bezpośrednio na mapę. Przy zablokowanych warstwach pojawia się okno wyboru warstwy docelowej (lub utworzenia nowej). Ikona pióra w lewym pasku aktywności włącza wyłącznie dolny pasek rysowania z kontekstowym dokiem stylów i inspektora (DrawingFloatingDock) nad belką narzędzi bez otwierania panelu bocznego. W Menedżerze Warstw (Outlinerze) dodano indywidualną blokadę obiektów kłódką, zmianę kolejności Z-order przez przeciąganie góra/dół zsynchronizowaną z mapą oraz grupowanie obiektów w nazwane foldery (zaznaczanie Ctrl+Klik / długie przytrzymanie na dotyku bez pól wyboru) z czystym zapisem w .geojson.',
+    summaryEn:
+      'Overhauled Drawing & Symbol Library UX: separated a dedicated "Symbol Library" sidebar panel with collapsible accordion packs ("Core Symbols" and batch-imported SVG/JSON packs) and direct pointer drag-and-drop onto the map. When layers are locked, a target layer picker modal lets operators unlock or create a layer on demand. The Activity Rail PenTool now toggles only the bottom drawing toolbar with a contextual style & feature inspector dock (DrawingFloatingDock) anchored above the bar without opening any side panel. Upgraded the Layer Manager Outliner with per-object padlock protection, drag-and-drop Z-order reordering synced to map rendering, and Illustrator-style named object groups (Ctrl+Click / touch long-press multi-select without checkboxes) persisted cleanly in .geojson.',
+  },
   {
     version: '0.17.0',
     date: '2026-12-04',

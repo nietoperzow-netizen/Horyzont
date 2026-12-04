@@ -44,6 +44,7 @@
   },
   "tabs": {
     "visibility": "Visibility",
+    "symbols": "Symbol Library",
     "drawing": "Drawing & Symbols",
     "objects": "Objects",
     "reports": "Reports",
@@ -53,6 +54,7 @@
   "rail": {
     "ariaLabel": "Workspace panels and map functions rail",
     "toggleLayerManager": "GeoJSON Layer Manager",
+    "toggleDrawingBar": "Map drawing toolbar",
     "toggleDrawerClose": "Collapse side panel",
     "toggleDrawerOpen": "Expand side panel",
     "toggleLosTray": "Show / hide LoS terrain profile",
@@ -248,7 +250,22 @@
     "hideFeature": "Hide element on map",
     "showFeature": "Show element on map",
     "focusFeature": "Center & select element",
-    "deleteFeature": "Delete element"
+    "deleteFeature": "Delete element",
+    "objectLockedLabel": "Locked",
+    "objectLockedNotice": "This element is locked against editing and moving. Unlock it in the Layer Manager.",
+    "lockFeatureBtn": "Lock element against edits",
+    "unlockFeatureBtn": "Unlock element",
+    "dragReorderAria": "Drag to reorder",
+    "multiSelectHint": "Ctrl+Click or long-press to multi-select",
+    "selectedMultiCount": "Selected: {count}",
+    "defaultGroupPrefix": "Group",
+    "groupSelectedBtn": "Group selected",
+    "renameGroupBtn": "Rename group",
+    "lockGroupBtn": "Lock entire group",
+    "unlockGroupBtn": "Unlock entire group",
+    "showGroupBtn": "Show group on map",
+    "hideGroupBtn": "Hide group on map",
+    "ungroupBtn": "Ungroup objects"
   },
   "workspace": {
     "title": "Workspace Tree",
@@ -607,5 +624,15 @@
     "mediaLiveBadge": "LIVE",
     "openStreamExternal": "Open stream in new tab",
     "mediaStreamConnectingOrOffline": "Connecting to network stream..."
+  },
+  "symbols": {
+    "defaultsTitle": "New symbol defaults",
+    "dragHint": "Drag a symbol onto the map or tap to place",
+    "dropHereHint": "Drop symbol on map",
+    "targetLayerTitle": "Select target layer",
+    "unlockPromptDrop": "All layers are currently locked. Choose a layer to unlock and place the symbol on the map.",
+    "unlockPromptDraw": "All layers are currently locked. Choose a layer to unlock and activate the selected tool.",
+    "unlockAndUseBtn": "Unlock",
+    "noEditableLayersHint": "No editable layers belonging to you yet. Create your own team layer."
   }
 }

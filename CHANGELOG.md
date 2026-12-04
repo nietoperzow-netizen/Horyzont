@@ -1,5 +1,12 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.18.0] - 2026-12-04
+### Dodano i przebudowano
+- **Dedykowany panel „Biblioteka Symboli” (`SymbolLibraryPanel`):** przeniesiono przeglądarkę symboli do osobnej zakładki paska aktywności (`Shapes`) z rozwijanymi folderami akordeonowymi („Symbole podstawowe” oraz paczki automatycznie tworzone z importowanych plików `.svg`/`.json`), domyślnymi ustawieniami koloru/skalowania i bezpośrednim przeciąganiem symboli na mapę (z podglądem portalu oraz obsługą kliknięcia).
+- **Wybór warstwy docelowej przy zablokowanych warstwach (`TargetLayerPickerModal`):** upuszczenie symbolu z biblioteki lub aktywacja narzędzia rysowania przy braku otwartej sesji edycji wyświetla okno wyboru warstwy edytowalnej (lub utworzenia własnej warstwy), automatycznie ją odblokowuje i natychmiast kończy rozpoczętą akcję.
+- **Czysty tryb dolnego paska rysowania i kontekstowy dok (`ActivityRail`, `MapDrawingModule`, `DrawingFloatingDock`):** przycisk pióra (`PenTool`) na lewym pasku aktywności włącza wyłącznie dolną belkę rysowania (z nazwą edytowanej warstwy oraz przyciskami `Zatwierdź` / `Odrzuć` przy Cofnij/Ponów). Nad belką pojawia się kompaktowy dok stylów narzędzia lub pełny inspektor zaznaczonego elementu na mapie (w tym załączniki foto/wideo/LIVE) bez otwierania bocznej szuflady.
+- **Outliner warstw: blokada obiektów, zmiana kolejności Z-order i nazwane grupy (`FloatingLayerManager`, `geojsonLayer`):** dodano trwałą blokadę pojedynczego obiektu ikoną kłódki (`locked`, pełna ochrona przed zaznaczeniem, przesuwaniem i usunięciem), zmianę kolejności warstwowej przez przeciąganie góra/dół (góra listy = najwyższa warstwa na mapie) oraz grupowanie zaznaczonych obiektów (przez `Ctrl+Klik` / `Shift+Klik` lub długie przytrzymanie na telefonie — bez pól wyboru) w nazwane grupy z własną kłódką, oczkiem, zmianą nazwy i rozgrupowaniem.
+
 ## [0.17.0] - 2026-12-04
 ### Dodano i ulepszono
 - **Nowe symbole w bibliotece (`symbolRegistry`):** dodano symbole **Wieża nadawcza** (`base.broadcast_tower`), **Kamera obserwacyjna** (`base.surveillance_cam`) oraz **Dron (Quadro)** w widoku z góry (`base.quadcopter_drone`), powiększając wbudowaną paczkę bazową do 13 symboli (`Horyzont Core 13`).

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Camera,
@@ -12,7 +12,11 @@ import {
   Eye,
   EyeOff,
   Film,
+  Folder,
+  FolderOpen,
+  FolderPlus,
   Frame,
+  GripVertical,
   Hexagon,
   Lock,
   MapPin,
@@ -29,6 +33,8 @@ import {
   Trash2,
   Type,
   Undo2,
+  Unlink,
+  Unlock,
   Upload,
   X,
 } from 'lucide-react';
@@ -44,6 +50,7 @@ import {
 import { findSymbolById, type SymbolPack } from '@/lib/symbols/symbolRegistry';
 import { useTheme } from '@/lib/theme';
 import type {
+  HorizonObjectGroup,
   MapObject,
   OperationManifest,
   OperatorIdentity,
@@ -69,6 +76,7 @@ interface FloatingLayerManagerProps {
   onSelectActiveLayer: (layerId: string) => void;
   onToggleVisibility: (layerId: string) => void;
   onToggleFeatureVisibility: (objectId: string) => void;
+  onToggleMultipleFeaturesVisibility?: (objectIds: string[], visible: boolean) => void;
   onSelectAndFocusFeature: (obj: MapObject) => void;
   onStartEditLayer: (layerId: string) => void;
   onCommitEditLayer: () => void;
@@ -80,9 +88,39 @@ interface FloatingLayerManagerProps {
   onExportLayer: (layerId: string) => void;
   onDeleteLayer: (layerId: string) => { ok: boolean };
   onDeleteFeature?: (objectId: string) => void;
+  onToggleObjectLock?: (objectId: string) => void;
+  onReorderLayerObjects?: (
+    layerId: string,
+    orderedObjectIds: string[],
+    groupAssignments?: Record<string, string | undefined>
+  ) => void;
+  onCreateObjectGroup?: (
+    layerId: string,
+    name: string,
+    objectIds: string[]
+  ) => void;
+  onUpdateObjectGroup?: (
+    layerId: string,
+    groupId: string,
+    patch: Partial<HorizonObjectGroup>
+  ) => void;
+  onUngroupObjects?: (layerId: string, groupId: string) => void;
 }
 
 const CUSTOM_LAYER_CAT_VALUE = '__custom__';
+
+type LayerOutlinerEntry =
+  | { kind: 'object'; obj: MapObject }
+  | { kind: 'group'; group: HorizonObjectGroup; members: MapObject[] };
+
+interface DragReorderState {
+  layerId: string;
+  dragKind: 'object' | 'group';
+  dragId: string;
+  targetKind: 'object' | 'group' | null;
+  targetId: string | null;
+  position: 'before' | 'after' | 'into_group' | null;
+}
 
 function renderFeatureOutlinerIcon(
   obj: MapObject,
@@ -165,6 +203,7 @@ export function FloatingLayerManager({
   onSelectActiveLayer,
   onToggleVisibility,
   onToggleFeatureVisibility,
+  onToggleMultipleFeaturesVisibility,
   onSelectAndFocusFeature,
   onStartEditLayer,
   onCommitEditLayer,
@@ -176,6 +215,11 @@ export function FloatingLayerManager({
   onExportLayer,
   onDeleteLayer,
   onDeleteFeature,
+  onToggleObjectLock,
+  onReorderLayerObjects,
+  onCreateObjectGroup,
+  onUpdateObjectGroup,
+  onUngroupObjects,
 }: FloatingLayerManagerProps) {
   const { t } = useI18n();
   const { theme } = useTheme();
@@ -208,6 +252,28 @@ export function FloatingLayerManager({
     Record<string, boolean>
   >({});
   const [readonlySectionOpen, setReadonlySectionOpen] = useState(false);
+
+  // Multi-selection for object grouping (strictly NO checkboxes: Ctrl/Shift+Click or touch long-press)
+  const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
+  const lastClickedObjIdRef = useRef<string | null>(null);
+  const touchLongPressRef = useRef<{
+    timer: number | null;
+    objId: string;
+    startX: number;
+    startY: number;
+    triggered: boolean;
+  } | null>(null);
+
+  // Group UI states (local collapsed state for readonly layers + inline rename)
+  const [localCollapsedGroups, setLocalCollapsedGroups] = useState<
+    Record<string, boolean>
+  >({});
+  const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
+  const [groupNameDraft, setGroupNameDraft] = useState('');
+
+  // Pointer vertical drag-and-drop reordering state
+  const [dragReorder, setDragReorder] = useState<DragReorderState | null>(null);
+  const dragReorderRef = useRef<DragReorderState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -278,6 +344,164 @@ export function FloatingLayerManager({
     return map;
   }, [objects]);
 
+  const objectsByLayerRef = useRef(objectsByLayer);
+  const layersRef = useRef(layers);
+  const onReorderRef = useRef(onReorderLayerObjects);
+  useEffect(() => {
+    objectsByLayerRef.current = objectsByLayer;
+    layersRef.current = layers;
+    onReorderRef.current = onReorderLayerObjects;
+  }, [objectsByLayer, layers, onReorderLayerObjects]);
+
+  // Global pointer tracking for vertical drag-and-drop reordering
+  useEffect(() => {
+    const computeReorderCommit = (state: DragReorderState) => {
+      const reorderFn = onReorderRef.current;
+      if (!reorderFn || !state.targetId || !state.position) return;
+      if (state.dragKind === state.targetKind && state.dragId === state.targetId) {
+        return;
+      }
+
+      const layerObjs = objectsByLayerRef.current.get(state.layerId) ?? [];
+      if (layerObjs.length === 0) return;
+      const targetLayer = layersRef.current.find((l) => l.id === state.layerId);
+      const validGroupIds = new Set((targetLayer?.groups ?? []).map((g) => g.id));
+
+      const movingIds =
+        state.dragKind === 'group'
+          ? layerObjs
+              .filter((o) => o.horizonGroupId === state.dragId)
+              .map((o) => o.id)
+          : [state.dragId];
+      if (movingIds.length === 0) return;
+
+      const movingSet = new Set(movingIds);
+      const remaining = layerObjs.filter((o) => !movingSet.has(o.id));
+
+      let insertIdx = remaining.length;
+      let nextGroupPatch: Record<string, string | undefined> | undefined;
+
+      if (state.targetKind === 'group') {
+        const targetMembers = remaining.filter(
+          (o) => o.horizonGroupId === state.targetId
+        );
+        if (state.position === 'into_group' && state.dragKind === 'object') {
+          const firstIdx = remaining.findIndex(
+            (o) => o.horizonGroupId === state.targetId
+          );
+          insertIdx = firstIdx >= 0 ? firstIdx : remaining.length;
+          nextGroupPatch = { [state.dragId]: state.targetId };
+        } else if (targetMembers.length > 0) {
+          const firstIdx = remaining.findIndex(
+            (o) => o.horizonGroupId === state.targetId
+          );
+          const lastIdx =
+            firstIdx +
+            targetMembers.length -
+            1;
+          insertIdx = state.position === 'before' ? firstIdx : lastIdx + 1;
+          if (state.dragKind === 'object') {
+            nextGroupPatch = { [state.dragId]: undefined };
+          }
+        }
+      } else if (state.targetKind === 'object') {
+        const targetIdx = remaining.findIndex((o) => o.id === state.targetId);
+        if (targetIdx >= 0) {
+          const targetObj = remaining[targetIdx];
+          insertIdx = state.position === 'before' ? targetIdx : targetIdx + 1;
+          if (state.dragKind === 'object') {
+            const targetGroupId =
+              targetObj.horizonGroupId && validGroupIds.has(targetObj.horizonGroupId)
+                ? targetObj.horizonGroupId
+                : undefined;
+            const draggedObj = layerObjs.find((o) => o.id === state.dragId);
+            if ((draggedObj?.horizonGroupId ?? undefined) !== targetGroupId) {
+              nextGroupPatch = { [state.dragId]: targetGroupId };
+            }
+          }
+        }
+      }
+
+      const nextOrderedIds = [
+        ...remaining.slice(0, insertIdx).map((o) => o.id),
+        ...movingIds,
+        ...remaining.slice(insertIdx).map((o) => o.id),
+      ];
+
+      reorderFn(state.layerId, nextOrderedIds, nextGroupPatch);
+    };
+
+    const handleWinMove = (e: PointerEvent) => {
+      const cur = dragReorderRef.current;
+      if (!cur) return;
+
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const dropEl = el?.closest(
+        `[data-layer-drop-layer="${cur.layerId}"]`
+      ) as HTMLElement | null;
+
+      if (!dropEl) {
+        if (cur.targetId !== null) {
+          const updated: DragReorderState = {
+            ...cur,
+            targetKind: null,
+            targetId: null,
+            position: null,
+          };
+          dragReorderRef.current = updated;
+          setDragReorder(updated);
+        }
+        return;
+      }
+
+      const targetKind = dropEl.dataset.layerDropKind as 'object' | 'group' | undefined;
+      const targetId = dropEl.dataset.layerDropId;
+      if (!targetKind || !targetId) return;
+      if (targetKind === cur.dragKind && targetId === cur.dragId) return;
+
+      const rect = dropEl.getBoundingClientRect();
+      const relY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+      let position: 'before' | 'after' | 'into_group';
+      if (targetKind === 'group' && cur.dragKind === 'object') {
+        position = relY < 0.28 ? 'before' : relY > 0.72 ? 'after' : 'into_group';
+      } else {
+        position = relY < 0.5 ? 'before' : 'after';
+      }
+
+      if (
+        cur.targetKind !== targetKind ||
+        cur.targetId !== targetId ||
+        cur.position !== position
+      ) {
+        const updated: DragReorderState = {
+          ...cur,
+          targetKind,
+          targetId,
+          position,
+        };
+        dragReorderRef.current = updated;
+        setDragReorder(updated);
+      }
+    };
+
+    const handleWinUp = () => {
+      const cur = dragReorderRef.current;
+      if (!cur) return;
+      dragReorderRef.current = null;
+      setDragReorder(null);
+      computeReorderCommit(cur);
+    };
+
+    window.addEventListener('pointermove', handleWinMove);
+    window.addEventListener('pointerup', handleWinUp);
+    window.addEventListener('pointercancel', handleWinUp);
+    return () => {
+      window.removeEventListener('pointermove', handleWinMove);
+      window.removeEventListener('pointerup', handleWinUp);
+      window.removeEventListener('pointercancel', handleWinUp);
+    };
+  }, []);
+
   const isLayerExpanded = (layer: VectorLayer, isEditable: boolean) => {
     if (layer.id in expandedLayerOverrides) {
       return expandedLayerOverrides[layer.id];
@@ -323,6 +547,338 @@ export function FloatingLayerManager({
   const actionBtnClass =
     'min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0';
 
+  const buildLayerOutlinerEntries = (
+    layer: VectorLayer,
+    layerObjs: MapObject[]
+  ): LayerOutlinerEntry[] => {
+    const groups = layer.groups ?? [];
+    if (groups.length === 0) {
+      return layerObjs.map((obj) => ({ kind: 'object', obj }));
+    }
+    const groupMap = new Map(groups.map((g) => [g.id, g]));
+    const seenGroupIds = new Set<string>();
+    const entries: LayerOutlinerEntry[] = [];
+
+    for (const obj of layerObjs) {
+      const gid = obj.horizonGroupId;
+      if (!gid || !groupMap.has(gid)) {
+        entries.push({ kind: 'object', obj });
+        continue;
+      }
+      if (seenGroupIds.has(gid)) continue;
+      seenGroupIds.add(gid);
+      const members = layerObjs.filter((o) => o.horizonGroupId === gid);
+      entries.push({ kind: 'group', group: groupMap.get(gid)!, members });
+    }
+
+    for (const g of groups) {
+      if (!seenGroupIds.has(g.id)) {
+        entries.push({ kind: 'group', group: g, members: [] });
+      }
+    }
+
+    return entries;
+  };
+
+  const renderObjectRow = (
+    obj: MapObject,
+    layerObjs: MapObject[],
+    isEditingThis: boolean,
+    nested = false
+  ) => {
+    const isObjSelected = obj.id === selectedObjectId;
+    const isMultiSelected =
+      isEditingThis && multiSelectedIds.includes(obj.id);
+    const isObjHidden = hiddenFeatureIds.has(obj.id);
+    const isObjLocked = Boolean(obj.locked);
+    const attachments = obj.attachments ?? [];
+    const attExpanded =
+      attachments.length > 0 && Boolean(expandedFeatureAttachments[obj.id]);
+
+    const isDropTarget =
+      dragReorder?.layerId === obj.layerId &&
+      dragReorder?.targetKind === 'object' &&
+      dragReorder?.targetId === obj.id;
+    const dropBorderClass = isDropTarget
+      ? dragReorder.position === 'before'
+        ? 'border-t-2 border-[var(--accent-cyan)]'
+        : 'border-b-2 border-[var(--accent-cyan)]'
+      : '';
+
+    const handleRowClick = (e: React.MouseEvent) => {
+      if (touchLongPressRef.current?.triggered) {
+        touchLongPressRef.current = null;
+        return;
+      }
+
+      if (isEditingThis && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        lastClickedObjIdRef.current = obj.id;
+        setMultiSelectedIds((prev) =>
+          prev.includes(obj.id)
+            ? prev.filter((id) => id !== obj.id)
+            : [...prev, obj.id]
+        );
+        return;
+      }
+
+      if (isEditingThis && e.shiftKey && lastClickedObjIdRef.current) {
+        e.preventDefault();
+        const anchorIdx = layerObjs.findIndex(
+          (o) => o.id === lastClickedObjIdRef.current
+        );
+        const curIdx = layerObjs.findIndex((o) => o.id === obj.id);
+        if (anchorIdx >= 0 && curIdx >= 0) {
+          const lo = Math.min(anchorIdx, curIdx);
+          const hi = Math.max(anchorIdx, curIdx);
+          const rangeIds = layerObjs.slice(lo, hi + 1).map((o) => o.id);
+          setMultiSelectedIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
+          return;
+        }
+      }
+
+      // If already in touch multi-select mode, tap toggles item cleanly
+      if (isEditingThis && multiSelectedIds.length > 0 && e.detail > 0) {
+        // Only toggle if user already initiated multi-select via long-press/Ctrl; normal click without modifiers clears or focuses unless toggled
+        lastClickedObjIdRef.current = obj.id;
+      } else {
+        lastClickedObjIdRef.current = obj.id;
+      }
+
+      onSelectAndFocusFeature(obj);
+    };
+
+    const handleTouchPointerDown = (e: React.PointerEvent) => {
+      if (!isEditingThis || e.pointerType !== 'touch') return;
+      const objId = obj.id;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const timer = window.setTimeout(() => {
+        if (touchLongPressRef.current?.objId !== objId) return;
+        touchLongPressRef.current.triggered = true;
+        setMultiSelectedIds((prev) =>
+          prev.includes(objId) ? prev.filter((id) => id !== objId) : [...prev, objId]
+        );
+      }, 420);
+      touchLongPressRef.current = {
+        timer,
+        objId,
+        startX,
+        startY,
+        triggered: false,
+      };
+    };
+
+    const handleTouchPointerMove = (e: React.PointerEvent) => {
+      const lp = touchLongPressRef.current;
+      if (!lp || lp.objId !== obj.id) return;
+      if (Math.hypot(e.clientX - lp.startX, e.clientY - lp.startY) > 8) {
+        if (lp.timer !== null) window.clearTimeout(lp.timer);
+        touchLongPressRef.current = null;
+      }
+    };
+
+    const handleTouchPointerEnd = () => {
+      const lp = touchLongPressRef.current;
+      if (!lp) return;
+      if (lp.timer !== null) window.clearTimeout(lp.timer);
+      if (!lp.triggered) {
+        touchLongPressRef.current = null;
+      }
+    };
+
+    return (
+      <div key={obj.id} className={`space-y-1 ${nested ? 'ml-3 pl-2 border-l border-[var(--border-subtle)]' : ''}`}>
+        <div
+          data-layer-drop-layer={obj.layerId}
+          data-layer-drop-kind="object"
+          data-layer-drop-id={obj.id}
+          className={`flex items-center gap-1 rounded-[6px] px-1 py-0.5 transition-colors ${dropBorderClass} ${
+            isMultiSelected
+              ? 'bg-[var(--accent-cyan)]/15 ring-1 ring-[var(--accent-cyan)]'
+              : isObjSelected
+                ? 'bg-[var(--surface-hover)] ring-1 ring-[var(--border-strong)]'
+                : 'hover:bg-[var(--surface-hover)]'
+          }`}
+        >
+          {isEditingThis && onReorderLayerObjects && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                if (e.button === 2) return;
+                e.stopPropagation();
+                const initial: DragReorderState = {
+                  layerId: obj.layerId,
+                  dragKind: 'object',
+                  dragId: obj.id,
+                  targetKind: null,
+                  targetId: null,
+                  position: null,
+                };
+                dragReorderRef.current = initial;
+                setDragReorder(initial);
+              }}
+              title={t('layers.dragReorderAria')}
+              aria-label={t('layers.dragReorderAria')}
+              className="min-w-[32px] min-h-[36px] md:min-w-[20px] md:min-h-[26px] flex items-center justify-center text-[var(--text-subtle)] hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none shrink-0"
+            >
+              <GripVertical className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {attachments.length > 0 ? (
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedFeatureAttachments((prev) => ({
+                  ...prev,
+                  [obj.id]: !attExpanded,
+                }))
+              }
+              aria-expanded={attExpanded}
+              className="w-6 h-6 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+            >
+              {attExpanded ? (
+                <ChevronDown className="w-3 h-3" />
+              ) : (
+                <ChevronRight className="w-3 h-3" />
+              )}
+            </button>
+          ) : (
+            !isEditingThis && <span className="w-2 shrink-0" aria-hidden="true" />
+          )}
+
+          <button
+            type="button"
+            onClick={handleRowClick}
+            onPointerDown={handleTouchPointerDown}
+            onPointerMove={handleTouchPointerMove}
+            onPointerUp={handleTouchPointerEnd}
+            onPointerCancel={handleTouchPointerEnd}
+            title={t('layers.focusFeature')}
+            className={`flex-1 min-w-0 min-h-[36px] md:min-h-[28px] flex items-center gap-1.5 text-left cursor-pointer ${
+              isObjHidden ? 'opacity-45' : ''
+            }`}
+          >
+            <span className="w-4 h-4 flex items-center justify-center shrink-0">
+              {renderFeatureOutlinerIcon(
+                obj,
+                customSymbolPacks,
+                surfaceBasemapMode
+              )}
+            </span>
+            <span
+              className={`text-xs truncate ${
+                isObjLocked ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+              }`}
+            >
+              {obj.horizonStyle?.textContent ?? obj.name}
+            </span>
+            {attachments.length > 0 && (
+              <span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">
+                · {attachments.length}
+              </span>
+            )}
+          </button>
+
+          {/* Per-Object Padlock (Interactive in edit mode, indicator when locked) */}
+          {isEditingThis && onToggleObjectLock ? (
+            <button
+              type="button"
+              onClick={() => onToggleObjectLock(obj.id)}
+              title={
+                isObjLocked
+                  ? t('layers.unlockFeatureBtn')
+                  : t('layers.lockFeatureBtn')
+              }
+              aria-label={
+                isObjLocked
+                  ? t('layers.unlockFeatureBtn')
+                  : t('layers.lockFeatureBtn')
+              }
+              aria-pressed={isObjLocked}
+              className={`min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center cursor-pointer shrink-0 ${
+                isObjLocked
+                  ? 'text-[var(--status-warning)] bg-[var(--status-warning)]/10'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isObjLocked ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Unlock className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
+              )}
+            </button>
+          ) : (
+            isObjLocked && (
+              <span
+                title={t('layers.objectLockedLabel')}
+                className="w-6 h-6 flex items-center justify-center text-[var(--status-warning)] shrink-0"
+              >
+                <Lock className="w-3 h-3" />
+              </span>
+            )
+          )}
+
+          <button
+            type="button"
+            onClick={() => onToggleFeatureVisibility(obj.id)}
+            title={
+              isObjHidden
+                ? t('layers.showFeature')
+                : t('layers.hideFeature')
+            }
+            aria-label={
+              isObjHidden
+                ? t('layers.showFeature')
+                : t('layers.hideFeature')
+            }
+            aria-pressed={!isObjHidden}
+            className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            {isObjHidden ? (
+              <EyeOff className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          {isEditingThis && onDeleteFeature && !isObjLocked && (
+            <button
+              type="button"
+              onClick={() => onDeleteFeature(obj.id)}
+              title={t('layers.deleteFeature')}
+              aria-label={t('layers.deleteFeature')}
+              className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {attExpanded && (
+          <div className="ml-6 pl-2 border-l border-[var(--border-subtle)] space-y-0.5">
+            {attachments.map((att) => (
+              <div
+                key={att.id}
+                className="flex items-center gap-1.5 py-0.5 text-[10px] font-mono text-[var(--text-muted)] truncate"
+              >
+                {att.mediaType === 'stream' ? (
+                  <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
+                ) : att.mediaType === 'video' ? (
+                  <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
+                ) : (
+                  <Camera className="w-3 h-3 shrink-0" />
+                )}
+                <span className="truncate">{att.fileName}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderLayerCard = (layer: VectorLayer) => {
     const isActive = layer.id === activeLayerId;
     const isEditingThis = layer.id === editingLayerId;
@@ -341,6 +897,12 @@ export function FloatingLayerManager({
     );
     const relPath = resolveLayerRelativePath(layer, operationManifest);
     const expanded = isLayerExpanded(layer, perm.editable);
+
+    const layerObjIdsSet = new Set(layerObjs.map((o) => o.id));
+    const selectedInThisLayer = isEditingThis
+      ? multiSelectedIds.filter((id) => layerObjIdsSet.has(id))
+      : [];
+    const outlinerEntries = buildLayerOutlinerEntries(layer, layerObjs);
 
     return (
       <div
@@ -462,7 +1024,10 @@ export function FloatingLayerManager({
           <div className="flex flex-wrap items-center gap-1.5 pl-7">
             <button
               type="button"
-              onClick={onCommitEditLayer}
+              onClick={() => {
+                setMultiSelectedIds([]);
+                onCommitEditLayer();
+              }}
               className="flex-1 min-h-[40px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5 shrink-0" />
@@ -494,7 +1059,10 @@ export function FloatingLayerManager({
             )}
             <button
               type="button"
-              onClick={onDiscardEditLayer}
+              onClick={() => {
+                setMultiSelectedIds([]);
+                onDiscardEditLayer();
+              }}
               title={t('layers.discardEditBtn')}
               className="min-h-[40px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
             >
@@ -524,7 +1092,10 @@ export function FloatingLayerManager({
                 <button
                   type="button"
                   disabled={anotherEditing}
-                  onClick={() => onStartEditLayer(layer.id)}
+                  onClick={() => {
+                    setMultiSelectedIds([]);
+                    onStartEditLayer(layer.id);
+                  }}
                   title={
                     anotherEditing
                       ? t('layers.otherLayerEditingNotice')
@@ -598,133 +1169,302 @@ export function FloatingLayerManager({
           </div>
         )}
 
-        {/* Blender Outliner Child Tree: Elements inside this GeoJSON Collection */}
+        {/* Blender Outliner Child Tree: Groups & Elements inside GeoJSON Collection */}
         {expanded && (
           <div className="ml-4 pl-2.5 border-l border-[var(--border-subtle)] space-y-1 pt-1">
-            {layerObjs.length === 0 ? (
+            {isEditingThis && onCreateObjectGroup && layerObjs.length >= 2 && (
+              <div className="flex items-center justify-between gap-1.5 px-1.5 py-1 rounded-[6px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] text-[10px] font-mono">
+                <span className="text-[var(--text-muted)] truncate">
+                  {selectedInThisLayer.length > 0
+                    ? `${t('layers.selectedMultiCount').replace(
+                        '{count}',
+                        String(selectedInThisLayer.length)
+                      )}`
+                    : t('layers.multiSelectHint')}
+                </span>
+                {selectedInThisLayer.length > 0 && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={selectedInThisLayer.length < 2}
+                      onClick={() => {
+                        const nextGroupNumber = (layer.groups?.length ?? 0) + 1;
+                        onCreateObjectGroup(
+                          layer.id,
+                          `${t('layers.defaultGroupPrefix')} ${nextGroupNumber}`,
+                          selectedInThisLayer
+                        );
+                        setMultiSelectedIds([]);
+                      }}
+                      className="min-h-[28px] md:min-h-[22px] px-2 rounded-[4px] bg-[var(--accent-primary)] disabled:opacity-40 text-[var(--accent-primary-fg)] flex items-center gap-1 cursor-pointer"
+                    >
+                      <FolderPlus className="w-3 h-3" />
+                      <span>{t('layers.groupSelectedBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMultiSelectedIds([])}
+                      aria-label={t('app.closeLabel')}
+                      className="min-w-[24px] min-h-[24px] rounded-[4px] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {layerObjs.length === 0 && (layer.groups?.length ?? 0) === 0 ? (
               <div className="py-1 text-[11px] font-mono text-[var(--text-subtle)]">
                 {t('layers.emptyLayerElements')}
               </div>
             ) : (
-              layerObjs.map((obj) => {
-                const isObjSelected = obj.id === selectedObjectId;
-                const isObjHidden = hiddenFeatureIds.has(obj.id);
-                const attachments = obj.attachments ?? [];
-                const attExpanded =
-                  attachments.length > 0 &&
-                  Boolean(expandedFeatureAttachments[obj.id]);
+              outlinerEntries.map((entry) => {
+                if (entry.kind === 'object') {
+                  return renderObjectRow(entry.obj, layerObjs, isEditingThis, false);
+                }
+
+                const { group, members } = entry;
+                const isCollapsed = isEditingThis
+                  ? Boolean(group.collapsed)
+                  : localCollapsedGroups[group.id] ?? Boolean(group.collapsed);
+                const allMembersHidden =
+                  members.length > 0 &&
+                  members.every((m) => hiddenFeatureIds.has(m.id));
+                const isGroupLocked =
+                  Boolean(group.locked) ||
+                  (members.length > 0 && members.every((m) => Boolean(m.locked)));
+                const isRenaming =
+                  isEditingThis && renamingGroupId === group.id;
+
+                const isGroupDropTarget =
+                  dragReorder?.layerId === layer.id &&
+                  dragReorder?.targetKind === 'group' &&
+                  dragReorder?.targetId === group.id;
+                const groupDropClass = isGroupDropTarget
+                  ? dragReorder.position === 'before'
+                    ? 'border-t-2 border-[var(--accent-cyan)]'
+                    : dragReorder.position === 'after'
+                      ? 'border-b-2 border-[var(--accent-cyan)]'
+                      : 'ring-1 ring-[var(--accent-cyan)] bg-[var(--accent-cyan)]/10'
+                  : '';
 
                 return (
-                  <div key={obj.id} className="space-y-1">
+                  <div key={group.id} className="space-y-1">
                     <div
-                      className={`flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 transition-colors ${
-                        isObjSelected
-                          ? 'bg-[var(--surface-hover)] ring-1 ring-[var(--border-strong)]'
-                          : 'hover:bg-[var(--surface-hover)]'
-                      }`}
+                      data-layer-drop-layer={layer.id}
+                      data-layer-drop-kind="group"
+                      data-layer-drop-id={group.id}
+                      className={`flex items-center gap-1 rounded-[6px] px-1 py-0.5 bg-[var(--surface-primary)] border border-[var(--border-subtle)] ${groupDropClass}`}
                     >
-                      {attachments.length > 0 ? (
+                      {isEditingThis && onReorderLayerObjects && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setExpandedFeatureAttachments((prev) => ({
-                              ...prev,
-                              [obj.id]: !attExpanded,
-                            }))
-                          }
-                          aria-expanded={attExpanded}
-                          className="w-6 h-6 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                          onPointerDown={(e) => {
+                            if (e.button === 2) return;
+                            e.stopPropagation();
+                            const initial: DragReorderState = {
+                              layerId: layer.id,
+                              dragKind: 'group',
+                              dragId: group.id,
+                              targetKind: null,
+                              targetId: null,
+                              position: null,
+                            };
+                            dragReorderRef.current = initial;
+                            setDragReorder(initial);
+                          }}
+                          title={t('layers.dragReorderAria')}
+                          aria-label={t('layers.dragReorderAria')}
+                          className="min-w-[32px] min-h-[36px] md:min-w-[20px] md:min-h-[26px] flex items-center justify-center text-[var(--text-subtle)] hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none shrink-0"
                         >
-                          {attExpanded ? (
-                            <ChevronDown className="w-3 h-3" />
-                          ) : (
-                            <ChevronRight className="w-3 h-3" />
-                          )}
+                          <GripVertical className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <span className="w-2 shrink-0" aria-hidden="true" />
                       )}
 
                       <button
                         type="button"
-                        onClick={() => onSelectAndFocusFeature(obj)}
-                        title={t('layers.focusFeature')}
-                        className={`flex-1 min-w-0 min-h-[36px] md:min-h-[28px] flex items-center gap-1.5 text-left cursor-pointer ${
-                          isObjHidden ? 'opacity-45' : ''
-                        }`}
+                        onClick={() => {
+                          if (isEditingThis && onUpdateObjectGroup) {
+                            onUpdateObjectGroup(layer.id, group.id, {
+                              collapsed: !isCollapsed,
+                            });
+                          } else {
+                            setLocalCollapsedGroups((prev) => ({
+                              ...prev,
+                              [group.id]: !isCollapsed,
+                            }));
+                          }
+                        }}
+                        aria-expanded={!isCollapsed}
+                        className="w-6 h-6 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                       >
-                        <span className="w-4 h-4 flex items-center justify-center shrink-0">
-                          {renderFeatureOutlinerIcon(
-                            obj,
-                            customSymbolPacks,
-                            surfaceBasemapMode
-                          )}
-                        </span>
-                        <span className="text-xs text-[var(--text-primary)] truncate">
-                          {obj.horizonStyle?.textContent ?? obj.name}
-                        </span>
-                        {attachments.length > 0 && (
-                          <span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">
-                            · {attachments.length}
-                          </span>
+                        {isCollapsed ? (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
                         )}
                       </button>
 
+                      {isRenaming ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (onUpdateObjectGroup && groupNameDraft.trim()) {
+                              onUpdateObjectGroup(layer.id, group.id, {
+                                name: groupNameDraft.trim(),
+                              });
+                            }
+                            setRenamingGroupId(null);
+                          }}
+                          className="flex-1 min-w-0 flex items-center gap-1"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            value={groupNameDraft}
+                            onChange={(e) => setGroupNameDraft(e.target.value)}
+                            onBlur={() => {
+                              if (onUpdateObjectGroup && groupNameDraft.trim()) {
+                                onUpdateObjectGroup(layer.id, group.id, {
+                                  name: groupNameDraft.trim(),
+                                });
+                              }
+                              setRenamingGroupId(null);
+                            }}
+                            className="flex-1 min-w-0 min-h-[26px] bg-[var(--canvas-bg)] border border-[var(--border-strong)] rounded-[4px] px-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
+                          />
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const firstUnlocked =
+                              members.find((m) => !m.locked) ?? members[0];
+                            if (firstUnlocked) {
+                              onSelectAndFocusFeature(firstUnlocked);
+                            }
+                          }}
+                          onDoubleClick={() => {
+                            if (!isEditingThis) return;
+                            setRenamingGroupId(group.id);
+                            setGroupNameDraft(group.name);
+                          }}
+                          className={`flex-1 min-w-0 min-h-[34px] md:min-h-[26px] flex items-center gap-1.5 text-left cursor-pointer ${
+                            allMembersHidden ? 'opacity-45' : ''
+                          }`}
+                        >
+                          {isCollapsed ? (
+                            <Folder className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                          ) : (
+                            <FolderOpen className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
+                          )}
+                          <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+                            {group.name}
+                          </span>
+                          <span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">
+                            · {members.length}
+                          </span>
+                        </button>
+                      )}
+
+                      {isEditingThis && !isRenaming && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingGroupId(group.id);
+                            setGroupNameDraft(group.name);
+                          }}
+                          title={t('layers.renameGroupBtn')}
+                          aria-label={t('layers.renameGroupBtn')}
+                          className="min-w-[30px] min-h-[30px] md:min-w-[24px] md:min-h-[24px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+
+                      {isEditingThis && onUpdateObjectGroup && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateObjectGroup(layer.id, group.id, {
+                              locked: !isGroupLocked,
+                            })
+                          }
+                          title={
+                            isGroupLocked
+                              ? t('layers.unlockGroupBtn')
+                              : t('layers.lockGroupBtn')
+                          }
+                          aria-label={
+                            isGroupLocked
+                              ? t('layers.unlockGroupBtn')
+                              : t('layers.lockGroupBtn')
+                          }
+                          aria-pressed={isGroupLocked}
+                          className={`min-w-[32px] min-h-[32px] md:min-w-[24px] md:min-h-[24px] rounded-[4px] flex items-center justify-center cursor-pointer shrink-0 ${
+                            isGroupLocked
+                              ? 'text-[var(--status-warning)] bg-[var(--status-warning)]/10'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {isGroupLocked ? (
+                            <Lock className="w-3.5 h-3.5" />
+                          ) : (
+                            <Unlock className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
+                          )}
+                        </button>
+                      )}
+
                       <button
                         type="button"
-                        onClick={() => onToggleFeatureVisibility(obj.id)}
+                        onClick={() => {
+                          const memberIds = members.map((m) => m.id);
+                          if (onToggleMultipleFeaturesVisibility) {
+                            onToggleMultipleFeaturesVisibility(
+                              memberIds,
+                              allMembersHidden
+                            );
+                          } else {
+                            memberIds.forEach((id) => onToggleFeatureVisibility(id));
+                          }
+                        }}
                         title={
-                          isObjHidden
-                            ? t('layers.showFeature')
-                            : t('layers.hideFeature')
+                          allMembersHidden
+                            ? t('layers.showGroupBtn')
+                            : t('layers.hideGroupBtn')
                         }
                         aria-label={
-                          isObjHidden
-                            ? t('layers.showFeature')
-                            : t('layers.hideFeature')
+                          allMembersHidden
+                            ? t('layers.showGroupBtn')
+                            : t('layers.hideGroupBtn')
                         }
-                        aria-pressed={!isObjHidden}
-                        className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                        className="min-w-[32px] min-h-[32px] md:min-w-[24px] md:min-h-[24px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                       >
-                        {isObjHidden ? (
+                        {allMembersHidden ? (
                           <EyeOff className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
                         ) : (
                           <Eye className="w-3.5 h-3.5" />
                         )}
                       </button>
 
-                      {isEditingThis && onDeleteFeature && (
+                      {isEditingThis && onUngroupObjects && (
                         <button
                           type="button"
-                          onClick={() => onDeleteFeature(obj.id)}
-                          title={t('layers.deleteFeature')}
-                          aria-label={t('layers.deleteFeature')}
-                          className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
+                          onClick={() => onUngroupObjects(layer.id, group.id)}
+                          title={t('layers.ungroupBtn')}
+                          aria-label={t('layers.ungroupBtn')}
+                          className="min-w-[32px] min-h-[32px] md:min-w-[24px] md:min-h-[24px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Unlink className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
 
-                    {attExpanded && (
-                      <div className="ml-6 pl-2 border-l border-[var(--border-subtle)] space-y-0.5">
-                        {attachments.map((att) => (
-                          <div
-                            key={att.id}
-                            className="flex items-center gap-1.5 py-0.5 text-[10px] font-mono text-[var(--text-muted)] truncate"
-                          >
-                            {att.mediaType === 'stream' ? (
-                              <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
-                            ) : att.mediaType === 'video' ? (
-                              <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
-                            ) : (
-                              <Camera className="w-3 h-3 shrink-0" />
-                            )}
-                            <span className="truncate">{att.fileName}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    {!isCollapsed &&
+                      members.map((m) =>
+                        renderObjectRow(m, layerObjs, isEditingThis, true)
+                      )}
                   </div>
                 );
               })

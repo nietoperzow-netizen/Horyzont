@@ -148,6 +148,14 @@ export interface OperatorProfile {
   online: boolean;
 }
 
+export interface HorizonObjectGroup {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+  locked?: boolean;
+  visible?: boolean;
+}
+
 export interface VectorLayer {
   id: string;
   name: string;
@@ -163,6 +171,7 @@ export interface VectorLayer {
   lastSyncedHash: string | null;
   author: LayerAuthorSignature;
   updatedAt: string;
+  groups?: HorizonObjectGroup[];
 }
 
 export interface MapObject {
@@ -189,6 +198,8 @@ export interface MapObject {
   geometryType?: HorizonGeometryType;
   coordinates?: number[][] | number[][][];
   horizonStyle?: HorizonStyleMetadata;
+  locked?: boolean;
+  horizonGroupId?: string;
 }
 
 export interface VisibilityConfig {

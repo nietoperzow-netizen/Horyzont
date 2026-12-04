@@ -44,6 +44,7 @@
   },
   "tabs": {
     "visibility": "Widoczność",
+    "symbols": "Biblioteka Symboli",
     "drawing": "Rysowanie i Symbole",
     "objects": "Obiekty",
     "reports": "Meldunki",
@@ -53,6 +54,7 @@
   "rail": {
     "ariaLabel": "Panel przełączania widoków i funkcji mapy",
     "toggleLayerManager": "Menedżer warstw GeoJSON",
+    "toggleDrawingBar": "Pasek narzędzi rysowania",
     "toggleDrawerClose": "Zwiń panel boczny",
     "toggleDrawerOpen": "Rozwiń panel boczny",
     "toggleLosTray": "Pokaż / ukryj profil terenu LoS",
@@ -248,7 +250,22 @@
     "hideFeature": "Ukryj element na mapie",
     "showFeature": "Pokaż element na mapie",
     "focusFeature": "Centruj i wybierz element",
-    "deleteFeature": "Usuń element"
+    "deleteFeature": "Usuń element",
+    "objectLockedLabel": "Zablokowany",
+    "objectLockedNotice": "Ten element jest zablokowany kłódką przed edycją i przesunięciem. Odblokuj go w Menedżerze Warstw.",
+    "lockFeatureBtn": "Zablokuj element przed zmianami",
+    "unlockFeatureBtn": "Odblokuj element",
+    "dragReorderAria": "Przeciągnij, aby zmienić kolejność",
+    "multiSelectHint": "Ctrl+Klik lub przytrzymaj (dotyk), aby zaznaczyć wiele",
+    "selectedMultiCount": "Zaznaczono: {count}",
+    "defaultGroupPrefix": "Grupa",
+    "groupSelectedBtn": "Grupuj wybrane",
+    "renameGroupBtn": "Zmień nazwę grupy",
+    "lockGroupBtn": "Zablokuj całą grupę",
+    "unlockGroupBtn": "Odblokuj całą grupę",
+    "showGroupBtn": "Pokaż grupę na mapie",
+    "hideGroupBtn": "Ukryj grupę na mapie",
+    "ungroupBtn": "Rozgrupuj obiekty"
   },
   "workspace": {
     "title": "Drzewo Przestrzeni",
@@ -607,5 +624,15 @@
     "mediaLiveBadge": "LIVE",
     "openStreamExternal": "Otwórz strumień w nowej karcie",
     "mediaStreamConnectingOrOffline": "Łączenie ze strumieniem sieciowym..."
+  },
+  "symbols": {
+    "defaultsTitle": "Domyślne parametry nowego symbolu",
+    "dragHint": "Chwyć i przeciągnij symbol na mapę lub dotknij, aby wybrać",
+    "dropHereHint": "Upuść symbol na mapie",
+    "targetLayerTitle": "Wybierz warstwę docelową",
+    "unlockPromptDrop": "Wszystkie warstwy są obecnie zablokowane. Wskaż warstwę, aby ją odblokować i umieścić symbol na mapie.",
+    "unlockPromptDraw": "Wszystkie warstwy są obecnie zablokowane. Wskaż warstwę, aby ją odblokować i użyć wybranego narzędzia.",
+    "unlockAndUseBtn": "Odblokuj",
+    "noEditableLayersHint": "Brak Twoich edytowalnych warstw w tej operacji. Utwórz nową warstwę zespołową."
   }
 }

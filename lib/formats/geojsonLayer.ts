@@ -6,6 +6,7 @@ import {
 import type {
   HorizonFeatureType,
   HorizonGeometryType,
+  HorizonObjectGroup,
   HorizonStyleMetadata,
   IdentityMode,
   LayerAuthorSignature,
@@ -59,13 +60,15 @@ export function slugifyLayerFileName(name: string): string {
 }
 
 export function computeLayerContentHash(
-  layer: Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'author' | 'immutable' | 'opTeamId'>,
+  layer: Pick<
+    VectorLayer,
+    'id' | 'name' | 'fileName' | 'author' | 'immutable' | 'opTeamId' | 'groups'
+  >,
   objects: MapObject[]
 ): string {
+  // Preserve array order (z-order) so reordering objects invalidates the hash
   const canonicalObjects = objects
     .filter((o) => o.layerId === layer.id)
-    .slice()
-    .sort((a, b) => a.id.localeCompare(b.id))
     .map((obj) => ({
       id: obj.id,
       kind: obj.kind,
@@ -88,7 +91,17 @@ export function computeLayerContentHash(
       geometryType: obj.geometryType ?? 'Point',
       coordinates: obj.coordinates ?? null,
       horizonStyle: obj.horizonStyle ?? null,
+      locked: Boolean(obj.locked),
+      horizonGroupId: obj.horizonGroupId ?? null,
     }));
+
+  const canonicalGroups = (layer.groups ?? []).map((g) => ({
+    id: g.id,
+    name: g.name,
+    collapsed: Boolean(g.collapsed),
+    locked: Boolean(g.locked),
+    visible: g.visible !== false,
+  }));
 
   const payload = JSON.stringify({
     id: layer.id,
@@ -97,6 +110,7 @@ export function computeLayerContentHash(
     immutable: Boolean(layer.immutable),
     opTeamId: layer.opTeamId ?? null,
     authorUid: layer.author.uid,
+    groups: canonicalGroups,
     objects: canonicalObjects,
   });
 
@@ -162,6 +176,8 @@ export function layerToGeoJson(
         movedAt: obj.movedAt,
         deactivatedAt: obj.deactivatedAt,
         lifecycleLog: obj.lifecycleLog,
+        ...(obj.locked ? { locked: true } : {}),
+        ...(obj.horizonGroupId ? { horizonGroupId: obj.horizonGroupId } : {}),
         ...(obj.horizonStyle ? { horizonStyle: obj.horizonStyle } : {}),
         ...(obj.attachments && obj.attachments.length > 0
           ? { attachments: obj.attachments }
@@ -176,10 +192,12 @@ export function serializeLayerGeoJson(
   objects: MapObject[]
 ): string {
   const fc = layerToGeoJson(layer, objects);
+  const groups = layer.groups && layer.groups.length > 0 ? layer.groups : undefined;
   return JSON.stringify(
     {
       ...fc,
       name: layer.name,
+      ...(groups ? { metadata: { horizonGroups: groups } } : {}),
       horizonLayer: {
         id: layer.id,
         fileName: layer.fileName,
@@ -364,6 +382,7 @@ export interface ImportedGeoJsonLayerPayload {
   revision: number;
   contentHash: string | null;
   author: LayerAuthorSignature;
+  groups?: HorizonObjectGroup[];
   objects: Array<Omit<MapObject, 'layerId' | 'syncStatus'>>;
 }
 
@@ -434,6 +453,28 @@ export function parseGeoJsonToLayerImport(
     typeof meta?.contentHash === 'string' && meta.contentHash.trim()
       ? meta.contentHash.trim()
       : null;
+
+  const metadataBlock =
+    parsed.metadata && typeof parsed.metadata === 'object'
+      ? (parsed.metadata as Record<string, unknown>)
+      : null;
+  const rawGroups = Array.isArray(metadataBlock?.horizonGroups)
+    ? metadataBlock.horizonGroups
+    : [];
+  const groups: HorizonObjectGroup[] = [];
+  for (const g of rawGroups) {
+    if (!g || typeof g !== 'object') continue;
+    const gr = g as Record<string, unknown>;
+    if (typeof gr.id === 'string' && gr.id.trim() && typeof gr.name === 'string') {
+      groups.push({
+        id: gr.id.trim(),
+        name: gr.name.trim() || gr.id.trim(),
+        ...(typeof gr.collapsed === 'boolean' ? { collapsed: gr.collapsed } : {}),
+        ...(typeof gr.locked === 'boolean' ? { locked: gr.locked } : {}),
+        ...(typeof gr.visible === 'boolean' ? { visible: gr.visible } : {}),
+      });
+    }
+  }
 
   const now = new Date().toISOString();
   const objects: Array<Omit<MapObject, 'layerId' | 'syncStatus'>> = [];
@@ -528,6 +569,11 @@ export function parseGeoJsonToLayerImport(
     const attachments = Array.isArray(props.attachments)
       ? (props.attachments as PhotoAttachmentRef[])
       : undefined;
+    const objLocked = props.locked === true;
+    const horizonGroupId =
+      typeof props.horizonGroupId === 'string' && props.horizonGroupId.trim()
+        ? props.horizonGroupId.trim()
+        : undefined;
 
     objects.push({
       id,
@@ -546,6 +592,8 @@ export function parseGeoJsonToLayerImport(
       movedAt,
       deactivatedAt,
       lifecycleLog,
+      ...(objLocked ? { locked: true } : {}),
+      ...(horizonGroupId ? { horizonGroupId } : {}),
       ...(horizonFeatureType && horizonFeatureType !== 'map_object'
         ? { horizonFeatureType }
         : {}),
@@ -569,6 +617,7 @@ export function parseGeoJsonToLayerImport(
     revision,
     contentHash,
     author,
+    ...(groups.length > 0 ? { groups } : {}),
     objects,
   };
 }

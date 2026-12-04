@@ -18,9 +18,10 @@ export function hitTestDrawingObject(
 ): MapObject | null {
   const zoom = map.getZoom();
 
-  // Reverse iterate so topmost/newest items win hit-testing
-  for (let i = objects.length - 1; i >= 0; i--) {
+  // Forward iterate so top-of-list items (index 0) win hit-testing; skip locked objects
+  for (let i = 0; i < objects.length; i++) {
     const obj = objects[i];
+    if (obj.locked) continue;
     const fType = obj.horizonFeatureType;
     if (!fType || fType === 'map_object') continue;
 

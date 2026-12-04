@@ -17,6 +17,7 @@ import {
   PenTool,
   Radar,
   ScanEye,
+  Shapes,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { MapPickMode } from './MapViewport';
@@ -24,7 +25,7 @@ import type { PanelRegistryEntry, SidebarPanelId } from './panels/panelRegistry'
 
 const PANEL_ICONS: Record<SidebarPanelId, React.ComponentType<{ className?: string }>> = {
   visibility: ScanEye,
-  drawing: PenTool,
+  symbols: Shapes,
   objects: MapPin,
   reports: MessageSquare,
   sync: Database,
@@ -37,6 +38,8 @@ interface ActivityRailProps {
   drawerOpen: boolean;
   layerManagerOpen: boolean;
   onToggleLayerManager: () => void;
+  drawingBarOpen: boolean;
+  onToggleDrawingBar: () => void;
   onSelectPanel: (panelId: SidebarPanelId) => void;
   onToggleDrawer: () => void;
   pickMode: MapPickMode;
@@ -54,6 +57,8 @@ export function ActivityRail({
   drawerOpen,
   layerManagerOpen,
   onToggleLayerManager,
+  drawingBarOpen,
+  onToggleDrawingBar,
   onSelectPanel,
   onToggleDrawer,
   pickMode,
@@ -91,6 +96,22 @@ export function ActivityRail({
           }`}
         >
           <Eye className="w-4 h-4" />
+        </button>
+
+        {/* Independent Bottom Drawing Bar Toggle (no sidebar drawer) */}
+        <button
+          type="button"
+          onClick={onToggleDrawingBar}
+          title={t('rail.toggleDrawingBar')}
+          aria-label={t('rail.toggleDrawingBar')}
+          aria-pressed={drawingBarOpen}
+          className={`${iconBtnBase} ${
+            drawingBarOpen
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+              : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+          }`}
+        >
+          <PenTool className="w-4 h-4" />
         </button>
 
         <div
