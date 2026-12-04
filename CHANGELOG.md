@@ -1,5 +1,9 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.10.6] - 2026-12-03
+### Zmieniono
+- **Zintegrowany przycisk opcji wiatru z ikoną koła zębatego:** przeniesiono przycisk „Opcje” z ikoną koła zębatego (`Settings`) bezpośrednio do wnętrza kontenera włączającego podgląd wiatru w palecie warstw pogody, eliminując zbędny podział na osobne przyciski i zachowując niezależną akcję wywołania modalu (`e.stopPropagation()`).
+
 ## [0.10.5] - 2026-12-03
 ### Dodano i naprawiono
 - **Jednolity raster animacji wiatru niezależnie od wielkości obszaru:** zastąpiono stałą liczbę cząsteczek i krok geograficzny skalowaniem opartym o powierzchnię ekranową obszaru (`100×100 px`) oraz przemieszczeniem w pikselach ekranu, dzięki czemu małe i duże prostokąty renderują spójne gęstości i długości smug na każdym poziomie przybliżenia mapy (także w trybie ograniczonego ruchu).

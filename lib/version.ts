@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.10.5';
+export const APP_VERSION = '0.10.6';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.10.6',
+    date: '2026-12-03',
+    summaryPl:
+      'Przeniesiono przycisk „Opcje” z ikoną koła zębatego (Settings) bezpośrednio do wnętrza elementu włączającego podgląd wiatru w palecie warstw pogody, tworząc zwartą i spójną kartę warstwy z niezależnym otwieraniem okna ustawień.',
+    summaryEn:
+      'Moved the "Options" button with gear icon (Settings) directly inside the wind preview toggle element in the weather layers palette, creating a cohesive layer card with independent settings modal triggering.',
+  },
   {
     version: '0.10.5',
     date: '2026-12-03',

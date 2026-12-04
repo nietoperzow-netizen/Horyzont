@@ -17,7 +17,7 @@ import {
   Move,
   Pencil,
   RefreshCw,
-  Settings2,
+  Settings,
   SlidersHorizontal,
   Square,
   Thermometer,
@@ -1602,48 +1602,63 @@ export function MapDataOverlayModule({
                     const active = activeArea.activeLayers.includes(layer.id);
                     if (layer.id === 'wind') {
                       return (
-                        <div key={layer.id} className="flex items-stretch gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleLayer(layer.id)}
-                            aria-pressed={active}
-                            className={`flex-1 min-w-0 min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded-[6px] border text-left transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                              active
-                                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                                : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Icon className="w-3.5 h-3.5 shrink-0" />
-                              <div className="min-w-0">
-                                <div className="text-xs font-medium truncate">
-                                  {t(layer.labelKey)}
-                                </div>
-                                <div
-                                  className={`text-[10px] truncate ${
-                                    active
-                                      ? 'text-[var(--accent-primary-fg)]/75'
-                                      : 'text-[var(--text-muted)]'
-                                  }`}
-                                >
-                                  {t(layer.descriptionKey)}
-                                </div>
+                        <div
+                          key={layer.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => handleToggleLayer(layer.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleToggleLayer(layer.id);
+                            }
+                          }}
+                          aria-pressed={active}
+                          className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded-[6px] border text-left transition-colors flex items-center justify-between gap-2.5 cursor-pointer ${
+                            active
+                              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                              : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium truncate">
+                                {t(layer.labelKey)}
+                              </div>
+                              <div
+                                className={`text-[10px] truncate ${
+                                  active
+                                    ? 'text-[var(--accent-primary-fg)]/75'
+                                    : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {t(layer.descriptionKey)}
                               </div>
                             </div>
-                            <span className="text-[10px] font-mono tabular-nums shrink-0 opacity-80">
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setWindOptionsModalOpen(true);
+                              }}
+                              title={t('overlays.windOptionsTitle')}
+                              aria-label={t('overlays.windOptionsTitle')}
+                              className={`min-h-[26px] px-2 rounded-[4px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[var(--surface-primary)]/20 border-[var(--accent-primary-fg)]/30 text-[var(--accent-primary-fg)] hover:bg-[var(--surface-primary)]/35'
+                                  : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                              }`}
+                            >
+                              <Settings className="w-3 h-3 shrink-0" />
+                              <span>{t('overlays.windOptionsBtn')}</span>
+                            </button>
+                            <span className="text-[10px] font-mono tabular-nums opacity-80">
                               {active ? 'ON' : 'OFF'}
                             </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setWindOptionsModalOpen(true)}
-                            title={t('overlays.windOptionsTitle')}
-                            aria-label={t('overlays.windOptionsTitle')}
-                            className="shrink-0 min-w-[44px] min-h-[44px] md:min-h-[38px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <Settings2 className="w-3.5 h-3.5 shrink-0" />
-                            <span>{t('overlays.windOptionsBtn')}</span>
-                          </button>
+                          </div>
                         </div>
                       );
                     }
