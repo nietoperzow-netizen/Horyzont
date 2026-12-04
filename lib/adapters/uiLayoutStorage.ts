@@ -35,6 +35,7 @@ export const DEFAULT_UI_LAYOUT: UiLayoutPreferences = {
 
 const VALID_TABS = new Set<SidebarPanelId>([
   'visibility',
+  'drawing',
   'objects',
   'reports',
   'sync',

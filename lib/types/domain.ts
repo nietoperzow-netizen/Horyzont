@@ -84,6 +84,8 @@ export interface ObjectLifecycleEvent {
 export interface PhotoAttachmentRef {
   id: string;
   fileName: string;
+  mediaType?: 'photo' | 'video';
+  mimeType?: string;
   takenAt: string;
   authorUid: string;
   authorName: string;
@@ -92,6 +94,40 @@ export interface PhotoAttachmentRef {
   captureAltM: number | null;
   bearingDeg: number | null;
   bearingSource: 'exif' | 'compass' | 'manual' | null;
+}
+
+export type HorizonFeatureType =
+  | 'map_object'
+  | 'point_symbol'
+  | 'text_annotation'
+  | 'vector_drawing'
+  | 'media_frame';
+
+export type HorizonGeometryType = 'Point' | 'LineString' | 'Polygon';
+
+export type HorizonScaleMode = 'fixed_screen' | 'map_scaled';
+
+export type VectorShapeType = 'freehand' | 'line' | 'arrow' | 'rectangle' | 'polygon';
+
+export type TextSizePreset = 'sm' | 'md' | 'lg';
+
+export interface HorizonStyleMetadata {
+  symbolId?: string;
+  packId?: string;
+  color?: string;
+  strokeWidth?: number;
+  lineDash?: 'solid' | 'dashed' | 'dotted';
+  fillColor?: string;
+  fillOpacity?: number;
+  roughness?: number;
+  scaleMode?: HorizonScaleMode;
+  sizePx?: number;
+  sizeMeters?: number;
+  rotationDeg?: number;
+  textContent?: string;
+  textSize?: TextSizePreset;
+  textHalo?: boolean;
+  shapeType?: VectorShapeType;
 }
 
 export interface OperatorProfile {
@@ -138,6 +174,10 @@ export interface MapObject {
   lifecycleLog: ObjectLifecycleEvent[];
   attachments?: PhotoAttachmentRef[];
   syncStatus: SyncStatus;
+  horizonFeatureType?: HorizonFeatureType;
+  geometryType?: HorizonGeometryType;
+  coordinates?: number[][] | number[][][];
+  horizonStyle?: HorizonStyleMetadata;
 }
 
 export interface VisibilityConfig {

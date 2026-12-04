@@ -4,6 +4,9 @@ import {
   toLayerAuthorSignature,
 } from '@/lib/identity/operatorIdentity';
 import type {
+  HorizonFeatureType,
+  HorizonGeometryType,
+  HorizonStyleMetadata,
   IdentityMode,
   LayerAuthorSignature,
   MapObject,
@@ -21,6 +24,14 @@ const VALID_KINDS = new Set<MapObjectKind>([
   'relay',
   'landmark',
   'hazard',
+]);
+
+const VALID_FEATURE_TYPES = new Set<HorizonFeatureType>([
+  'map_object',
+  'point_symbol',
+  'text_annotation',
+  'vector_drawing',
+  'media_frame',
 ]);
 
 const VALID_IDENTITY_MODES = new Set<IdentityMode>([
@@ -73,6 +84,10 @@ export function computeLayerContentHash(
       deactivatedAt: obj.deactivatedAt,
       lifecycleLog: obj.lifecycleLog,
       attachments: obj.attachments ?? [],
+      horizonFeatureType: obj.horizonFeatureType ?? 'map_object',
+      geometryType: obj.geometryType ?? 'Point',
+      coordinates: obj.coordinates ?? null,
+      horizonStyle: obj.horizonStyle ?? null,
     }));
 
   const payload = JSON.stringify({
@@ -88,6 +103,37 @@ export function computeLayerContentHash(
   return sha256HexSync(payload);
 }
 
+function buildFeatureGeometry(obj: MapObject): GeoJSON.Geometry {
+  if (
+    obj.geometryType === 'LineString' &&
+    Array.isArray(obj.coordinates) &&
+    obj.coordinates.length >= 2 &&
+    Array.isArray(obj.coordinates[0]) &&
+    typeof obj.coordinates[0][0] === 'number'
+  ) {
+    return {
+      type: 'LineString',
+      coordinates: obj.coordinates as number[][],
+    };
+  }
+  if (
+    obj.geometryType === 'Polygon' &&
+    Array.isArray(obj.coordinates) &&
+    obj.coordinates.length > 0 &&
+    Array.isArray(obj.coordinates[0]) &&
+    Array.isArray(obj.coordinates[0][0])
+  ) {
+    return {
+      type: 'Polygon',
+      coordinates: obj.coordinates as number[][][],
+    };
+  }
+  return {
+    type: 'Point',
+    coordinates: [obj.lon, obj.lat],
+  };
+}
+
 export function layerToGeoJson(
   layer: VectorLayer,
   objects: MapObject[]
@@ -98,13 +144,10 @@ export function layerToGeoJson(
     features: layerObjects.map((obj) => ({
       type: 'Feature',
       id: obj.id,
-      geometry: {
-        type: 'Point',
-        coordinates: [obj.lon, obj.lat],
-      },
+      geometry: buildFeatureGeometry(obj),
       properties: {
         id: obj.id,
-        horizonType: 'map_object',
+        horizonType: obj.horizonFeatureType ?? 'map_object',
         layerId: obj.layerId,
         kind: obj.kind,
         name: obj.name,
@@ -119,6 +162,7 @@ export function layerToGeoJson(
         movedAt: obj.movedAt,
         deactivatedAt: obj.deactivatedAt,
         lifecycleLog: obj.lifecycleLog,
+        ...(obj.horizonStyle ? { horizonStyle: obj.horizonStyle } : {}),
         ...(obj.attachments && obj.attachments.length > 0
           ? { attachments: obj.attachments }
           : {}),
@@ -154,21 +198,40 @@ export function serializeLayerGeoJson(
   );
 }
 
-function extractPointCoords(
-  geometry: GeoJSON.Geometry | null | undefined
-): [number, number] | null {
+function extractGeometryPayload(geometry: GeoJSON.Geometry | null | undefined): {
+  anchor: [number, number];
+  geometryType: HorizonGeometryType;
+  coordinates?: number[][] | number[][][];
+} | null {
   if (!geometry) return null;
   if (geometry.type === 'Point') {
     const [lon, lat] = geometry.coordinates;
-    if (Number.isFinite(lon) && Number.isFinite(lat)) return [lat, lon];
+    if (Number.isFinite(lon) && Number.isFinite(lat)) {
+      return { anchor: [lat, lon], geometryType: 'Point' };
+    }
   }
   if (geometry.type === 'MultiPoint' && geometry.coordinates.length > 0) {
     const [lon, lat] = geometry.coordinates[0];
-    if (Number.isFinite(lon) && Number.isFinite(lat)) return [lat, lon];
+    if (Number.isFinite(lon) && Number.isFinite(lat)) {
+      return { anchor: [lat, lon], geometryType: 'Point' };
+    }
   }
   if (geometry.type === 'LineString' && geometry.coordinates.length > 0) {
-    const [lon, lat] = geometry.coordinates[0];
-    if (Number.isFinite(lon) && Number.isFinite(lat)) return [lat, lon];
+    const validPts = geometry.coordinates.filter(
+      (pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1])
+    );
+    if (validPts.length === 0) return null;
+    let sumLat = 0;
+    let sumLon = 0;
+    for (const pt of validPts) {
+      sumLon += pt[0];
+      sumLat += pt[1];
+    }
+    return {
+      anchor: [sumLat / validPts.length, sumLon / validPts.length],
+      geometryType: validPts.length >= 2 ? 'LineString' : 'Point',
+      coordinates: validPts.length >= 2 ? validPts.map((pt) => [pt[0], pt[1]]) : undefined,
+    };
   }
   if (
     geometry.type === 'Polygon' &&
@@ -182,7 +245,11 @@ function extractPointCoords(
       sumLon += pt[0];
       sumLat += pt[1];
     }
-    return [sumLat / ring.length, sumLon / ring.length];
+    return {
+      anchor: [sumLat / ring.length, sumLon / ring.length],
+      geometryType: 'Polygon',
+      coordinates: geometry.coordinates.map((r) => r.map((pt) => [pt[0], pt[1]])),
+    };
   }
   return null;
 }
@@ -374,8 +441,8 @@ export function parseGeoJsonToLayerImport(
   parsed.features.forEach((rawFeat, idx) => {
     if (!rawFeat || typeof rawFeat !== 'object') return;
     const feat = rawFeat as GeoJSON.Feature;
-    const coords = extractPointCoords(feat.geometry);
-    if (!coords) return;
+    const geomPayload = extractGeometryPayload(feat.geometry);
+    if (!geomPayload) return;
 
     const props = (feat.properties ?? {}) as Record<string, unknown>;
     const rawKind = props.kind;
@@ -383,6 +450,20 @@ export function parseGeoJsonToLayerImport(
       typeof rawKind === 'string' && VALID_KINDS.has(rawKind as MapObjectKind)
         ? (rawKind as MapObjectKind)
         : 'landmark';
+
+    const rawFeatureType = props.horizonType ?? props.horizonFeatureType;
+    const horizonFeatureType: HorizonFeatureType | undefined =
+      typeof rawFeatureType === 'string' &&
+      VALID_FEATURE_TYPES.has(rawFeatureType as HorizonFeatureType)
+        ? (rawFeatureType as HorizonFeatureType)
+        : geomPayload.geometryType !== 'Point'
+          ? 'vector_drawing'
+          : undefined;
+
+    const horizonStyle =
+      props.horizonStyle && typeof props.horizonStyle === 'object'
+        ? (props.horizonStyle as HorizonStyleMetadata)
+        : undefined;
 
     const name =
       typeof props.name === 'string' && props.name.trim()
@@ -452,8 +533,8 @@ export function parseGeoJsonToLayerImport(
       id,
       kind,
       name,
-      lat: coords[0],
-      lon: coords[1],
+      lat: geomPayload.anchor[0],
+      lon: geomPayload.anchor[1],
       groundElevationM,
       heightOffsetM,
       notesMd,
@@ -465,6 +546,14 @@ export function parseGeoJsonToLayerImport(
       movedAt,
       deactivatedAt,
       lifecycleLog,
+      ...(horizonFeatureType && horizonFeatureType !== 'map_object'
+        ? { horizonFeatureType }
+        : {}),
+      ...(geomPayload.geometryType !== 'Point'
+        ? { geometryType: geomPayload.geometryType }
+        : {}),
+      ...(geomPayload.coordinates ? { coordinates: geomPayload.coordinates } : {}),
+      ...(horizonStyle ? { horizonStyle } : {}),
       ...(attachments && attachments.length > 0 ? { attachments } : {}),
     });
   });

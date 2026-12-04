@@ -7,11 +7,16 @@ import {
   Crosshair,
   Edit2,
   Eye,
+  Frame,
+  ImagePlus,
   MapPinPlus,
   Move,
   Pencil,
+  PenTool,
   RefreshCw,
+  Shapes,
   Trash2,
+  Type,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -42,6 +47,18 @@ function renderActionIcon(icon?: MapContextActionIcon, tone?: 'default' | 'accen
       return <Crosshair className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     case 'add_object':
       return <MapPinPlus className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'symbol':
+      return <Shapes className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'text':
+      return <Type className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'draw_sketch':
+      return <PenTool className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'draw_frame':
+      return <Frame className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'media':
+      return <ImagePlus className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'delete':
+      return <Trash2 className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     case 'edit':
       return <Edit2 className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     case 'move':
@@ -93,9 +110,9 @@ export function MapContextMenu({ target, sections, onClose }: MapContextMenuProp
 
   if (!target || sections.length === 0) return null;
 
-  const estimatedWidth = 252;
+  const estimatedWidth = 264;
   const totalActions = sections.reduce((acc, s) => acc + s.actions.length, 0);
-  const estimatedHeight = Math.min(440, 64 + sections.length * 26 + totalActions * 40);
+  const estimatedHeight = Math.min(480, 64 + sections.length * 26 + totalActions * 40);
 
   const maxLeft = Math.max(12, target.containerWidth - estimatedWidth - 12);
   const maxTop = Math.max(12, target.containerHeight - estimatedHeight - 12);
@@ -108,7 +125,7 @@ export function MapContextMenu({ target, sections, onClose }: MapContextMenuProp
       role="menu"
       aria-label={t('contextMenu.ariaLabel')}
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="absolute z-40 w-[252px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] overflow-y-auto bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] pointer-events-auto"
+      className="absolute z-40 w-[264px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] overflow-y-auto bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] pointer-events-auto"
     >
       {/* Context Target Header */}
       <div className="px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-start justify-between gap-2">

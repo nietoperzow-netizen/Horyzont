@@ -14,6 +14,7 @@ import {
   Mountain,
   PanelLeftClose,
   PanelLeftOpen,
+  PenTool,
   Radar,
   ScanEye,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import type { PanelRegistryEntry, SidebarPanelId } from './panels/panelRegistry'
 
 const PANEL_ICONS: Record<SidebarPanelId, React.ComponentType<{ className?: string }>> = {
   visibility: ScanEye,
+  drawing: PenTool,
   objects: MapPin,
   reports: MessageSquare,
   sync: Database,

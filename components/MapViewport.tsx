@@ -18,6 +18,7 @@ import {
   getUiLayoutSnapshot,
   type SavedMapCamera,
 } from '@/lib/adapters/uiLayoutStorage';
+import { hitTestDrawingObject } from '@/lib/drawing/hitTestDrawing';
 import type { MapContextMenuTarget } from '@/lib/map/contextMenuTypes';
 import type {
   ElevationSourceMode,
@@ -66,6 +67,7 @@ interface MapViewportProps {
   onChangeMapCamera?: (camera: SavedMapCamera) => void;
   onOpenContextMenu?: (target: MapContextMenuTarget) => void;
   flyToTarget: { lat: number; lon: number; ts: number } | null;
+  drawingActive?: boolean;
   renderOverlaySlot?: (ctx: MapViewportOverlayContext) => React.ReactNode;
   contextMenuSlot?: React.ReactNode;
 }
@@ -96,9 +98,12 @@ function buildObjectsFeatureCollection(
   movingObjectId: string | null,
   overrideCoords?: { id: string; lat: number; lon: number }
 ): GeoJSON.FeatureCollection {
+  const standardObjects = objects.filter(
+    (obj) => !obj.horizonFeatureType || obj.horizonFeatureType === 'map_object'
+  );
   return {
     type: 'FeatureCollection',
-    features: objects.map((obj) => {
+    features: standardObjects.map((obj) => {
       const isOverride = overrideCoords && overrideCoords.id === obj.id;
       return {
         type: 'Feature',
@@ -187,6 +192,7 @@ export function MapViewport({
   onChangeMapCamera,
   onOpenContextMenu,
   flyToTarget,
+  drawingActive = false,
   renderOverlaySlot,
   contextMenuSlot,
 }: MapViewportProps) {
@@ -609,6 +615,13 @@ export function MapViewport({
       if (hitFeatures.length > 0) {
         const objId = hitFeatures[0].properties?.id;
         hitObject = objectsRef.current.find((o) => o.id === objId) ?? null;
+      } else {
+        hitObject = hitTestDrawingObject(
+          map,
+          objectsRef.current,
+          point.x,
+          point.y
+        );
       }
       const elevSample = sharedElevationProvider.getElevationSync(lngLat.lat, lngLat.lng);
       const containerRect = containerRef.current?.getBoundingClientRect();
@@ -691,6 +704,16 @@ export function MapViewport({
             callbacksRef.current.onSelectObject(found);
             return;
           }
+        }
+        const drawnHit = hitTestDrawingObject(
+          map,
+          objectsRef.current,
+          e.point.x,
+          e.point.y
+        );
+        if (drawnHit) {
+          callbacksRef.current.onSelectObject(drawnHit);
+          return;
         }
         return;
       }
@@ -878,7 +901,9 @@ export function MapViewport({
     >
       <div
         ref={containerRef}
-        className={`w-full h-full ${pickMode !== 'idle' ? 'cursor-crosshair' : ''}`}
+        className={`w-full h-full ${
+          pickMode !== 'idle' || drawingActive ? 'cursor-crosshair' : ''
+        }`}
       />
 
       {/* Top-Left Map Action Toolbar */}

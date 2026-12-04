@@ -105,6 +105,33 @@ import { SyncConfigModal } from './SyncConfigModal';
 import { SyncStatusBadge } from './SyncStatusBadge';
 import { MapContextMenu } from './map/MapContextMenu';
 import { MapDataOverlayModule } from './overlays/MapDataOverlayModule';
+import { DrawingPanel } from './drawing/DrawingPanel';
+import {
+  MapDrawingModule,
+  type NewDrawingFeaturePayload,
+} from './drawing/MapDrawingModule';
+import {
+  FloatingTextToolbar,
+  type TextAnchorTarget,
+  type TextAnnotationPayload,
+} from './drawing/FloatingTextToolbar';
+import {
+  SymbolPickerPopover,
+  type SymbolPickerTarget,
+  type SymbolPlacementPayload,
+} from './drawing/SymbolPickerPopover';
+import {
+  DEFAULT_DRAWING_STYLE,
+  translateObjectCoordinates,
+  type DrawingDraftStyle,
+  type DrawingToolId,
+} from '@/lib/drawing/drawingTypes';
+import {
+  findSymbolById,
+  loadCustomSymbolPacks,
+  saveCustomSymbolPacks,
+  type SymbolPack,
+} from '@/lib/symbols/symbolRegistry';
 import type {
   MapContextMenuSection,
   MapContextMenuTarget,
@@ -145,8 +172,27 @@ export function WorkspaceShell() {
   const [draftLayerObjects, setDraftLayerObjects] = useState<MapObject[] | null>(
     null
   );
+  const [draftHistoryPast, setDraftHistoryPast] = useState<MapObject[][]>([]);
+  const [draftHistoryFuture, setDraftHistoryFuture] = useState<MapObject[][]>([]);
   const [movingObjectId, setMovingObjectId] = useState<string | null>(null);
   const [showInactiveObjects, setShowInactiveObjects] = useState(false);
+
+  // Modular Map Drawing & Symbol Library State
+  const [activeDrawingTool, setActiveDrawingTool] = useState<DrawingToolId>('select');
+  const [drawingBarOpen, setDrawingBarOpen] = useState(false);
+  const [draftDrawingStyle, setDraftDrawingStyle] =
+    useState<DrawingDraftStyle>(DEFAULT_DRAWING_STYLE);
+  const [customSymbolPacks, setCustomSymbolPacks] = useState<SymbolPack[]>(() =>
+    loadCustomSymbolPacks()
+  );
+  const [hiddenFeatureIds, setHiddenFeatureIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [textAnchorTarget, setTextAnchorTarget] = useState<TextAnchorTarget | null>(
+    null
+  );
+  const [symbolPickerTarget, setSymbolPickerTarget] =
+    useState<SymbolPickerTarget | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [modeModalOpen, setModeModalOpen] = useState(false);
   const [syncConfig, setSyncConfig] = useState<SyncConfigState>({
@@ -299,9 +345,10 @@ export function WorkspaceShell() {
       effectiveObjects.filter(
         (o) =>
           visibleLayerIds.has(o.layerId) &&
+          !hiddenFeatureIds.has(o.id) &&
           (showInactiveObjects ? true : o.status !== 'inactive')
       ),
-    [effectiveObjects, visibleLayerIds, showInactiveObjects]
+    [effectiveObjects, hiddenFeatureIds, showInactiveObjects, visibleLayerIds]
   );
 
   // Workspace tree ALWAYS reflects committed bundle state (never un-committed drafts)
@@ -399,9 +446,12 @@ export function WorkspaceShell() {
         ) {
           setEditingLayerId(null);
           setDraftLayerObjects(null);
+          setDraftHistoryPast([]);
+          setDraftHistoryFuture([]);
           setMovingObjectId(null);
           setDraftObjectCoords(null);
           setPickMode('idle');
+          setActiveDrawingTool('select');
         }
       }
 
@@ -602,60 +652,441 @@ export function WorkspaceShell() {
     [bundle.activeLayerId, editingLayerId]
   );
 
+  const ensureEditableDraftLayer = useCallback((): {
+    layerId: string;
+    seedObjects: MapObject[];
+  } | null => {
+    if (editingLayerId) {
+      const activeEditLayer = bundle.layers.find((l) => l.id === editingLayerId);
+      if (
+        activeEditLayer &&
+        getLayerEditPermission(activeEditLayer, bundle.operatorIdentity.uid).editable
+      ) {
+        return {
+          layerId: editingLayerId,
+          seedObjects:
+            draftLayerObjects ??
+            bundle.objects.filter((o) => o.layerId === editingLayerId),
+        };
+      }
+    }
+
+    const activeLayer = bundle.layers.find((l) => l.id === bundle.activeLayerId);
+    if (
+      !activeLayer ||
+      !getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid).editable
+    ) {
+      updateUiLayoutPreferences({ layerManagerOpen: true });
+      return null;
+    }
+
+    const seedObjects = bundle.objects
+      .filter((o) => o.layerId === activeLayer.id)
+      .map((o) => ({ ...o }));
+    setEditingLayerId(activeLayer.id);
+    setDraftLayerObjects(seedObjects);
+    setDraftHistoryPast([]);
+    setDraftHistoryFuture([]);
+    return { layerId: activeLayer.id, seedObjects };
+  }, [
+    bundle.activeLayerId,
+    bundle.layers,
+    bundle.objects,
+    bundle.operatorIdentity.uid,
+    draftLayerObjects,
+    editingLayerId,
+  ]);
+
+  const applyDraftObjectsUpdate = useCallback(
+    (
+      seedObjects: MapObject[],
+      updater: (current: MapObject[]) => MapObject[]
+    ) => {
+      setDraftLayerObjects((prev) => {
+        const base = prev ?? seedObjects;
+        const next = updater(base);
+        if (next !== base) {
+          setDraftHistoryPast((past) => [...past.slice(-29), base]);
+          setDraftHistoryFuture([]);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleUndoDraft = useCallback(() => {
+    if (!editingLayerId || draftHistoryPast.length === 0) return;
+    const previous = draftHistoryPast[draftHistoryPast.length - 1];
+    setDraftHistoryPast((past) => past.slice(0, -1));
+    setDraftHistoryFuture((future) => [draftLayerObjects ?? [], ...future.slice(0, 29)]);
+    setDraftLayerObjects(previous);
+  }, [draftHistoryPast, draftLayerObjects, editingLayerId]);
+
+  const handleRedoDraft = useCallback(() => {
+    if (!editingLayerId || draftHistoryFuture.length === 0) return;
+    const [next, ...rest] = draftHistoryFuture;
+    setDraftHistoryFuture(rest);
+    setDraftHistoryPast((past) => [...past.slice(-29), draftLayerObjects ?? []]);
+    setDraftLayerObjects(next);
+  }, [draftHistoryFuture, draftLayerObjects, editingLayerId]);
+
+  const handleCreateDrawingFeature = useCallback(
+    (payload: NewDrawingFeaturePayload) => {
+      const ctx = ensureEditableDraftLayer();
+      if (!ctx) return;
+
+      const id = makeId('obj');
+      const now = new Date().toISOString();
+      const resolvedName = resolveOperatorDisplayName(bundle.operatorIdentity);
+      const newObj: MapObject = {
+        id,
+        layerId: ctx.layerId,
+        name: payload.name,
+        kind: payload.kind,
+        lat: Number(payload.lat.toFixed(6)),
+        lon: Number(payload.lon.toFixed(6)),
+        groundElevationM: payload.groundElevationM,
+        heightOffsetM: 0,
+        notesMd: '',
+        authorId: bundle.operatorIdentity.uid,
+        authorName: resolvedName,
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+        movedAt: [],
+        deactivatedAt: [],
+        lifecycleLog: [
+          {
+            action: 'created',
+            at: now,
+            byUid: bundle.operatorIdentity.uid,
+            byName: resolvedName,
+            coordinates: [Number(payload.lon.toFixed(6)), Number(payload.lat.toFixed(6))],
+          },
+        ],
+        syncStatus: 'local_only',
+        horizonFeatureType: payload.horizonFeatureType,
+        geometryType: payload.geometryType,
+        ...(payload.coordinates ? { coordinates: payload.coordinates } : {}),
+        horizonStyle: payload.horizonStyle,
+      };
+
+      applyDraftObjectsUpdate(ctx.seedObjects, (curr) => [newObj, ...curr]);
+      setSelectedObjectId(id);
+    },
+    [applyDraftObjectsUpdate, bundle.operatorIdentity, ensureEditableDraftLayer]
+  );
+
+  const handleConfirmTextAnnotation = useCallback(
+    (anchor: TextAnchorTarget, payload: TextAnnotationPayload) => {
+      handleCreateDrawingFeature({
+        name: payload.text,
+        kind: 'landmark',
+        lat: anchor.lat,
+        lon: anchor.lon,
+        groundElevationM: anchor.elevM,
+        horizonFeatureType: 'text_annotation',
+        geometryType: 'Point',
+        horizonStyle: {
+          textContent: payload.text,
+          textSize: payload.textSize,
+          textHalo: payload.textHalo,
+          color: payload.color,
+          scaleMode: payload.scaleMode,
+        },
+      });
+      setTextAnchorTarget(null);
+      setActiveDrawingTool('select');
+    },
+    [handleCreateDrawingFeature]
+  );
+
+  const handlePlaceSymbolFromPicker = useCallback(
+    (target: SymbolPickerTarget, payload: SymbolPlacementPayload) => {
+      const ctx = ensureEditableDraftLayer();
+      if (!ctx) {
+        setSymbolPickerTarget(null);
+        return;
+      }
+      const sym = findSymbolById(payload.symbolId, customSymbolPacks);
+      const id = makeId('obj');
+      const now = new Date().toISOString();
+      const resolvedName = resolveOperatorDisplayName(bundle.operatorIdentity);
+      const displayName =
+        payload.label || (locale === 'en' ? sym.labelEn : sym.labelPl);
+
+      const newObj: MapObject = {
+        id,
+        layerId: ctx.layerId,
+        name: displayName,
+        kind: sym.defaultMapKind,
+        lat: Number(target.lat.toFixed(6)),
+        lon: Number(target.lon.toFixed(6)),
+        groundElevationM: target.elevM,
+        heightOffsetM: 0,
+        notesMd: payload.notesMd ?? '',
+        authorId: bundle.operatorIdentity.uid,
+        authorName: resolvedName,
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+        movedAt: [],
+        deactivatedAt: [],
+        lifecycleLog: [
+          {
+            action: 'created',
+            at: now,
+            byUid: bundle.operatorIdentity.uid,
+            byName: resolvedName,
+            coordinates: [Number(target.lon.toFixed(6)), Number(target.lat.toFixed(6))],
+          },
+        ],
+        syncStatus: 'local_only',
+        horizonFeatureType: 'point_symbol',
+        geometryType: 'Point',
+        horizonStyle: {
+          symbolId: payload.symbolId,
+          packId: payload.packId,
+          color: payload.color,
+          scaleMode: payload.scaleMode,
+          sizePx: 28,
+        },
+      };
+
+      applyDraftObjectsUpdate(ctx.seedObjects, (curr) => [newObj, ...curr]);
+      setDraftDrawingStyle((prev) => ({
+        ...prev,
+        activeSymbolId: payload.symbolId,
+        color: payload.color,
+        symbolScaleMode: payload.scaleMode,
+      }));
+      setSelectedObjectId(id);
+      setSymbolPickerTarget(null);
+    },
+    [
+      applyDraftObjectsUpdate,
+      bundle.operatorIdentity,
+      customSymbolPacks,
+      ensureEditableDraftLayer,
+      locale,
+    ]
+  );
+
+  const handleTranslateDrawingObject = useCallback(
+    (objectId: string, dLat: number, dLon: number) => {
+      if (!editingLayerId || !draftLayerObjects) return;
+      applyDraftObjectsUpdate(draftLayerObjects, (curr) =>
+        curr.map((o) =>
+          o.id === objectId && o.layerId === editingLayerId
+            ? { ...o, ...translateObjectCoordinates(o, dLat, dLon) }
+            : o
+        )
+      );
+    },
+    [applyDraftObjectsUpdate, draftLayerObjects, editingLayerId]
+  );
+
+  const handleUpdateDrawingFeature = useCallback(
+    (
+      objectId: string,
+      patch: Partial<Pick<MapObject, 'name' | 'notesMd' | 'horizonStyle' | 'attachments'>>
+    ) => {
+      if (!editingLayerId || !draftLayerObjects) return;
+      applyDraftObjectsUpdate(draftLayerObjects, (curr) =>
+        curr.map((o) =>
+          o.id === objectId && o.layerId === editingLayerId
+            ? {
+                ...o,
+                ...patch,
+                ...(patch.name !== undefined &&
+                o.horizonFeatureType === 'text_annotation'
+                  ? {
+                      horizonStyle: {
+                        ...(patch.horizonStyle ?? o.horizonStyle),
+                        textContent: patch.name,
+                      },
+                    }
+                  : {}),
+              }
+            : o
+        )
+      );
+    },
+    [applyDraftObjectsUpdate, draftLayerObjects, editingLayerId]
+  );
+
+  const handleImportSymbolPack = useCallback((pack: SymbolPack) => {
+    setCustomSymbolPacks((prev) => {
+      const next = [...prev.filter((p) => p.id !== pack.id), pack];
+      saveCustomSymbolPacks(next);
+      return next;
+    });
+    if (pack.symbols[0]) {
+      setDraftDrawingStyle((prev) => ({ ...prev, activeSymbolId: pack.symbols[0].id }));
+    }
+  }, []);
+
+  const handleRemoveSymbolPack = useCallback((packId: string) => {
+    setCustomSymbolPacks((prev) => {
+      const next = prev.filter((p) => p.id !== packId);
+      saveCustomSymbolPacks(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleFeatureVisibility = useCallback((objectId: string) => {
+    setHiddenFeatureIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(objectId)) {
+        next.delete(objectId);
+      } else {
+        next.add(objectId);
+      }
+      return next;
+    });
+  }, []);
+
   const handleOpenContextMenu = useCallback(
     (target: MapContextMenuTarget) => {
       const sections: MapContextMenuSection[] = [];
 
-      if (target.hitObject) {
-        const obj = target.hitObject;
-        const objectActions: MapContextMenuSection['actions'] = [
+      // Category 1 (Always at top): Drawing, Symbols & Annotations
+      sections.push({
+        id: 'drawing-actions',
+        title: t('contextMenu.drawingSectionTitle'),
+        actions: [
           {
-            id: 'obj-observer',
-            label: t('contextMenu.useObjectAsObserver'),
-            icon: 'observer',
+            id: 'ctx-add-symbol',
+            label: t('contextMenu.addSymbolHere'),
+            icon: 'symbol',
             tone: 'accent',
             onSelect: () => {
-              setBundle((prev) => ({
-                ...prev,
-                visibilityConfig: {
-                  ...prev.visibilityConfig,
-                  observerObjectId: obj.id,
-                  observerLat: obj.lat,
-                  observerLon: obj.lon,
-                  postureOffsetM: obj.heightOffsetM,
-                },
-              }));
-              setSelectedObjectId(obj.id);
-              updateUiLayoutPreferences({ activeTab: 'visibility', drawerOpen: true });
+              if (!ensureEditableDraftLayer()) return;
+              setSymbolPickerTarget({
+                lat: target.lat,
+                lon: target.lon,
+                elevM: target.elevM,
+                screenX: target.screenX,
+                screenY: target.screenY,
+                containerWidth: target.containerWidth,
+                containerHeight: target.containerHeight,
+              });
             },
           },
           {
-            id: 'obj-los',
-            label: t('contextMenu.checkLosToObject'),
-            icon: 'los',
+            id: 'ctx-add-text',
+            label: t('contextMenu.addTextHere'),
+            icon: 'text',
             onSelect: () => {
-              void runLosCheck(obj.lat, obj.lon);
+              if (!ensureEditableDraftLayer()) return;
+              setDrawingBarOpen(true);
+              setActiveDrawingTool('text');
             },
           },
           {
-            id: 'obj-edit',
-            label: t('contextMenu.editObjectInPanel'),
-            icon: 'edit',
+            id: 'ctx-draw-sketch',
+            label: t('contextMenu.drawSketchHere'),
+            icon: 'draw_sketch',
             onSelect: () => {
-              setSelectedObjectId(obj.id);
-              updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
+              if (!ensureEditableDraftLayer()) return;
+              setDrawingBarOpen(true);
+              setActiveDrawingTool('freehand');
             },
           },
-        ];
+          {
+            id: 'ctx-draw-media-frame',
+            label: t('contextMenu.drawMediaFrameHere'),
+            icon: 'draw_frame',
+            onSelect: () => {
+              if (!ensureEditableDraftLayer()) return;
+              setDrawingBarOpen(true);
+              setActiveDrawingTool('media_frame');
+            },
+          },
+        ],
+      });
+
+      // Category 2: Hit Element / Object Actions
+      if (target.hitObject) {
+        const obj = target.hitObject;
+        const isDrawingEl =
+          Boolean(obj.horizonFeatureType) && obj.horizonFeatureType !== 'map_object';
+        const objectActions: MapContextMenuSection['actions'] = [];
+
+        if (!isDrawingEl || obj.horizonFeatureType === 'point_symbol') {
+          objectActions.push(
+            {
+              id: 'obj-observer',
+              label: t('contextMenu.useObjectAsObserver'),
+              icon: 'observer',
+              tone: 'accent',
+              onSelect: () => {
+                setBundle((prev) => ({
+                  ...prev,
+                  visibilityConfig: {
+                    ...prev.visibilityConfig,
+                    observerObjectId: obj.id,
+                    observerLat: obj.lat,
+                    observerLon: obj.lon,
+                    postureOffsetM: obj.heightOffsetM,
+                  },
+                }));
+                setSelectedObjectId(obj.id);
+                updateUiLayoutPreferences({ activeTab: 'visibility', drawerOpen: true });
+              },
+            },
+            {
+              id: 'obj-los',
+              label: t('contextMenu.checkLosToObject'),
+              icon: 'los',
+              onSelect: () => {
+                void runLosCheck(obj.lat, obj.lon);
+              },
+            }
+          );
+        }
+
+        objectActions.push({
+          id: 'obj-edit',
+          label: isDrawingEl
+            ? t('contextMenu.editDrawingInPanel')
+            : t('contextMenu.editObjectInPanel'),
+          icon: 'edit',
+          onSelect: () => {
+            setSelectedObjectId(obj.id);
+            updateUiLayoutPreferences({
+              activeTab: isDrawingEl ? 'drawing' : 'objects',
+              drawerOpen: true,
+            });
+          },
+        });
 
         if (editingLayerId === obj.layerId) {
+          if (!isDrawingEl || obj.geometryType === 'Point') {
+            objectActions.push({
+              id: 'obj-move',
+              label: t('contextMenu.moveObjectOnMap'),
+              icon: 'move',
+              onSelect: () => {
+                setMovingObjectId(obj.id);
+                setPickMode('move_object');
+              },
+            });
+          }
           objectActions.push({
-            id: 'obj-move',
-            label: t('contextMenu.moveObjectOnMap'),
-            icon: 'move',
+            id: 'obj-delete',
+            label: t('contextMenu.deleteFeature'),
+            icon: 'delete',
+            tone: 'danger',
             onSelect: () => {
-              setMovingObjectId(obj.id);
-              setPickMode('move_object');
+              if (!draftLayerObjects) return;
+              applyDraftObjectsUpdate(draftLayerObjects, (curr) =>
+                curr.filter((o) => o.id !== obj.id)
+              );
+              if (selectedObjectId === obj.id) {
+                setSelectedObjectId(null);
+              }
             },
           });
         }
@@ -667,10 +1098,12 @@ export function WorkspaceShell() {
         });
       }
 
+      // Category 3: Pluggable Overlay Context Actions (e.g., Weather Area)
       if (overlayContextProviderRef.current) {
         sections.push(...overlayContextProviderRef.current(target));
       }
 
+      // Category 4: General Map Point Actions
       sections.push({
         id: 'map-point-actions',
         title: t('contextMenu.mapSectionTitle'),
@@ -680,20 +1113,7 @@ export function WorkspaceShell() {
             label: t('contextMenu.addObjectHere'),
             icon: 'add_object',
             onSelect: () => {
-              const activeLayer = bundle.layers.find(
-                (l) => l.id === bundle.activeLayerId
-              );
-              if (
-                activeLayer &&
-                editingLayerId === null &&
-                getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid).editable
-              ) {
-                const layerObjs = bundle.objects.filter(
-                  (o) => o.layerId === activeLayer.id
-                );
-                setEditingLayerId(activeLayer.id);
-                setDraftLayerObjects(layerObjs.map((o) => ({ ...o })));
-              }
+              ensureEditableDraftLayer();
               setDraftObjectCoords({
                 lat: target.lat,
                 lon: target.lon,
@@ -736,13 +1156,13 @@ export function WorkspaceShell() {
       setContextMenuState({ target, sections });
     },
     [
-      bundle.activeLayerId,
-      bundle.layers,
-      bundle.objects,
-      bundle.operatorIdentity.uid,
+      applyDraftObjectsUpdate,
+      draftLayerObjects,
       editingLayerId,
+      ensureEditableDraftLayer,
       handlePickObserver,
       runLosCheck,
+      selectedObjectId,
       t,
     ]
   );
@@ -761,6 +1181,8 @@ export function WorkspaceShell() {
       const layerObjs = bundle.objects.filter((o) => o.layerId === layerId);
       setEditingLayerId(layerId);
       setDraftLayerObjects(layerObjs.map((o) => ({ ...o })));
+      setDraftHistoryPast([]);
+      setDraftHistoryFuture([]);
       setMovingObjectId(null);
       setDraftObjectCoords(null);
       setBundle((prev) => ({ ...prev, activeLayerId: layerId }));
@@ -771,8 +1193,13 @@ export function WorkspaceShell() {
   const handleDiscardEditLayer = useCallback(() => {
     setEditingLayerId(null);
     setDraftLayerObjects(null);
+    setDraftHistoryPast([]);
+    setDraftHistoryFuture([]);
     setMovingObjectId(null);
     setDraftObjectCoords(null);
+    setActiveDrawingTool('select');
+    setTextAnchorTarget(null);
+    setSymbolPickerTarget(null);
     setPickMode((prev) =>
       prev === 'pick_object' || prev === 'move_object' ? 'idle' : prev
     );
@@ -847,13 +1274,20 @@ export function WorkspaceShell() {
 
           const coordsChanged =
             Math.abs(prevObj.lat - draftObj.lat) > 1e-6 ||
-            Math.abs(prevObj.lon - draftObj.lon) > 1e-6;
+            Math.abs(prevObj.lon - draftObj.lon) > 1e-6 ||
+            JSON.stringify(prevObj.coordinates ?? null) !==
+              JSON.stringify(draftObj.coordinates ?? null);
           const statusChanged = prevObj.status !== draftObj.status;
           const metaChanged =
             prevObj.name !== draftObj.name ||
             prevObj.kind !== draftObj.kind ||
             prevObj.heightOffsetM !== draftObj.heightOffsetM ||
-            prevObj.notesMd !== draftObj.notesMd;
+            prevObj.notesMd !== draftObj.notesMd ||
+            prevObj.horizonFeatureType !== draftObj.horizonFeatureType ||
+            JSON.stringify(prevObj.horizonStyle ?? null) !==
+              JSON.stringify(draftObj.horizonStyle ?? null) ||
+            JSON.stringify(prevObj.attachments ?? []) !==
+              JSON.stringify(draftObj.attachments ?? []);
 
           if (!coordsChanged && !statusChanged && !metaChanged) {
             return prevObj;
@@ -998,8 +1432,13 @@ export function WorkspaceShell() {
 
       setEditingLayerId(null);
       setDraftLayerObjects(null);
+      setDraftHistoryPast([]);
+      setDraftHistoryFuture([]);
       setMovingObjectId(null);
       setDraftObjectCoords(null);
+      setActiveDrawingTool('select');
+      setTextAnchorTarget(null);
+      setSymbolPickerTarget(null);
       setPickMode((prev) =>
         prev === 'pick_object' || prev === 'move_object' ? 'idle' : prev
       );
@@ -1046,12 +1485,11 @@ export function WorkspaceShell() {
       >,
       existingId?: string
     ) => {
-      if (!editingLayerId) return;
+      if (!editingLayerId || !draftLayerObjects) return;
       const id = existingId ?? makeId('obj');
       const now = new Date().toISOString();
 
-      setDraftLayerObjects((prev) => {
-        const list = prev ?? [];
+      applyDraftObjectsUpdate(draftLayerObjects, (list) => {
         const existing = existingId ? list.find((o) => o.id === existingId) : undefined;
         if (existing) {
           return list.map((o) =>
@@ -1093,15 +1531,14 @@ export function WorkspaceShell() {
 
       setSelectedObjectId(id);
     },
-    [bundle.operatorIdentity, editingLayerId]
+    [applyDraftObjectsUpdate, bundle.operatorIdentity, draftLayerObjects, editingLayerId]
   );
 
   const handleMoveObjectCoords = useCallback(
     (objectId: string, lat: number, lon: number, elevM: number) => {
-      if (!editingLayerId) return;
-      setDraftLayerObjects((prev) => {
-        if (!prev) return prev;
-        return prev.map((o) =>
+      if (!editingLayerId || !draftLayerObjects) return;
+      applyDraftObjectsUpdate(draftLayerObjects, (prev) =>
+        prev.map((o) =>
           o.id === objectId && o.layerId === editingLayerId
             ? {
                 ...o,
@@ -1110,13 +1547,13 @@ export function WorkspaceShell() {
                 groundElevationM: elevM,
               }
             : o
-        );
-      });
+        )
+      );
       setSelectedObjectId(objectId);
       setMovingObjectId(null);
       setPickMode((prev) => (prev === 'move_object' ? 'idle' : prev));
     },
-    [editingLayerId]
+    [applyDraftObjectsUpdate, draftLayerObjects, editingLayerId]
   );
 
   const handleStartMoveObjectOnMap = useCallback(
@@ -1136,27 +1573,26 @@ export function WorkspaceShell() {
 
   const handleToggleObjectStatus = useCallback(
     (id: string) => {
-      if (!editingLayerId) return;
-      setDraftLayerObjects((prev) => {
-        if (!prev) return prev;
-        return prev.map((o) =>
+      if (!editingLayerId || !draftLayerObjects) return;
+      applyDraftObjectsUpdate(draftLayerObjects, (prev) =>
+        prev.map((o) =>
           o.id === id && o.layerId === editingLayerId
             ? {
                 ...o,
                 status: o.status === 'active' ? 'inactive' : 'active',
               }
             : o
-        );
-      });
+        )
+      );
     },
-    [editingLayerId]
+    [applyDraftObjectsUpdate, draftLayerObjects, editingLayerId]
   );
 
   const handleDeleteObject = useCallback(
     (id: string) => {
-      if (!editingLayerId) return;
-      setDraftLayerObjects((prev) =>
-        prev ? prev.filter((o) => o.id !== id) : prev
+      if (!editingLayerId || !draftLayerObjects) return;
+      applyDraftObjectsUpdate(draftLayerObjects, (prev) =>
+        prev.filter((o) => o.id !== id)
       );
       if (selectedObjectId === id) {
         setSelectedObjectId(null);
@@ -1166,7 +1602,7 @@ export function WorkspaceShell() {
         setPickMode('idle');
       }
     },
-    [editingLayerId, movingObjectId, selectedObjectId]
+    [applyDraftObjectsUpdate, draftLayerObjects, editingLayerId, movingObjectId, selectedObjectId]
   );
 
   const handleSelectActiveLayer = useCallback((layerId: string) => {
@@ -1236,6 +1672,8 @@ export function WorkspaceShell() {
       if (editingLayerId === null) {
         setEditingLayerId(id);
         setDraftLayerObjects([]);
+        setDraftHistoryPast([]);
+        setDraftHistoryFuture([]);
       }
     },
     [editingLayerId]
@@ -1367,6 +1805,8 @@ export function WorkspaceShell() {
       if (editingLayerId === layerId) {
         setEditingLayerId(null);
         setDraftLayerObjects(null);
+        setDraftHistoryPast([]);
+        setDraftHistoryFuture([]);
         setMovingObjectId(null);
       }
       setBundle((prev) => {
@@ -1956,6 +2396,11 @@ export function WorkspaceShell() {
     });
   }, []);
 
+  const selectedObject = useMemo(
+    () => effectiveObjects.find((o) => o.id === selectedObjectId) ?? null,
+    [effectiveObjects, selectedObjectId]
+  );
+
   const renderSidebarPanel = (panelId: SidebarPanelId) => {
     switch (panelId) {
       case 'visibility':
@@ -1971,6 +2416,42 @@ export function WorkspaceShell() {
             onComputeViewshed={handleComputeViewshed}
             onClearAnalysis={handleClearAnalysis}
             onStartPickObserver={() => handleChangePickMode('pick_observer')}
+          />
+        );
+      case 'drawing':
+        return (
+          <DrawingPanel
+            layers={bundle.layers}
+            activeLayerId={bundle.activeLayerId}
+            editingLayerId={editingLayerId}
+            operatorIdentity={bundle.operatorIdentity}
+            operationManifest={bundle.operationManifest}
+            activeTool={activeDrawingTool}
+            draftStyle={draftDrawingStyle}
+            customSymbolPacks={customSymbolPacks}
+            selectedObject={selectedObject}
+            canUndo={draftHistoryPast.length > 0}
+            canRedo={draftHistoryFuture.length > 0}
+            onChangeTool={(nextTool) => {
+              if (nextTool !== 'select') {
+                if (!ensureEditableDraftLayer()) return;
+                setDrawingBarOpen(true);
+              }
+              setActiveDrawingTool(nextTool);
+            }}
+            onChangeDraftStyle={(patch) =>
+              setDraftDrawingStyle((prev) => ({ ...prev, ...patch }))
+            }
+            onImportSymbolPack={handleImportSymbolPack}
+            onRemoveSymbolPack={handleRemoveSymbolPack}
+            onStartEditLayer={handleStartEditLayer}
+            onCommitEditLayer={handleCommitEditLayer}
+            onDiscardEditLayer={handleDiscardEditLayer}
+            onQuickCreateOwnLayer={handleQuickCreateOwnLayer}
+            onUndo={handleUndoDraft}
+            onRedo={handleRedoDraft}
+            onUpdateFeature={handleUpdateDrawingFeature}
+            onDeleteFeature={handleDeleteObject}
           />
         );
       case 'objects':
@@ -2183,17 +2664,102 @@ export function WorkspaceShell() {
                 onMoveObjectCoords={handleMoveObjectCoords}
                 onSelectObject={(obj) => {
                   setSelectedObjectId(obj.id);
-                  updateUiLayoutPreferences({ activeTab: 'objects', drawerOpen: true });
+                  const isDrawingEl =
+                    Boolean(obj.horizonFeatureType) &&
+                    obj.horizonFeatureType !== 'map_object';
+                  updateUiLayoutPreferences({
+                    activeTab: isDrawingEl ? 'drawing' : 'objects',
+                    drawerOpen: true,
+                  });
                 }}
                 onChangeMapCamera={handleChangeMapCamera}
                 onOpenContextMenu={handleOpenContextMenu}
                 flyToTarget={flyToTarget}
+                drawingActive={activeDrawingTool !== 'select'}
                 renderOverlaySlot={(slotCtx) => (
-                  <MapDataOverlayModule
-                    {...slotCtx}
-                    isOffgrid={bundle.networkMode === 'offgrid'}
-                    onRegisterContextProvider={handleRegisterOverlayContextProvider}
-                  />
+                  <>
+                    <MapDataOverlayModule
+                      {...slotCtx}
+                      suppressInteractions={
+                        slotCtx.suppressInteractions || activeDrawingTool !== 'select'
+                      }
+                      isOffgrid={bundle.networkMode === 'offgrid'}
+                      onRegisterContextProvider={handleRegisterOverlayContextProvider}
+                    />
+                    <MapDrawingModule
+                      map={slotCtx.map}
+                      mapLoaded={slotCtx.mapLoaded}
+                      basemapMode={slotCtx.basemapMode}
+                      suppressInteractions={slotCtx.suppressInteractions}
+                      objects={visibleObjects}
+                      editingLayerId={editingLayerId}
+                      selectedObjectId={selectedObjectId}
+                      activeTool={activeDrawingTool}
+                      draftStyle={draftDrawingStyle}
+                      customSymbolPacks={customSymbolPacks}
+                      drawingBarOpen={drawingBarOpen}
+                      canUndo={draftHistoryPast.length > 0}
+                      canRedo={draftHistoryFuture.length > 0}
+                      onChangeTool={(nextTool) => {
+                        if (nextTool !== 'select') {
+                          if (!ensureEditableDraftLayer()) return;
+                        }
+                        setActiveDrawingTool(nextTool);
+                      }}
+                      onCloseDrawingBar={() => setDrawingBarOpen(false)}
+                      onUndo={handleUndoDraft}
+                      onRedo={handleRedoDraft}
+                      onSelectObject={(obj) => {
+                        setSelectedObjectId(obj.id);
+                        const isDrawingEl =
+                          Boolean(obj.horizonFeatureType) &&
+                          obj.horizonFeatureType !== 'map_object';
+                        updateUiLayoutPreferences({
+                          activeTab: isDrawingEl ? 'drawing' : 'objects',
+                          drawerOpen: true,
+                        });
+                      }}
+                      onCreateFeature={handleCreateDrawingFeature}
+                      onTranslateObject={handleTranslateDrawingObject}
+                      onRequestTextAnchor={(anchor) => setTextAnchorTarget(anchor)}
+                      onRequestSymbolPicker={(pickerTarget) =>
+                        setSymbolPickerTarget(pickerTarget)
+                      }
+                      onRequestContextMenu={(pt) =>
+                        handleOpenContextMenu({
+                          lat: pt.lat,
+                          lon: pt.lon,
+                          elevM: pt.elevM,
+                          screenX: pt.screenX,
+                          screenY: pt.screenY,
+                          containerWidth: pt.containerWidth,
+                          containerHeight: pt.containerHeight,
+                          hitObject: null,
+                        })
+                      }
+                    />
+                    <FloatingTextToolbar
+                      anchor={textAnchorTarget}
+                      initialColor={draftDrawingStyle.color}
+                      initialSize={draftDrawingStyle.textSize}
+                      initialHalo={draftDrawingStyle.textHalo}
+                      initialScaleMode={draftDrawingStyle.textScaleMode}
+                      onConfirm={handleConfirmTextAnnotation}
+                      onCancel={() => {
+                        setTextAnchorTarget(null);
+                        setActiveDrawingTool('select');
+                      }}
+                    />
+                    <SymbolPickerPopover
+                      target={symbolPickerTarget}
+                      customPacks={customSymbolPacks}
+                      initialSymbolId={draftDrawingStyle.activeSymbolId}
+                      initialColor={draftDrawingStyle.color}
+                      initialScaleMode={draftDrawingStyle.symbolScaleMode}
+                      onPlace={handlePlaceSymbolFromPicker}
+                      onClose={() => setSymbolPickerTarget(null)}
+                    />
+                  </>
                 )}
                 contextMenuSlot={
                   <MapContextMenu
@@ -2210,6 +2776,11 @@ export function WorkspaceShell() {
                   activeLayerId={bundle.activeLayerId}
                   editingLayerId={editingLayerId}
                   objects={effectiveObjects}
+                  selectedObjectId={selectedObjectId}
+                  hiddenFeatureIds={hiddenFeatureIds}
+                  customSymbolPacks={customSymbolPacks}
+                  canUndo={draftHistoryPast.length > 0}
+                  canRedo={draftHistoryFuture.length > 0}
                   operatorIdentity={bundle.operatorIdentity}
                   operationManifest={bundle.operationManifest}
                   onClose={() =>
@@ -2217,9 +2788,23 @@ export function WorkspaceShell() {
                   }
                   onSelectActiveLayer={handleSelectActiveLayer}
                   onToggleVisibility={handleToggleLayerVisibility}
+                  onToggleFeatureVisibility={handleToggleFeatureVisibility}
+                  onSelectAndFocusFeature={(obj) => {
+                    setSelectedObjectId(obj.id);
+                    setFlyToTarget({ lat: obj.lat, lon: obj.lon, ts: Date.now() });
+                    const isDrawingEl =
+                      Boolean(obj.horizonFeatureType) &&
+                      obj.horizonFeatureType !== 'map_object';
+                    updateUiLayoutPreferences({
+                      activeTab: isDrawingEl ? 'drawing' : 'objects',
+                      drawerOpen: true,
+                    });
+                  }}
                   onStartEditLayer={handleStartEditLayer}
                   onCommitEditLayer={handleCommitEditLayer}
                   onDiscardEditLayer={handleDiscardEditLayer}
+                  onUndo={handleUndoDraft}
+                  onRedo={handleRedoDraft}
                   onCreateLayer={handleCreateLayer}
                   onImportGeoJson={handleImportLayerGeoJson}
                   onExportLayer={handleExportLayerGeoJson}

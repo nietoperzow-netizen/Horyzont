@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.11.1';
+export const APP_VERSION = '0.12.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.12.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Wdrożono moduł rysowania na mapie w stylu Excalidraw (szkic odręczny, linia, strzałka, prostokąt, wielokąt, etykiety tekstowe oraz ramka mediów z przekątnymi DTP i załącznikami foto/wideo), wbudowaną bibliotekę 10 symboli kartograficznych z importem paczek SVG/JSON, skategoryzowane menu kontekstowe (PPM / długie przytrzymanie) z pływającym paskiem tekstu pod kursorem i selektorem symboli, a także przebudowano Menedżer Warstw na drzewo w stylu Outlinera Blendera (warstwy edytowalne u góry z poddrzewem elementów, oczkiem widoczności i Undo/Redo; warstwy HQ/obce zwinięte poniżej). Wszystkie rysunki, symbole i style zapisywane są w ujednoliconych plikach .geojson.',
+    summaryEn:
+      'Implemented Excalidraw-style modular map drawing engine (freehand sketch, line, arrow, rectangle, polygon, text annotations, and DTP-diagonal media frames with photo/video links), built-in 10-symbol cartographic library with SVG/JSON pack import, categorized right-click / long-press context menu with cursor-anchored text toolbar and symbol picker popover, and refactored Layer Manager into a Blender-style Outliner tree (editable collections with nested element trees, per-item eye toggles, and Undo/Redo on top; collapsed HQ/foreign read-only layers below). All drawings, symbols, and styles persist inside unified .geojson layers.',
+  },
   {
     version: '0.11.1',
     date: '2026-12-04',

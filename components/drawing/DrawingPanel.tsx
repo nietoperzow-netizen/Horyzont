@@ -1,0 +1,771 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Camera,
+  Check,
+  Film,
+  Frame,
+  Hexagon,
+  ImagePlus,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Minus,
+  MousePointer2,
+  Pencil,
+  PenTool,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Square,
+  Trash2,
+  Type,
+  Undo2,
+  Upload,
+} from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
+import {
+  DRAWING_COLOR_SWATCHES,
+  type DrawingDraftStyle,
+  type DrawingToolId,
+} from '@/lib/drawing/drawingTypes';
+import {
+  getLayerEditPermission,
+  resolveOperatorOpTeam,
+} from '@/lib/operation/operationManifest';
+import {
+  getAllSymbolPacks,
+  getSymbolLabel,
+  parseImportedSymbolPackFile,
+  type SymbolPack,
+} from '@/lib/symbols/symbolRegistry';
+import type {
+  HorizonScaleMode,
+  MapObject,
+  OperationManifest,
+  OperatorIdentity,
+  PhotoAttachmentRef,
+  VectorLayer,
+} from '@/lib/types/domain';
+import { PanelFrame } from '@/components/panels/PanelFrame';
+import { SymbolGlyph } from './SymbolGlyph';
+
+interface DrawingPanelProps {
+  layers: VectorLayer[];
+  activeLayerId: string;
+  editingLayerId: string | null;
+  operatorIdentity: OperatorIdentity;
+  operationManifest: OperationManifest;
+  activeTool: DrawingToolId;
+  draftStyle: DrawingDraftStyle;
+  customSymbolPacks: SymbolPack[];
+  selectedObject: MapObject | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  onChangeTool: (tool: DrawingToolId) => void;
+  onChangeDraftStyle: (patch: Partial<DrawingDraftStyle>) => void;
+  onImportSymbolPack: (pack: SymbolPack) => void;
+  onRemoveSymbolPack: (packId: string) => void;
+  onStartEditLayer: (layerId: string) => void;
+  onCommitEditLayer: () => void;
+  onDiscardEditLayer: () => void;
+  onQuickCreateOwnLayer: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onUpdateFeature: (
+    objectId: string,
+    patch: Partial<Pick<MapObject, 'name' | 'notesMd' | 'horizonStyle' | 'attachments'>>
+  ) => void;
+  onDeleteFeature: (objectId: string) => void;
+}
+
+const TOOL_ITEMS: Array<{
+  id: DrawingToolId;
+  icon: React.ComponentType<{ className?: string }>;
+  labelKey: string;
+}> = [
+  { id: 'select', icon: MousePointer2, labelKey: 'drawing.tools.select' },
+  { id: 'freehand', icon: PenTool, labelKey: 'drawing.tools.freehand' },
+  { id: 'line', icon: Minus, labelKey: 'drawing.tools.line' },
+  { id: 'arrow', icon: ArrowUpRight, labelKey: 'drawing.tools.arrow' },
+  { id: 'rectangle', icon: Square, labelKey: 'drawing.tools.rectangle' },
+  { id: 'polygon', icon: Hexagon, labelKey: 'drawing.tools.polygon' },
+  { id: 'media_frame', icon: Frame, labelKey: 'drawing.tools.media_frame' },
+  { id: 'text', icon: Type, labelKey: 'drawing.tools.text' },
+];
+
+export function DrawingPanel({
+  layers,
+  activeLayerId,
+  editingLayerId,
+  operatorIdentity,
+  operationManifest,
+  activeTool,
+  draftStyle,
+  customSymbolPacks,
+  selectedObject,
+  canUndo,
+  canRedo,
+  onChangeTool,
+  onChangeDraftStyle,
+  onImportSymbolPack,
+  onRemoveSymbolPack,
+  onStartEditLayer,
+  onCommitEditLayer,
+  onDiscardEditLayer,
+  onQuickCreateOwnLayer,
+  onUndo,
+  onRedo,
+  onUpdateFeature,
+  onDeleteFeature,
+}: DrawingPanelProps) {
+  const { t, locale } = useI18n();
+  const packInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaInputRef = useRef<HTMLInputElement | null>(null);
+  const [packFeedback, setPackFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [mediaFileNameDraft, setMediaFileNameDraft] = useState('');
+  const [mediaTypeDraft, setMediaTypeDraft] = useState<'photo' | 'video'>('photo');
+
+  const allPacks = useMemo(
+    () => getAllSymbolPacks(customSymbolPacks),
+    [customSymbolPacks]
+  );
+
+  const activeLayer =
+    layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
+  const activePerm = activeLayer
+    ? getLayerEditPermission(activeLayer, operatorIdentity.uid)
+    : null;
+  const activeEditable = Boolean(activePerm?.editable);
+  const isEditingActive = Boolean(
+    activeLayer && activeEditable && activeLayer.id === editingLayerId
+  );
+
+  const userOpTeam = useMemo(
+    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
+    [operationManifest, operatorIdentity.opTeamId]
+  );
+
+  const selectedEditable = Boolean(
+    selectedObject && selectedObject.layerId === editingLayerId
+  );
+
+  const handleImportPackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const pack = parseImportedSymbolPackFile(raw, file.name);
+      onImportSymbolPack(pack);
+      setPackFeedback({
+        kind: 'success',
+        text: `${t('drawing.importPackSuccess')} (${pack.symbols.length})`,
+      });
+    } catch {
+      setPackFeedback({
+        kind: 'error',
+        text: t('drawing.importPackError'),
+      });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleAttachLocalMediaFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || !selectedObject || !selectedEditable) return;
+    const now = new Date().toISOString();
+    const added: PhotoAttachmentRef[] = Array.from(files).map((f, idx) => {
+      const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/i.test(f.name);
+      return {
+        id: `att-${Date.now().toString(36)}-${idx}`,
+        fileName: `${userOpTeam.mediaFolder}/${f.name}`,
+        mediaType: isVideo ? 'video' : 'photo',
+        mimeType: f.type || undefined,
+        takenAt: now,
+        authorUid: operatorIdentity.uid,
+        authorName: operatorIdentity.displayName || 'user',
+        captureLat: selectedObject.lat,
+        captureLon: selectedObject.lon,
+        captureAltM: selectedObject.groundElevationM,
+        bearingDeg: null,
+        bearingSource: null,
+      };
+    });
+    onUpdateFeature(selectedObject.id, {
+      attachments: [...(selectedObject.attachments ?? []), ...added],
+    });
+    e.target.value = '';
+  };
+
+  const handleAddMediaPathRef = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedObject || !selectedEditable || !mediaFileNameDraft.trim()) return;
+    const cleaned = mediaFileNameDraft.trim().replace(/^\/+/, '');
+    const fullRef = cleaned.includes('/')
+      ? cleaned
+      : `${userOpTeam.mediaFolder}/${cleaned}`;
+    const newRef: PhotoAttachmentRef = {
+      id: `att-${Date.now().toString(36)}`,
+      fileName: fullRef,
+      mediaType: mediaTypeDraft,
+      takenAt: new Date().toISOString(),
+      authorUid: operatorIdentity.uid,
+      authorName: operatorIdentity.displayName || 'user',
+      captureLat: selectedObject.lat,
+      captureLon: selectedObject.lon,
+      captureAltM: selectedObject.groundElevationM,
+      bearingDeg: null,
+      bearingSource: null,
+    };
+    onUpdateFeature(selectedObject.id, {
+      attachments: [...(selectedObject.attachments ?? []), newRef],
+    });
+    setMediaFileNameDraft('');
+  };
+
+  return (
+    <PanelFrame panelId="drawing" title={t('drawing.panelTitle')}>
+      <div className="space-y-4">
+        {/* Active Layer Status & Draft Edit Session */}
+        {activeLayer && (
+          <div
+            className={`px-3 py-2.5 bg-[var(--canvas-bg)] border rounded-[6px] space-y-2 ${
+              isEditingActive
+                ? 'border-[var(--status-clear)]'
+                : 'border-[var(--border-subtle)]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+              <span className="text-[var(--text-muted)] shrink-0">
+                {t('layers.activeLayerLabel')}:
+              </span>
+              <span className="text-[var(--text-primary)] truncate flex items-center gap-1">
+                {!isEditingActive && (
+                  <Lock className="w-3 h-3 text-[var(--status-warning)] shrink-0" />
+                )}
+                <span className="truncate font-medium">{activeLayer.name}</span>
+              </span>
+            </div>
+
+            {isEditingActive ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onCommitEditLayer}
+                  className="flex-1 min-h-[40px] md:min-h-[32px] px-2.5 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{t('layers.commitEditBtn')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canUndo}
+                  onClick={onUndo}
+                  title={t('drawing.undoBtn')}
+                  aria-label={t('drawing.undoBtn')}
+                  className="min-w-[40px] min-h-[40px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canRedo}
+                  onClick={onRedo}
+                  title={t('drawing.redoBtn')}
+                  aria-label={t('drawing.redoBtn')}
+                  className="min-w-[40px] min-h-[40px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onDiscardEditLayer}
+                  title={t('layers.discardEditBtn')}
+                  aria-label={t('layers.discardEditBtn')}
+                  className="min-w-[40px] min-h-[40px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : !activeEditable ? (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {activePerm?.reason === 'immutable_hq'
+                    ? t('layers.hqImmutableNotice')
+                    : t('layers.foreignReadonlyNotice')}
+                </p>
+                <button
+                  type="button"
+                  onClick={onQuickCreateOwnLayer}
+                  className="min-h-[40px] md:min-h-[32px] px-2.5 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-mono shrink-0 cursor-pointer"
+                >
+                  {t('layers.createOwnLayerBtn')}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {t('layers.lockedNotice')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onStartEditLayer(activeLayer.id)}
+                  className="min-h-[40px] md:min-h-[32px] px-3 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>{t('layers.editLayerBtn')}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Excalidraw-style Vector Tools */}
+        <section className="space-y-2">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+            {t('drawing.vectorToolsTitle')}
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {TOOL_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTool === item.id;
+              const label = t(item.labelKey);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChangeTool(item.id)}
+                  title={label}
+                  aria-pressed={active}
+                  className={`min-h-[44px] md:min-h-[40px] px-1.5 py-1.5 rounded-[6px] border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="text-[10px] font-mono truncate max-w-full">
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Active Stroke / Style Strip */}
+        <section className="p-3 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              {t('drawing.colorLabel')}
+            </span>
+            <div className="flex items-center gap-1.5">
+              {DRAWING_COLOR_SWATCHES.map((sw) => (
+                <button
+                  key={sw.id}
+                  type="button"
+                  onClick={() => onChangeDraftStyle({ color: sw.hex })}
+                  aria-label={sw.id}
+                  className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border cursor-pointer transition-transform ${
+                    draftStyle.color.toLowerCase() === sw.hex.toLowerCase()
+                      ? 'border-[var(--border-strong)] scale-110'
+                      : 'border-[var(--border-subtle)]'
+                  }`}
+                  style={{ backgroundColor: sw.hex }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                {t('drawing.strokeWidthLabel')}
+              </span>
+              <div className="grid grid-cols-3 gap-1">
+                {[1.5, 2.5, 4].map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => onChangeDraftStyle({ strokeWidth: w })}
+                    className={`min-h-[36px] md:min-h-[28px] rounded-[6px] border text-[10px] font-mono tabular-nums cursor-pointer ${
+                      draftStyle.strokeWidth === w
+                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                        : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {w}px
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                {t('drawing.sketchModeLabel')}
+              </span>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => onChangeDraftStyle({ roughness: 1 })}
+                  className={`min-h-[36px] md:min-h-[28px] rounded-[6px] border text-[10px] font-mono cursor-pointer ${
+                    draftStyle.roughness > 0
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {t('drawing.sketchExcalidraw')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeDraftStyle({ roughness: 0 })}
+                  className={`min-h-[36px] md:min-h-[28px] rounded-[6px] border text-[10px] font-mono cursor-pointer ${
+                    draftStyle.roughness === 0
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {t('drawing.sketchTechnical')}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                {t('drawing.lineDashLabel')}
+              </span>
+              <div className="grid grid-cols-3 gap-1">
+                {(['solid', 'dashed', 'dotted'] as const).map((dash) => (
+                  <button
+                    key={dash}
+                    type="button"
+                    onClick={() => onChangeDraftStyle({ lineDash: dash })}
+                    className={`min-h-[36px] md:min-h-[28px] rounded-[6px] border text-[10px] font-mono cursor-pointer ${
+                      draftStyle.lineDash === dash
+                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                        : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {t(`drawing.dash_${dash}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                {t('drawing.symbolScaleLabel')}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeDraftStyle({
+                    symbolScaleMode:
+                      draftStyle.symbolScaleMode === 'fixed_screen'
+                        ? 'map_scaled'
+                        : 'fixed_screen',
+                  })
+                }
+                className="w-full min-h-[36px] md:min-h-[28px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
+              >
+                {draftStyle.symbolScaleMode === 'fixed_screen' ? (
+                  <Minimize2 className="w-3 h-3 shrink-0" />
+                ) : (
+                  <Maximize2 className="w-3 h-3 shrink-0" />
+                )}
+                <span className="truncate">
+                  {draftStyle.symbolScaleMode === 'fixed_screen'
+                    ? t('drawing.scaleScreenShort')
+                    : t('drawing.scaleMapShort')}
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Photoshop-style Symbol Swatch Palette + Pack Importer */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              {t('drawing.symbolLibraryTitle')}
+            </span>
+            <button
+              type="button"
+              onClick={() => packInputRef.current?.click()}
+              className="min-h-[36px] md:min-h-[28px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
+            >
+              <Upload className="w-3 h-3" />
+              <span>{t('drawing.importPackBtn')}</span>
+            </button>
+            <input
+              ref={packInputRef}
+              type="file"
+              accept=".json,.svg,application/json,image/svg+xml"
+              onChange={handleImportPackFile}
+              className="hidden"
+            />
+          </div>
+
+          {packFeedback && (
+            <div
+              className={`text-[11px] font-mono ${
+                packFeedback.kind === 'error'
+                  ? 'text-[var(--status-blocked)]'
+                  : 'text-[var(--status-clear)]'
+              }`}
+            >
+              {packFeedback.text}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {allPacks.map((pack) => (
+              <div
+                key={pack.id}
+                className="p-2.5 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-[var(--text-primary)] font-medium truncate">
+                    {pack.name} · {pack.symbols.length}
+                  </span>
+                  {!pack.builtin && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveSymbolPack(pack.id)}
+                      title={t('drawing.removePackBtn')}
+                      aria-label={t('drawing.removePackBtn')}
+                      className="text-[var(--text-muted)] hover:text-[var(--status-blocked)] p-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5">
+                  {pack.symbols.map((sym) => {
+                    const isActiveSwatch =
+                      activeTool === 'symbol' &&
+                      draftStyle.activeSymbolId === sym.id;
+                    const label = getSymbolLabel(sym, locale);
+                    return (
+                      <button
+                        key={sym.id}
+                        type="button"
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={isActiveSwatch}
+                        onClick={() => {
+                          onChangeDraftStyle({ activeSymbolId: sym.id });
+                          onChangeTool('symbol');
+                        }}
+                        className={`min-h-[50px] md:min-h-[44px] rounded-[6px] border flex flex-col items-center justify-center p-1 transition-colors cursor-pointer ${
+                          isActiveSwatch
+                            ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                            : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                        }`}
+                      >
+                        <SymbolGlyph
+                          symbol={sym}
+                          size={22}
+                          color={
+                            isActiveSwatch
+                              ? 'var(--accent-primary-fg)'
+                              : draftStyle.color
+                          }
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Selected Feature Inspector & Media Frame Attachment Linking */}
+        {selectedObject && (
+          <section className="p-3 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {t('drawing.selectedFeatureTitle')}
+                </div>
+                <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                  {selectedObject.name}
+                </div>
+              </div>
+              {selectedEditable && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteFeature(selectedObject.id)}
+                  title={t('objects.delete')}
+                  aria-label={t('objects.delete')}
+                  className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] flex items-center justify-center cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {selectedEditable ? (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={selectedObject.name}
+                  onChange={(e) =>
+                    onUpdateFeature(selectedObject.id, { name: e.target.value })
+                  }
+                  placeholder={t('objects.name')}
+                  className="w-full min-h-[38px] md:min-h-[30px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+                <textarea
+                  rows={2}
+                  value={selectedObject.notesMd}
+                  onChange={(e) =>
+                    onUpdateFeature(selectedObject.id, { notesMd: e.target.value })
+                  }
+                  placeholder={t('drawing.symbolNotesOptionalPlaceholder')}
+                  className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+
+                {(selectedObject.horizonFeatureType === 'point_symbol' ||
+                  selectedObject.horizonFeatureType === 'text_annotation') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextMode: HorizonScaleMode =
+                        selectedObject.horizonStyle?.scaleMode === 'map_scaled'
+                          ? 'fixed_screen'
+                          : 'map_scaled';
+                      onUpdateFeature(selectedObject.id, {
+                        horizonStyle: {
+                          ...selectedObject.horizonStyle,
+                          scaleMode: nextMode,
+                        },
+                      });
+                    }}
+                    className="w-full min-h-[38px] md:min-h-[30px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {selectedObject.horizonStyle?.scaleMode === 'map_scaled' ? (
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Minimize2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {selectedObject.horizonStyle?.scaleMode === 'map_scaled'
+                        ? t('drawing.scaleMapZoom')
+                        : t('drawing.scaleFixedScreen')}
+                    </span>
+                  </button>
+                )}
+
+                {/* Media Attachment Linker (Photos & Videos in media/<team>) */}
+                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                      {t('drawing.mediaAttachmentsTitle')} ({selectedObject.attachments?.length ?? 0})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => mediaInputRef.current?.click()}
+                      className="min-h-[34px] md:min-h-[26px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
+                    >
+                      <ImagePlus className="w-3 h-3" />
+                      <span>{t('drawing.pickMediaFilesBtn')}</span>
+                    </button>
+                    <input
+                      ref={mediaInputRef}
+                      type="file"
+                      multiple
+                      accept="image/*,video/*"
+                      onChange={handleAttachLocalMediaFiles}
+                      className="hidden"
+                    />
+                  </div>
+
+                  <form onSubmit={handleAddMediaPathRef} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMediaTypeDraft((prev) =>
+                          prev === 'photo' ? 'video' : 'photo'
+                        )
+                      }
+                      title={mediaTypeDraft}
+                      className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
+                    >
+                      {mediaTypeDraft === 'video' ? (
+                        <Film className="w-3.5 h-3.5" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <input
+                      type="text"
+                      value={mediaFileNameDraft}
+                      onChange={(e) => setMediaFileNameDraft(e.target.value)}
+                      placeholder={t('drawing.mediaFilePlaceholder')}
+                      className="flex-1 min-w-0 min-h-[36px] md:min-h-[28px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 text-[11px] font-mono text-[var(--text-primary)] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!mediaFileNameDraft.trim()}
+                      className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] bg-[var(--accent-primary)] disabled:opacity-40 text-[var(--accent-primary-fg)] flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+
+                  {selectedObject.attachments && selectedObject.attachments.length > 0 && (
+                    <div className="space-y-1">
+                      {selectedObject.attachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] text-[10px] font-mono"
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0 text-[var(--text-primary)] truncate">
+                            {att.mediaType === 'video' ? (
+                              <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
+                            ) : (
+                              <Camera className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
+                            )}
+                            <span className="truncate">{att.fileName}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateFeature(selectedObject.id, {
+                                attachments: (selectedObject.attachments ?? []).filter(
+                                  (a) => a.id !== att.id
+                                ),
+                              })
+                            }
+                            className="text-[var(--text-muted)] hover:text-[var(--status-blocked)] p-0.5 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {t('drawing.selectedReadonlyHint')}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+    </PanelFrame>
+  );
+}

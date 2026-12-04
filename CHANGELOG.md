@@ -1,5 +1,12 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.12.0] - 2026-12-04
+### Dodano i przebudowano
+- **Moduł rysowania na mapie w stylu Excalidraw (`MapDrawingModule` + `DrawingPanel`):** dodano obsługę szkicu odręcznego, linii, strzałek, prostokątów, wielokątów, adnotacji tekstowych oraz ramek przestrzennych mediów (`media_frame` rysowanych w estetyce DTP jako prostokąt z przekątnymi), z pełną persystencją geometrii `Point`/`LineString`/`Polygon` oraz metadanych stylu (`horizonFeatureType`, `horizonStyle`) w jednym pliku `.geojson`.
+- **Wbudowana biblioteka 10 symboli + import SVG/JSON (`symbolRegistry`):** osadzono bazowy zestaw 10 symboli terenowo-ratowniczo-taktycznych z możliwością rozszerzania własnymi paczkami `.json` i pojedynczymi plikami `.svg`, prezentowanych w bocznej palecie wzorników w panelu „Rysowanie i Symbole”.
+- **Skategoryzowane menu kontekstowe i pływające kontrolki (`MapContextMenu`, `FloatingTextToolbar`, `SymbolPickerPopover`):** w górnej części menu PPM / długiego przytrzymania dodano stałą sekcję „Rysowanie i symbole”. Wybór „Dodaj tekst” przełącza kursor i po kliknięciu otwiera pływający poziomy pasek formatowania pod kursorem, a „Dodaj symbol” otwiera selektor symboli z wyborem koloru, opisem oraz przełącznikiem skalowania (`Stały rozmiar ekranowy` vs `Skaluj z mapą`).
+- **Menedżer Warstw w stylu Outlinera Blendera (`FloatingLayerManager`):** rozdzielono edytowalne warstwy użytkownika (u góry) od zwiniętej sekcji warstw tylko do odczytu (HQ i inne zespoły poniżej). Każda kolekcja `.geojson` rozwija poddrzewo zawartych symboli, rysunków, napisów i ramek mediów wraz z listą plików z katalogu `media/`, indywidualnym przełącznikiem widoczności (oko) oraz obsługą Undo/Redo w sesji edycji roboczej.
+
 ## [0.11.1] - 2026-12-04
 ### Usunięto i ulepszono
 - **Usunięcie zbędnego przycisku w nagłówku mobilnym:** usunięto drugorzędny przycisk otwierania palety warstw w panelu mobilnym zgodnie ze wskazanym selektorem DOM, zachowując główny przycisk zarządzania widocznością pogody.
