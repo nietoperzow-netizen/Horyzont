@@ -14,8 +14,10 @@ import {
   Eye,
   EyeOff,
   Gauge,
+  Move,
   Pencil,
   RefreshCw,
+  Settings2,
   SlidersHorizontal,
   Square,
   Thermometer,
@@ -43,12 +45,16 @@ import {
   loadOverlayCache,
   saveOverlayCache,
 } from '@/lib/overlays/overlayCache';
-import { OPEN_METEO_LAYERS } from '@/lib/overlays/overlayRegistry';
+import {
+  DEFAULT_WIND_RENDER_OPTIONS,
+  OPEN_METEO_LAYERS,
+} from '@/lib/overlays/overlayRegistry';
 import type {
   OverlayBoundingBox,
   WeatherAreaROI,
   WeatherLayerId,
   WeatherPointSample,
+  WindRenderOptions,
 } from '@/lib/overlays/types';
 import {
   buildScalarFieldCanvas,
@@ -56,6 +62,7 @@ import {
   renderWeatherOverlayFrame,
   type WindParticle,
 } from './weatherCanvasRenderer';
+import { WindOptionsModal } from './WindOptionsModal';
 
 export interface MapOverlaySlotContext {
   map: maplibregl.Map | null;
@@ -117,6 +124,10 @@ export function MapDataOverlayModule({
     y: number;
   } | null>(null);
   const [activeLayers, setActiveLayers] = useState<WeatherLayerId[]>(['wind']);
+  const [windOptions, setWindOptions] = useState<WindRenderOptions>(() => ({
+    ...DEFAULT_WIND_RENDER_OPTIONS,
+  }));
+  const [windOptionsModalOpen, setWindOptionsModalOpen] = useState(false);
   const [hourIndex, setHourIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -156,6 +167,7 @@ export function MapDataOverlayModule({
   const reducedMotionRef = useRef(reducedMotion);
   const suppressRef = useRef(suppressInteractions);
   const drawModeRef = useRef(drawMode);
+  const windOptionsRef = useRef(windOptions);
 
   useEffect(() => {
     areasRef.current = areas;
@@ -167,6 +179,7 @@ export function MapDataOverlayModule({
     reducedMotionRef.current = reducedMotion;
     suppressRef.current = suppressInteractions;
     drawModeRef.current = drawMode;
+    windOptionsRef.current = windOptions;
   }, [
     areas,
     activeAreaId,
@@ -177,6 +190,7 @@ export function MapDataOverlayModule({
     reducedMotion,
     suppressInteractions,
     drawMode,
+    windOptions,
   ]);
 
   // Hydrate isolated cache on mount safely without clobbering stored areas
@@ -188,6 +202,9 @@ export function MapDataOverlayModule({
       setGlobalWeatherActive(cached.globalWeatherActive);
       setHourIndex(cached.hourIndex);
       setActiveLayers(cached.activeLayers);
+      if (cached.windOptions) {
+        setWindOptions(cached.windOptions);
+      }
 
       if (cached.areas && cached.areas.length > 0) {
         setAreas(cached.areas);
@@ -230,8 +247,9 @@ export function MapDataOverlayModule({
       globalWeatherActive,
       hourIndex,
       activeLayers,
+      windOptions,
     });
-  }, [areas, activeAreaId, globalWeatherActive, hourIndex, activeLayers]);
+  }, [areas, activeAreaId, globalWeatherActive, hourIndex, activeLayers, windOptions]);
 
   // Close palette / rename / edit / draw on Escape
   useEffect(() => {
@@ -406,6 +424,7 @@ export function MapDataOverlayModule({
         reducedMotion: reducedMotionRef.current,
         basemapMode: basemapModeRef.current,
         advanceParticles,
+        windOptions: windOptionsRef.current,
       });
     };
 
@@ -514,6 +533,7 @@ export function MapDataOverlayModule({
     globalWeatherActive,
     basemapMode,
     reducedMotion,
+    windOptions,
     updateHandlePositions,
   ]);
 
@@ -925,6 +945,82 @@ export function MapDataOverlayModule({
       }
     };
 
+  const [areaMoveState, setAreaMoveState] = useState<{
+    startLat: number;
+    startLon: number;
+    initialBounds: OverlayBoundingBox;
+  } | null>(null);
+
+  const handleAreaMovePointerDown =
+    (isEditing: boolean) => (e: React.PointerEvent<HTMLElement>) => {
+      const stageEl = stageOverlayRef.current;
+      if (!map || !stageEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const rect = stageEl.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const lngLat = map.unproject([x, y]);
+
+      const bounds = isEditing ? editingArea?.bounds : previewBounds;
+      if (!bounds) return;
+
+      setAreaMoveState({
+        startLat: lngLat.lat,
+        startLon: lngLat.lng,
+        initialBounds: { ...bounds },
+      });
+      map.dragPan.disable();
+    };
+
+  const handleAreaMovePointerMove =
+    (isEditing: boolean) => (e: React.PointerEvent<HTMLElement>) => {
+      const stageEl = stageOverlayRef.current;
+      const moveStart = areaMoveState;
+      if (!map || !stageEl || !moveStart) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = stageEl.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const lngLat = map.unproject([x, y]);
+
+      const { startLat, startLon, initialBounds } = moveStart;
+      const dLat = lngLat.lat - startLat;
+      const dLon = lngLat.lng - startLon;
+
+      const next: OverlayBoundingBox = {
+        west: Number((initialBounds.west + dLon).toFixed(5)),
+        east: Number((initialBounds.east + dLon).toFixed(5)),
+        south: Number((initialBounds.south + dLat).toFixed(5)),
+        north: Number((initialBounds.north + dLat).toFixed(5)),
+      };
+
+      if (isEditing && editingAreaId) {
+        setAreas((prev) =>
+          prev.map((a) => (a.id === editingAreaId ? { ...a, bounds: next } : a))
+        );
+      } else {
+        setPreviewBounds(next);
+      }
+    };
+
+  const handleAreaMovePointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    if (!areaMoveState) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    setAreaMoveState(null);
+    if (map && drawModeRef.current === 'idle') {
+      map.dragPan.enable();
+    }
+  };
+
   const currentHourSlice = activeArea?.snapshot?.hours[activeArea.hourIndex] ?? null;
   const maxHourIndex = Math.max(0, (activeArea?.snapshot?.hours.length ?? 48) - 1);
 
@@ -1102,15 +1198,28 @@ export function MapDataOverlayModule({
         </>
       )}
 
-      {/* Confirm & Delete Icon Buttons right at drawing completion point */}
+      {/* Confirm & Delete & Move Icon Buttons right at drawing completion point */}
       {drawMode === 'drawing_preview' && drawingEndScreenPos && (
         <div
           style={{
-            left: `${Math.min(Math.max(12, stageW - 180), Math.max(12, drawingEndScreenPos.x - 40))}px`,
+            left: `${Math.min(Math.max(12, stageW - 220), Math.max(12, drawingEndScreenPos.x - 50))}px`,
             top: `${Math.min(Math.max(60, stageH - 64), Math.max(56, drawingEndScreenPos.y + 14))}px`,
           }}
           className="absolute z-30 pointer-events-auto flex items-center gap-1.5 bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] p-1.5 shadow-[var(--shadow-popover)]"
         >
+          <button
+            type="button"
+            onPointerDown={handleAreaMovePointerDown(false)}
+            onPointerMove={handleAreaMovePointerMove(false)}
+            onPointerUp={handleAreaMovePointerUp}
+            onPointerCancel={handleAreaMovePointerUp}
+            title={t('overlays.moveAreaAria')}
+            aria-label={t('overlays.moveAreaAria')}
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[32px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[var(--text-primary)] flex items-center justify-center gap-1 px-2.5 text-xs font-medium cursor-move touch-none"
+          >
+            <Move className="w-4 h-4" />
+            <span className="hidden sm:inline">{t('overlays.moveAreaAria')}</span>
+          </button>
           <button
             type="button"
             onClick={handleConfirmPreview}
@@ -1134,13 +1243,36 @@ export function MapDataOverlayModule({
         </div>
       )}
 
-      {/* Active Area Resize Mode Banner & 8 Handles (4 corners + 4 edges) */}
+      {/* Active Area Resize Mode Banner & 8 Handles & Inline Renaming & Move Button */}
       {editingArea && drawMode === 'idle' && (
         <div className="absolute top-14 left-3 z-20 pointer-events-auto flex flex-wrap items-center gap-2 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--shadow-popover)] max-w-[calc(100%-24px)]">
           <Pencil className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
-          <span className="truncate">
-            {t('overlays.editAreaBanner').replace('{name}', editingArea.name)}
-          </span>
+          <input
+            type="text"
+            value={editingArea.name}
+            onChange={(e) => {
+              const val = e.target.value;
+              setAreas((prev) =>
+                prev.map((a) => (a.id === editingAreaId ? { ...a, name: val } : a))
+              );
+            }}
+            placeholder={t('overlays.renameArea')}
+            aria-label={t('overlays.renameArea')}
+            className="bg-[var(--canvas-bg)] border border-[var(--border-subtle)] focus:border-[var(--accent-cyan)] rounded-[4px] px-2 py-1 text-xs text-[var(--text-primary)] font-mono max-w-[150px]"
+          />
+          <button
+            type="button"
+            onPointerDown={handleAreaMovePointerDown(true)}
+            onPointerMove={handleAreaMovePointerMove(true)}
+            onPointerUp={handleAreaMovePointerUp}
+            onPointerCancel={handleAreaMovePointerUp}
+            title={t('overlays.moveAreaAria')}
+            aria-label={t('overlays.moveAreaAria')}
+            className="min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-[11px] flex items-center gap-1 cursor-move touch-none"
+          >
+            <Move className="w-3.5 h-3.5" />
+            <span>{t('overlays.moveAreaAria')}</span>
+          </button>
           <div className="flex items-center gap-1.5 ml-auto">
             <button
               type="button"
@@ -1161,6 +1293,26 @@ export function MapDataOverlayModule({
           </div>
         </div>
       )}
+
+      {handlePixels &&
+        editingArea &&
+        drawMode === 'idle' &&
+        !suppressInteractions && (
+          <div
+            onPointerDown={handleAreaMovePointerDown(true)}
+            onPointerMove={handleAreaMovePointerMove(true)}
+            onPointerUp={handleAreaMovePointerUp}
+            onPointerCancel={handleAreaMovePointerUp}
+            style={{
+              left: `${Math.min(handlePixels.nw.x, handlePixels.sw.x)}px`,
+              top: `${Math.min(handlePixels.nw.y, handlePixels.ne.y)}px`,
+              width: `${Math.max(20, Math.abs(handlePixels.ne.x - handlePixels.nw.x))}px`,
+              height: `${Math.max(20, Math.abs(handlePixels.se.y - handlePixels.ne.y))}px`,
+            }}
+            className="absolute z-[12] pointer-events-auto cursor-move touch-none bg-transparent"
+            title={t('overlays.moveAreaAria')}
+          />
+        )}
 
       {handlePixels &&
         editingArea &&
@@ -1448,6 +1600,53 @@ export function MapDataOverlayModule({
                   {OPEN_METEO_LAYERS.map((layer) => {
                     const Icon = getLayerIcon(layer.id);
                     const active = activeArea.activeLayers.includes(layer.id);
+                    if (layer.id === 'wind') {
+                      return (
+                        <div key={layer.id} className="flex items-stretch gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleLayer(layer.id)}
+                            aria-pressed={active}
+                            className={`flex-1 min-w-0 min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded-[6px] border text-left transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                              active
+                                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                                : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Icon className="w-3.5 h-3.5 shrink-0" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-medium truncate">
+                                  {t(layer.labelKey)}
+                                </div>
+                                <div
+                                  className={`text-[10px] truncate ${
+                                    active
+                                      ? 'text-[var(--accent-primary-fg)]/75'
+                                      : 'text-[var(--text-muted)]'
+                                  }`}
+                                >
+                                  {t(layer.descriptionKey)}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-mono tabular-nums shrink-0 opacity-80">
+                              {active ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWindOptionsModalOpen(true)}
+                            title={t('overlays.windOptionsTitle')}
+                            aria-label={t('overlays.windOptionsTitle')}
+                            className="shrink-0 min-w-[44px] min-h-[44px] md:min-h-[38px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Settings2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>{t('overlays.windOptionsBtn')}</span>
+                          </button>
+                        </div>
+                      );
+                    }
                     return (
                       <button
                         key={layer.id}
@@ -1639,6 +1838,14 @@ export function MapDataOverlayModule({
           </div>
         </div>
       )}
+
+      {/* Centered Modal for Wind Render Options */}
+      <WindOptionsModal
+        open={windOptionsModalOpen}
+        windOptions={windOptions}
+        onClose={() => setWindOptionsModalOpen(false)}
+        onSave={setWindOptions}
+      />
     </div>
   );
 }

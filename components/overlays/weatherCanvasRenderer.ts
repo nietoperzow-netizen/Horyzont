@@ -1,10 +1,12 @@
 import type * as maplibregl from 'maplibre-gl';
 import { sampleWeatherGridAt } from '@/lib/overlays/openMeteoAdapter';
+import { DEFAULT_WIND_RENDER_OPTIONS } from '@/lib/overlays/overlayRegistry';
 import type {
   OverlayBoundingBox,
   WeatherAreaROI,
   WeatherGridSnapshot,
   WeatherLayerId,
+  WindRenderOptions,
 } from '@/lib/overlays/types';
 
 export interface WindParticle {
@@ -281,6 +283,7 @@ export function renderWeatherOverlayFrame(params: {
   reducedMotion: boolean;
   basemapMode: 'osm' | 'dark';
   advanceParticles: boolean;
+  windOptions?: WindRenderOptions;
 }) {
   const {
     canvas,
@@ -295,6 +298,7 @@ export function renderWeatherOverlayFrame(params: {
     reducedMotion,
     basemapMode,
     advanceParticles,
+    windOptions = DEFAULT_WIND_RENDER_OPTIONS,
   } = params;
 
   const ctx = canvas.getContext('2d');
@@ -409,44 +413,74 @@ export function renderWeatherOverlayFrame(params: {
       if (activeLayers.includes('wind')) {
         if (reducedMotion) {
           ctx.strokeStyle = basemapMode === 'dark' ? '#f2f2f2' : '#171717';
-          ctx.lineWidth = 1.75;
-          const slice =
-            snapshot.hours[Math.max(0, Math.min(snapshot.hours.length - 1, hourIndex))];
-          if (slice) {
-            for (let r = 0; r < snapshot.rows; r++) {
-              for (let c = 0; c < snapshot.cols; c++) {
-                const lat = snapshot.latitudes[r];
-                const lon = snapshot.longitudes[c];
-                const idx = r * snapshot.cols + c;
-                const spd = slice.windSpeedKmh[idx] ?? 0;
-                const dirRad = ((slice.windDirectionDeg[idx] ?? 0) * Math.PI) / 180;
-                const flowX = -Math.sin(dirRad);
-                const flowY = Math.cos(dirRad);
-                const pt = map.project([lon, lat]);
-                const len = Math.min(24, Math.max(9, spd * 0.6));
-                ctx.beginPath();
-                ctx.moveTo(pt.x - (flowX * len) / 2, pt.y - (flowY * len) / 2);
-                ctx.lineTo(pt.x + (flowX * len) / 2, pt.y + (flowY * len) / 2);
-                ctx.stroke();
-              }
+          ctx.lineWidth = windOptions.lineWidthPx;
+          const spacingPx = 52;
+          const colsScreen = Math.max(2, Math.floor(width / spacingPx));
+          const rowsScreen = Math.max(2, Math.floor(height / spacingPx));
+
+          for (let r = 0; r < rowsScreen; r++) {
+            const sy = minY + ((r + 0.5) / rowsScreen) * height;
+            for (let c = 0; c < colsScreen; c++) {
+              const sx = minX + ((c + 0.5) / colsScreen) * width;
+              const geo = map.unproject([sx, sy]);
+              const sample = sampleWeatherGridAt(snapshot, hourIndex, geo.lat, geo.lng);
+              if (!sample) continue;
+              const dirRad = (sample.windDirectionDeg * Math.PI) / 180;
+              const flowX = -Math.sin(dirRad);
+              const flowY = Math.cos(dirRad);
+              const len = Math.min(24, Math.max(9, sample.windSpeedKmh * 0.6));
+              ctx.beginPath();
+              ctx.moveTo(sx - (flowX * len) / 2, sy - (flowY * len) / 2);
+              ctx.lineTo(sx + (flowX * len) / 2, sy + (flowY * len) / 2);
+              ctx.stroke();
             }
           }
         } else {
-          const lonSpan = bounds.east - bounds.west;
-          const latSpan = bounds.north - bounds.south;
-          const speedFactor = Math.max(lonSpan, latSpan) * 0.00058;
-          const areaParticles = particles.filter((p) => p.areaId === area.id);
+          const lonSpan = Math.max(1e-6, bounds.east - bounds.west);
+          const latSpan = Math.max(1e-6, bounds.north - bounds.south);
+          const degPerPxLon = lonSpan / Math.max(1, width);
+          const degPerPxLat = latSpan / Math.max(1, height);
+
+          const minCap = Math.min(windOptions.minParticles, windOptions.maxParticles);
+          const maxCap = Math.max(windOptions.minParticles, windOptions.maxParticles);
+          const screenUnits = (width * height) / 10000;
+          const targetCount =
+            windOptions.densityMode === 'fixed'
+              ? windOptions.fixedParticleCount
+              : Math.round(
+                  Math.max(
+                    minCap,
+                    Math.min(maxCap, screenUnits * windOptions.particlesPer100PxSq)
+                  )
+                );
+
+          let areaParticles = particles.filter((p) => p.areaId === area.id);
+          if (areaParticles.length < targetCount) {
+            const needed = targetCount - areaParticles.length;
+            const spawned = createWindParticles(bounds, area.id, needed);
+            particles.push(...spawned);
+            areaParticles = areaParticles.concat(spawned);
+          } else if (areaParticles.length > targetCount) {
+            let toDrop = areaParticles.length - targetCount;
+            for (let idx = particles.length - 1; idx >= 0 && toDrop > 0; idx--) {
+              if (particles[idx].areaId === area.id) {
+                particles.splice(idx, 1);
+                toDrop--;
+              }
+            }
+            areaParticles = areaParticles.slice(0, targetCount);
+          }
 
           for (const p of areaParticles) {
             if (advanceParticles) {
               const sample = sampleWeatherGridAt(snapshot, hourIndex, p.lat, p.lon);
               if (sample && p.age < p.maxAge) {
                 const dirRad = (sample.windDirectionDeg * Math.PI) / 180;
-                const u = -sample.windSpeedKmh * Math.sin(dirRad);
-                const v = -sample.windSpeedKmh * Math.cos(dirRad);
-                const mag = Math.max(2, sample.windSpeedKmh);
-                const nextLon = p.lon + (u / mag) * mag * speedFactor * 0.15;
-                const nextLat = p.lat + (v / mag) * mag * speedFactor * 0.15;
+                const stepPx =
+                  (0.65 + Math.min(80, sample.windSpeedKmh) * 0.055) *
+                  windOptions.speedMultiplier;
+                const nextLon = p.lon + -Math.sin(dirRad) * stepPx * degPerPxLon;
+                const nextLat = p.lat + -Math.cos(dirRad) * stepPx * degPerPxLat;
 
                 if (
                   nextLon < bounds.west ||
@@ -459,7 +493,9 @@ export function renderWeatherOverlayFrame(params: {
                   p.lon = nextLon;
                   p.lat = nextLat;
                   p.trail.push({ lon: nextLon, lat: nextLat });
-                  if (p.trail.length > 11) p.trail.shift();
+                  while (p.trail.length > windOptions.trailLength) {
+                    p.trail.shift();
+                  }
                   p.age += 1;
                 }
               } else {
@@ -472,13 +508,16 @@ export function renderWeatherOverlayFrame(params: {
 
             if (p.trail.length < 2) continue;
             const tailFade = Math.sin((p.age / p.maxAge) * Math.PI);
-            const alpha = Math.max(0.24, Math.min(0.92, tailFade * 0.95));
+            const alpha = Math.max(
+              windOptions.minAlpha,
+              Math.min(0.94, tailFade * 0.95)
+            );
 
             ctx.strokeStyle =
               basemapMode === 'dark'
                 ? `rgba(242, 242, 242, ${alpha.toFixed(2)})`
                 : `rgba(15, 23, 42, ${alpha.toFixed(2)})`;
-            ctx.lineWidth = 1.75;
+            ctx.lineWidth = windOptions.lineWidthPx;
             ctx.lineCap = 'round';
             ctx.beginPath();
             for (let k = 0; k < p.trail.length; k++) {

@@ -5,9 +5,33 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.10.2';
+export const APP_VERSION = '0.10.5';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.10.5',
+    date: '2026-12-03',
+    summaryPl:
+      'Ujednolicono raster animacji wiatru niezależnie od rozmiaru narysowanego obszaru i powiększenia mapy (skalowanie gęstości cząsteczek na 100×100 px ekranu, krok ruchu w pikselach ekranowych oraz równomierna siatka ekranowa w trybie ograniczonego ruchu). Dodano przycisk „Opcje” przy warstwie Wiatr oraz centralny modal ustawień animacji wiatru (WindOptionsModal) spójny wizualnie z oknami synchronizacji i trybu operacji.',
+    summaryEn:
+      'Normalized wind streamline animation raster across all ROI box sizes and zoom levels (screen-area particle density per 100×100 screen px, screen-pixel velocity scaling, and uniform screen-space sampling in reduced motion). Added an "Options" button next to the Wind layer toggle and a centered WindOptionsModal matching the sync and operation mode modals.',
+  },
+  {
+    version: '0.10.4',
+    date: '2026-12-03',
+    summaryPl:
+      'Zaktualizowano interakcję edycji obszaru pogody: najechanie kursorem na wnętrze edytowanego obszaru na mapie automatycznie zmienia kursor na 4 strzałki (cursor-move) i umożliwia bezpośrednie przeciąganie całego obszaru, zastępując domyślne przesuwanie mapy (rączkę).',
+    summaryEn:
+      'Updated weather area edit interaction: hovering over the interior of the edited weather area on the map automatically changes the cursor to 4 arrows (cursor-move) and enables direct dragging of the entire area, replacing default map panning.',
+  },
+  {
+    version: '0.10.3',
+    date: '2026-12-03',
+    summaryPl:
+      'Dodano możliwość przesuwania obszaru pogody po mapie za pomocą kursora z 4 strzałkami (przycisk przenoszenia w trybie rysowania podglądu oraz w trybie edycji granic) z zachowaniem blokady przesuwania mapy wyłącznie pod edytowanym obszarem, wprowadzono również ręczną zmianę nazwy obszaru w czasie edycji za pomocą pola tekstowego w panelu banneru edycji.',
+    summaryEn:
+      'Added ability to move weather areas across the map using a 4-arrow cursor drag handler (move button in drawing preview and edit mode) while keeping map panning active outside the edited area, and enabled manual inline renaming of weather areas directly in the edit banner text input.',
+  },
   {
     version: '0.10.2',
     date: '2026-12-03',

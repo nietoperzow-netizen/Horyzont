@@ -1,5 +1,20 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.10.5] - 2026-12-03
+### Dodano i naprawiono
+- **Jednolity raster animacji wiatru niezależnie od wielkości obszaru:** zastąpiono stałą liczbę cząsteczek i krok geograficzny skalowaniem opartym o powierzchnię ekranową obszaru (`100×100 px`) oraz przemieszczeniem w pikselach ekranu, dzięki czemu małe i duże prostokąty renderują spójne gęstości i długości smug na każdym poziomie przybliżenia mapy (także w trybie ograniczonego ruchu).
+- **Przycisk „Opcje” przy warstwie Wiatr i centralny modal `WindOptionsModal`:** dodano dedykowany przycisk konfiguracji na wierszu warstwy wiatru otwierający okno dialogowe na środku ekranu (w stylistyce okien synchronizacji i trybu operacji) do regulacji trybu gęstości, liczby cząsteczek, prędkości, długości ogona, grubości kreski oraz minimalnego krycia z zapisem w pamięci podręcznej.
+
+## [0.10.4] - 2026-12-03
+### Zmieniono
+- **Bezpośrednie przeciąganie obszaru pogody na mapie:** w trybie edycji granic obszaru pogodowego najechanie kursorem na wnętrze obszaru wyświetla kursor 4 strzałek (`cursor-move`) i pozwala na bezpośrednie przeciąganie i przesuwanie całego prostokąta na mapie, zastępując domyślne przesuwanie mapy (rączkę).
+
+## [0.10.3] - 2026-12-03
+### Dodano i zmieniono
+- **Przesuwanie obszaru pogody (kursor 4 strzałki):** dodano dedykowany przycisk przenoszenia (`Move`) z kursorem 4 strzałek zarówno w trybie podglądu rysowania, jak i w trybie edycji granic obszaru pogody, umożliwiający płynne przesuwanie całego prostokąta po mapie bez utraty wymiarów.
+- **Ręczna zmiana nazwy w trybie edycji:** w panelu bannera edycji obszaru dodano interaktywne pole tekstowe pozwalające na natychmiastową zmianę nazwy obszaru w trakcie modyfikacji.
+- **Precyzyjne ograniczenie przesuwania mapy:** przesuwanie mapy (`dragPan`) jest automatycznie blokowane wyłącznie podczas interakcji z uchwytami i przyciskiem przenoszenia edytowanego obszaru, pozostawiając mapę w pełni mobilną po kliknięciu poza obszarem.
+
 ## [0.10.2] - 2026-12-03
 ### Naprawiono i zmieniono
 - **Widoczność rysowania i renderowania pogody:** naprawiono błąd ukrywania rysowanego prostokąta podglądu i zatwierdzonych obszarów przy wyłączonym stanie początkowym lub wyścigu hydracji cache (`cacheHydratedRef`), dodano obserwację wymiarów płótna (`ResizeObserver`) oraz natychmiastowe tintowanie i obrys obszaru jeszcze w trakcie pobierania siatki z Open-Meteo.

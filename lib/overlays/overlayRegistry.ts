@@ -1,4 +1,8 @@
-import type { MapOverlayProviderDescriptor, WeatherLayerId } from './types';
+import type {
+  MapOverlayProviderDescriptor,
+  WeatherLayerId,
+  WindRenderOptions,
+} from './types';
 
 export const OPEN_METEO_LAYERS: MapOverlayProviderDescriptor['layers'] = [
   {
@@ -46,3 +50,15 @@ export const MAP_OVERLAY_PROVIDERS: MapOverlayProviderDescriptor[] = [
 ];
 
 export const DEFAULT_WEATHER_LAYERS: WeatherLayerId[] = ['wind'];
+
+export const DEFAULT_WIND_RENDER_OPTIONS: WindRenderOptions = {
+  densityMode: 'screen_auto',
+  particlesPer100PxSq: 18,
+  minParticles: 40,
+  maxParticles: 450,
+  fixedParticleCount: 150,
+  speedMultiplier: 1.0,
+  trailLength: 12,
+  lineWidthPx: 1.75,
+  minAlpha: 0.24,
+};

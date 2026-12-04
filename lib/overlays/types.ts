@@ -74,6 +74,20 @@ export interface MapOverlayProviderDescriptor {
   layers: OverlayLayerDefinition[];
 }
 
+export type WindDensityMode = 'screen_auto' | 'fixed';
+
+export interface WindRenderOptions {
+  densityMode: WindDensityMode;
+  particlesPer100PxSq: number;
+  minParticles: number;
+  maxParticles: number;
+  fixedParticleCount: number;
+  speedMultiplier: number;
+  trailLength: number;
+  lineWidthPx: number;
+  minAlpha: number;
+}
+
 export interface OverlayCacheState {
   version: 2;
   areas: WeatherAreaROI[];
@@ -81,4 +95,5 @@ export interface OverlayCacheState {
   globalWeatherActive: boolean;
   hourIndex: number;
   activeLayers: WeatherLayerId[];
+  windOptions?: WindRenderOptions;
 }
