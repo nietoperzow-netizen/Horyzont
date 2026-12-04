@@ -1,5 +1,10 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.11.1] - 2026-12-04
+### Usunięto i ulepszono
+- **Usunięcie zbędnego przycisku w nagłówku mobilnym:** usunięto drugorzędny przycisk otwierania palety warstw w panelu mobilnym zgodnie ze wskazanym selektorem DOM, zachowując główny przycisk zarządzania widocznością pogody.
+- **Płynne rysowanie strefy metodą przeciągania (drag-to-draw):** zastąpiono dotychczasowe, wieloetapowe zaznaczanie ramką płynnym przeciąganiem kursora/palca od lewej do prawej (lub dowolnego narożnika) z natychmiastowym podglądem i zatwierdzeniem strefy maski taktycznej.
+
 ## [0.11.0] - 2026-12-03
 ### Dodano i zmieniono
 - **Regionalny bufor synoptyczny i taktyczna maska widokowa (Regional Background Field + Tactical Mask Clipping):** wdrożono architekturę, w której numeryczne dane pogodowe Open-Meteo pobierane są dla szerokiego, spójnego rejonu operacyjnego wokół narysowanego obszaru, a sam narysowany prostokąt stanowi wektorową maskę przycinającą płótno (`ctx.clip()`). Eliminuje to wszelkie zniekształcenia skali, sztuczne rozciąganie komórek i umożliwia płynne wnikanie smug wiatru przez granice strefy.

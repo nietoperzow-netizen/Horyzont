@@ -814,31 +814,19 @@ export function MapDataOverlayModule({
       lat: pt.lat,
       lon: pt.lon,
     };
-    if (drawMode === 'drawing_ready') {
-      setDrawMode('drawing_drag');
-    }
+    setDrawMode('drawing_drag');
   };
 
   const handleDrawPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (drawMode === 'idle' || drawMode === 'drawing_preview' || !map) return;
+    if (drawMode !== 'drawing_drag' || !drawStartRef.current || !map) return;
     const pt = getRelativePointerGeo(e.clientX, e.clientY);
     if (!pt) return;
 
-    if (drawMode === 'drawing_drag' && drawStartRef.current) {
-      const dist = Math.hypot(
-        pt.x - drawStartRef.current.screenX,
-        pt.y - drawStartRef.current.screenY
-      );
-      if (dist > 8) {
-        setPreviewBounds(normalizeBoundingBox(drawStartRef.current, pt));
-      }
-    } else if (drawMode === 'drawing_second_point' && firstCornerRef.current) {
-      setPreviewBounds(normalizeBoundingBox(firstCornerRef.current, pt));
-    }
+    setPreviewBounds(normalizeBoundingBox(drawStartRef.current, pt));
   };
 
   const handleDrawPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (drawMode === 'idle' || drawMode === 'drawing_preview' || !map) return;
+    if (drawMode !== 'drawing_drag' || !drawStartRef.current || !map) return;
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -848,31 +836,29 @@ export function MapDataOverlayModule({
     }
 
     const pt = getRelativePointerGeo(e.clientX, e.clientY);
-    if (!pt) return;
-
     const start = drawStartRef.current;
-    const movedDist = start
-      ? Math.hypot(pt.x - start.screenX, pt.y - start.screenY)
-      : 0;
+    drawStartRef.current = null;
 
-    if (movedDist > 12 && start && !firstCornerRef.current) {
-      const nb = normalizeBoundingBox(start, pt);
-      setPreviewBounds(nb);
-      setDrawingEndScreenPos({ x: pt.x, y: pt.y });
-      setDrawMode('drawing_preview');
+    if (!pt || !start) {
+      setDrawMode('drawing_ready');
       return;
     }
 
-    if (!firstCornerRef.current) {
-      firstCornerRef.current = { lat: pt.lat, lon: pt.lon };
-      setDrawMode('drawing_second_point');
-      setPreviewBounds(normalizeBoundingBox(firstCornerRef.current, pt));
+    const movedDist = Math.hypot(pt.x - start.screenX, pt.y - start.screenY);
+    let nb: OverlayBoundingBox;
+    if (movedDist < 5) {
+      // If user just clicked without dragging, create a default tactical mask box (~20km) around click point
+      nb = normalizeBoundingBox(
+        { lat: start.lat - 0.1, lon: start.lon - 0.1 },
+        { lat: start.lat + 0.1, lon: start.lon + 0.1 }
+      );
     } else {
-      const nb = normalizeBoundingBox(firstCornerRef.current, pt);
-      setPreviewBounds(nb);
-      setDrawingEndScreenPos({ x: pt.x, y: pt.y });
-      setDrawMode('drawing_preview');
+      nb = normalizeBoundingBox(start, pt);
     }
+
+    setPreviewBounds(nb);
+    setDrawingEndScreenPos({ x: pt.x, y: pt.y });
+    setDrawMode('drawing_preview');
   };
 
   // Confirm drawn preview bounds -> create new WeatherAreaROI
@@ -1109,22 +1095,8 @@ export function MapDataOverlayModule({
   // - Tablet/Desktop (>= md): CloudSun opens/closes the layers palette; optional Eye button toggles weather ON/OFF when areas exist
   const triggerButtons = (
     <div className="flex flex-col items-end gap-1">
-      {/* Mobile-first primary weather render toggle + secondary palette button */}
+      {/* Mobile-first primary weather render toggle */}
       <div className="flex md:hidden items-center gap-1">
-        <button
-          type="button"
-          onClick={() => setPaletteOpen((prev) => !prev)}
-          title={t('overlays.selectLayersBtn')}
-          aria-label={t('overlays.selectLayersBtn')}
-          aria-expanded={paletteOpen}
-          className={`min-w-[44px] min-h-[44px] rounded-[6px] border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] ${
-            paletteOpen
-              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-              : 'bg-[var(--surface-elevated)]/95 backdrop-blur-md border-[var(--border-subtle)] text-[var(--text-primary)]'
-          }`}
-        >
-          <SlidersHorizontal className="w-4 h-4" />
-        </button>
         <button
           type="button"
           onClick={() => {

@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.11.0';
+export const APP_VERSION = '0.11.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.11.1',
+    date: '2026-12-04',
+    summaryPl:
+      'Usunięto zbędny przycisk warstw w nagłówku mobilnym oraz zaktualizowano interakcję rysowania obszaru maski taktycznej na płynne przeciąganie (drag-to-draw) w czasie rzeczywistym.',
+    summaryEn:
+      'Removed redundant layers button in mobile header and updated tactical mask drawing interaction to smooth real-time drag-to-draw.',
+  },
   {
     version: '0.11.0',
     date: '2026-12-03',
