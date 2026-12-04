@@ -48,6 +48,7 @@ import type {
   OperatorIdentity,
   PhotoAttachmentRef,
   VectorLayer,
+  WorkspaceMode,
 } from '@/lib/types/domain';
 import { putLocalMediaFile } from '@/lib/media/localMediaStore';
 import { PanelFrame } from '@/components/panels/PanelFrame';
@@ -57,6 +58,7 @@ interface DrawingPanelProps {
   layers: VectorLayer[];
   activeLayerId: string;
   editingLayerId: string | null;
+  workspaceMode: WorkspaceMode;
   operatorIdentity: OperatorIdentity;
   operationManifest: OperationManifest;
   activeTool: DrawingToolId;
@@ -103,6 +105,7 @@ export function DrawingPanel({
   layers,
   activeLayerId,
   editingLayerId,
+  workspaceMode,
   operatorIdentity,
   operationManifest,
   activeTool,
@@ -142,7 +145,7 @@ export function DrawingPanel({
   const activeLayer =
     layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
   const activePerm = activeLayer
-    ? getLayerEditPermission(activeLayer, operatorIdentity.uid)
+    ? getLayerEditPermission(activeLayer, operatorIdentity.uid, workspaceMode)
     : null;
   const activeEditable = Boolean(activePerm?.editable);
   const isEditingActive = Boolean(
@@ -150,8 +153,8 @@ export function DrawingPanel({
   );
 
   const userOpTeam = useMemo(
-    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
-    [operationManifest, operatorIdentity.opTeamId]
+    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId, workspaceMode),
+    [operationManifest, operatorIdentity.opTeamId, workspaceMode]
   );
 
   const selectedEditable = Boolean(

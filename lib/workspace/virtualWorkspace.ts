@@ -7,6 +7,7 @@ import {
   FIXED_LAYER_FILENAME_SCHEMA,
   getLayerEditPermission,
   getLayerSyncDirection,
+  HQ_DEFAULT_OP_TEAM_ID,
   normalizeManifestFolderPath,
   resolveLayerRelativePath,
   type LayerSyncDirection,
@@ -73,11 +74,13 @@ function buildLayerFileNode(
 ): VirtualWorkspaceNode {
   const count = bundle.objects.filter((o) => o.layerId === layer.id).length;
   const isDraftEditing = layer.id === editingLayerId;
-  const perm = getLayerEditPermission(layer, bundle.operatorIdentity.uid);
+  const workspaceMode = bundle.workspaceMode ?? 'hq_create';
+  const perm = getLayerEditPermission(layer, bundle.operatorIdentity.uid, workspaceMode);
   const syncDirection = getLayerSyncDirection(
     layer,
     bundle.operationManifest,
-    bundle.operatorIdentity
+    bundle.operatorIdentity,
+    workspaceMode
   );
   const syncStatus: WorkspaceFileSyncStatus = isDraftEditing
     ? 'draft'
@@ -116,6 +119,7 @@ export function buildVirtualWorkspaceTree({
   const rootPrefix = `.${APP_BRAND.technicalId}`;
   const operationPrefix = `${rootPrefix}/operations/${bundle.operationId}/`;
   const manifest = bundle.operationManifest;
+  const workspaceMode = bundle.workspaceMode ?? 'hq_create';
 
   const layerVisibility: Record<string, boolean> = {};
   for (const layer of bundle.layers) {
@@ -286,14 +290,17 @@ export function buildVirtualWorkspaceTree({
     const subName = folderRel.startsWith('layers/')
       ? folderRel.slice('layers/'.length)
       : folderRel;
-    const isImmutable = opTeam.uploadPolicy === 'immutable';
-    const isUserOpTeam = !isImmutable && opTeam.id === bundle.operatorIdentity.opTeamId;
+    const isHqFolder =
+      opTeam.uploadPolicy === 'immutable' || opTeam.id === HQ_DEFAULT_OP_TEAM_ID;
+    const isImmutableForUser = workspaceMode === 'field_join' && isHqFolder;
+    const isUserOpTeam =
+      !isImmutableForUser && opTeam.id === bundle.operatorIdentity.opTeamId;
 
     layersFolderMap.set(folderRel, {
       folderRel,
       folderName: `${subName}/`,
       readonly: !isUserOpTeam,
-      immutable: isImmutable,
+      immutable: isHqFolder,
       opTeamId: opTeam.id,
       syncDirection: isUserOpTeam ? 'upload' : 'download',
       children: [],
@@ -323,14 +330,15 @@ export function buildVirtualWorkspaceTree({
         const subName = parentFolderRel.startsWith('layers/')
           ? parentFolderRel.slice('layers/'.length)
           : parentFolderRel;
-        const isImmutable = Boolean(layer.immutable) || subName === '_hq';
+        const isHqFolder = Boolean(layer.immutable) || subName === '_hq';
+        const isImmutableForUser = workspaceMode === 'field_join' && isHqFolder;
         const isUserOpTeam =
-          !isImmutable && layer.opTeamId === bundle.operatorIdentity.opTeamId;
+          !isImmutableForUser && layer.opTeamId === bundle.operatorIdentity.opTeamId;
         bucket = {
           folderRel: parentFolderRel,
           folderName: `${subName}/`,
           readonly: !isUserOpTeam,
-          immutable: isImmutable,
+          immutable: isHqFolder,
           opTeamId: layer.opTeamId,
           syncDirection: isUserOpTeam ? 'upload' : 'download',
           children: [],
@@ -365,15 +373,18 @@ export function buildVirtualWorkspaceTree({
     const subName = mediaRel.startsWith('media/')
       ? mediaRel.slice('media/'.length)
       : mediaRel;
-    const isImmutable = opTeam.uploadPolicy === 'immutable';
-    const isUserOpTeam = !isImmutable && opTeam.id === bundle.operatorIdentity.opTeamId;
+    const isHqFolder =
+      opTeam.uploadPolicy === 'immutable' || opTeam.id === HQ_DEFAULT_OP_TEAM_ID;
+    const isImmutableForUser = workspaceMode === 'field_join' && isHqFolder;
+    const isUserOpTeam =
+      !isImmutableForUser && opTeam.id === bundle.operatorIdentity.opTeamId;
     return {
       id: `dir-media-${opTeam.id}`,
       name: `${subName}/`,
       path: `${operationPrefix}${mediaRel}/`,
       kind: 'folder',
       readonly: !isUserOpTeam,
-      immutable: isImmutable,
+      immutable: isHqFolder,
       syncDirection: isUserOpTeam ? 'upload' : 'download',
       opTeamId: opTeam.id,
       isEmpty: true,

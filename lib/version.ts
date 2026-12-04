@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.14.0';
+export const APP_VERSION = '0.15.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.15.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Naprawiono workflow tworzenia nowej operacji HQ oraz rozdział uprawnień HQ / Teren: kliknięcie «Utwórz nową operację» nadaje użytkownikowi zespół HQ, automatycznie otwiera formularz operation.json (z możliwością późniejszych zmian w Drzewie Przestrzeni) i wraca na mapę z odblokowaną do edycji warstwą HQ. Z kolei ścieżka «Dołącz do operacji» ściśle blokuje przypisanie zespołu HQ oraz utrzymuje warstwy HQ (layers/_hq/) w trybie tylko do odczytu.',
+    summaryEn:
+      'Fixed the HQ new operation workflow and HQ vs. Field role separation: creating a new HQ operation assigns the HQ team to the operator, opens the operation.json setup modal (editable later in Workspace Tree), and returns to the map with the HQ baseline layer unlocked for editing. Joining as a field user strictly prevents HQ team assignment and keeps all HQ layers (layers/_hq/) read-only.',
+  },
   {
     version: '0.14.0',
     date: '2026-12-04',

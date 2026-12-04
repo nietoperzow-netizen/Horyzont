@@ -21,6 +21,7 @@ import type {
   MapObjectKind,
   OperatorIdentity,
   VectorLayer,
+  WorkspaceMode,
 } from '@/lib/types/domain';
 import { PanelFrame } from './panels/PanelFrame';
 
@@ -37,6 +38,7 @@ interface ObjectsPanelProps {
   movingObjectId: string | null;
   selectedObjectId: string | null;
   showInactive: boolean;
+  workspaceMode: WorkspaceMode;
   operatorIdentity: OperatorIdentity;
   draftCoords: { lat: number; lon: number; groundElevationM: number } | null;
   onToggleShowInactive: () => void;
@@ -225,6 +227,7 @@ export function ObjectsPanel({
   movingObjectId,
   selectedObjectId,
   showInactive,
+  workspaceMode,
   operatorIdentity,
   draftCoords,
   onToggleShowInactive,
@@ -248,7 +251,7 @@ export function ObjectsPanel({
   const activeLayer =
     layers.find((l) => l.id === activeLayerId) ?? layers[0] ?? null;
   const activeLayerPermission = activeLayer
-    ? getLayerEditPermission(activeLayer, operatorIdentity.uid)
+    ? getLayerEditPermission(activeLayer, operatorIdentity.uid, workspaceMode)
     : null;
   const activeLayerEditable = Boolean(activeLayerPermission?.editable);
   const activeLayerEditing = Boolean(

@@ -320,26 +320,27 @@ export function createCleanHqOperationBundle(params: {
   const { operationId, operationName, prevBundle } = params;
   const manifest = createDefaultOperationManifest(operationId, operationName);
   const now = new Date().toISOString();
+  const hqAuthorName = prevBundle.operatorIdentity.displayName.trim() || 'Sztab (HQ)';
   const hqBaselineMeta = {
-    id: `layer-hq-${operationId}`,
-    name: `${operationName} · HQ`,
+    id: `layer-hq-${manifest.operationId}`,
+    name: `${manifest.name} · HQ`,
     fileName: '01-zalozenia-hq.geojson',
     relativePath: 'layers/_hq/01-zalozenia-hq.geojson',
     opTeamId: HQ_DEFAULT_OP_TEAM_ID,
     layerCat: 'zalozenia',
     immutable: true,
     author: {
-      uid: 'hq-staff',
-      displayName: 'Sztab (HQ)',
-      identityMode: 'local_self_asserted' as const,
-      publicKeyFingerprint: null,
+      uid: prevBundle.operatorIdentity.uid,
+      displayName: hqAuthorName,
+      identityMode: prevBundle.operatorIdentity.identityMode,
+      publicKeyFingerprint: prevBundle.operatorIdentity.publicKeyFingerprint,
       signature: null,
     },
   };
   const hqLayer: VectorLayer = {
     ...hqBaselineMeta,
     visible: true,
-    locked: true,
+    locked: false,
     revision: 1,
     contentHash: computeLayerContentHash(hqBaselineMeta, []),
     lastSyncedHash: null,
@@ -360,6 +361,10 @@ export function createCleanHqOperationBundle(params: {
       hashAlgorithm: 'sha256',
       operationId: manifest.operationId,
       entries: [],
+    },
+    operatorIdentity: {
+      ...prevBundle.operatorIdentity,
+      opTeamId: HQ_DEFAULT_OP_TEAM_ID,
     },
     activeLayerId: hqLayer.id,
     layers: [hqLayer],

@@ -20,6 +20,7 @@ import type {
   MapObject,
   OperatorIdentity,
   VectorLayer,
+  WorkspaceMode,
 } from '@/lib/types/domain';
 
 export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle {
@@ -31,6 +32,9 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     operationName
   );
 
+  const workspaceMode: WorkspaceMode =
+    bundle.workspaceMode === 'field_join' ? 'field_join' : 'hq_create';
+
   const defaultIdentity = createDefaultOperatorIdentity();
   const rawIdentity = (bundle as Partial<AppStateBundle>).operatorIdentity;
   const isLegacyDefault =
@@ -40,7 +44,8 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
 
   const resolvedDefaultOpTeam = resolveOperatorOpTeam(
     operationManifest,
-    defaultIdentity.opTeamId
+    defaultIdentity.opTeamId,
+    workspaceMode
   );
 
   const rawLegacyOpTeamId = (() => {
@@ -65,7 +70,7 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
           uid: rawIdentity.uid.trim() || defaultIdentity.uid,
           displayName: rawIdentity.displayName.trim(),
           opTeamId: rawLegacyOpTeamId
-            ? resolveOperatorOpTeam(operationManifest, rawLegacyOpTeamId).id
+            ? resolveOperatorOpTeam(operationManifest, rawLegacyOpTeamId, workspaceMode).id
             : resolvedDefaultOpTeam.id,
           identityMode: rawIdentity.identityMode ?? 'local_self_asserted',
           publicKeyFingerprint: rawIdentity.publicKeyFingerprint ?? null,
@@ -221,8 +226,6 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     };
   });
 
-  const workspaceMode =
-    bundle.workspaceMode === 'field_join' ? 'field_join' : 'hq_create';
   const modeSelected =
     typeof bundle.modeSelected === 'boolean' ? bundle.modeSelected : true;
   const identityLocked = Boolean(bundle.identityLocked);

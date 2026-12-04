@@ -1,5 +1,10 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.15.0] - 2026-12-04
+### Naprawiono i przebudowano
+- **Poprawny workflow tworzenia operacji HQ (`OperationModeModal` -> `OperationManifestModal` -> odblokowana warstwa HQ):** po wypełnieniu nazwy i utworzeniu nowej operacji aplikacja automatycznie przypisuje operatorowi zespół `HQ` (`layers/_hq`), otwiera formularz konfiguracji `operation.json` (możliwy również do późniejszej edycji w trybie HQ) oraz wraca do mapy z aktywną i odblokowaną do edycji warstwą HQ (`01-zalozenia-hq.geojson`).
+- **Rozdział uprawnień `hq_create` vs `field_join` (`operationManifest`, `FloatingLayerManager`, `DrawingPanel`, `ObjectsPanel`, `TopHeader`):** warstwy sztabowe (`immutable: true` / `layers/_hq/`) są w pełni edytowalne i synchronizowane w trybie `hq_create` (z zachowaniem flagi `immutable: true` w plikach `.geojson` dla użytkowników terenowych). Po dołączeniu ścieżką terenową (`field_join` z Dysku Google lub dysku lokalnego) użytkownik nie może otrzymać zespołu `HQ`, a wszystkie warstwy HQ pozostają trwale zablokowane tylko do odczytu.
+
 ## [0.14.0] - 2026-12-04
 ### Dodano
 - **Karuzela mediów bezpośrednio w ramce na mapie (`MediaFrameCarousel` + `localMediaStore`):** przypisane zdjęcia i wideo renderują się bezpośrednio wewnątrz obszaru ramki mediów na mapie (z dopasowaniem do wielokąta `clip-path`). Dodane pliki lokalne zapisują się w pamięci podręcznej przeglądarki (ObjectURL + IndexedDB), zachowując lekkie odnośniki względne w plikach `.geojson`.

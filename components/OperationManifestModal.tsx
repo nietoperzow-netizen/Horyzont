@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { slugifyIdentityToken } from '@/lib/identity/operatorIdentity';
 import {
   FIXED_LAYER_FILENAME_SCHEMA,
+  HQ_DEFAULT_OP_TEAM_ID,
   normalizeOperationManifest,
 } from '@/lib/operation/operationManifest';
 import {
@@ -81,7 +82,9 @@ function OperationManifestModalContent({
   );
   const [rosterEmailInput, setRosterEmailInput] = useState('');
   const [rosterTeamInput, setRosterTeamInput] = useState(
-    manifest.opTeams.find((team) => team.uploadPolicy !== 'immutable')?.id ??
+    manifest.opTeams.find(
+      (team) => team.uploadPolicy !== 'immutable' && team.id !== HQ_DEFAULT_OP_TEAM_ID
+    )?.id ??
       manifest.opTeams[0]?.id ??
       'zwiad'
   );
@@ -475,7 +478,17 @@ function OperationManifestModalContent({
                   onChange={(e) => setRosterTeamInput(e.target.value)}
                   className="sm:col-span-3 min-h-[40px] md:min-h-[36px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                 >
-                  {opTeams.map((team) => (
+                  {(opTeams.some(
+                    (team) =>
+                      team.uploadPolicy !== 'immutable' && team.id !== HQ_DEFAULT_OP_TEAM_ID
+                  )
+                    ? opTeams.filter(
+                        (team) =>
+                          team.uploadPolicy !== 'immutable' &&
+                          team.id !== HQ_DEFAULT_OP_TEAM_ID
+                      )
+                    : opTeams
+                  ).map((team) => (
                     <option key={team.id} value={team.id}>
                       {team.name} ({team.id})
                     </option>

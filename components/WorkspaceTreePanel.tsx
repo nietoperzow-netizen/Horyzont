@@ -24,12 +24,14 @@ import {
 import { useI18n } from '@/lib/i18n';
 import { triggerTextDownload } from '@/lib/formats/jsonBundle';
 import { exportWorkspaceZip } from '@/lib/adapters/zipExportAdapter';
+import type { WorkspaceMode } from '@/lib/types/domain';
 import type { VirtualWorkspaceNode } from '@/lib/workspace/virtualWorkspace';
 import { PanelFrame } from './panels/PanelFrame';
 
 interface WorkspaceTreePanelProps {
   rootNode: VirtualWorkspaceNode;
   operationId: string;
+  workspaceMode?: WorkspaceMode;
   diskPickerSupported: boolean;
   connectedFolderName: string | null;
   lastDiskSyncAt: string | null;
@@ -57,6 +59,7 @@ function findFileById(
 export function WorkspaceTreePanel({
   rootNode,
   operationId,
+  workspaceMode = 'hq_create',
   diskPickerSupported,
   connectedFolderName,
   lastDiskSyncAt,
@@ -340,7 +343,7 @@ export function WorkspaceTreePanel({
               {node.immutable && (
                 <span className="text-[var(--text-subtle)]">HQ</span>
               )}
-              {node.syncDirection && !node.immutable && (
+              {node.syncDirection && (!node.immutable || workspaceMode === 'hq_create') && (
                 <span
                   className={
                     node.syncDirection === 'upload'
@@ -411,14 +414,16 @@ export function WorkspaceTreePanel({
       <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onOpenHqConfig}
-              className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
-            >
-              <FolderCog className="w-3.5 h-3.5" />
-              <span>{t('workspace.hqConfigBtn')}</span>
-            </button>
+            {workspaceMode === 'hq_create' && (
+              <button
+                type="button"
+                onClick={onOpenHqConfig}
+                className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              >
+                <FolderCog className="w-3.5 h-3.5" />
+                <span>{t('workspace.hqConfigBtn')}</span>
+              </button>
+            )}
 
             <button
               type="button"

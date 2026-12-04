@@ -39,6 +39,7 @@ import {
 import {
   createDefaultOperationManifest,
   resolveEditableOpTeams,
+  resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { matchEmailAgainstRoster } from '@/lib/operation/roster';
 import type { PulledOperationPayload } from '@/lib/operation/syncMerge';
@@ -166,7 +167,7 @@ function OperationModeModalContent({
         selectedOp?.operationId || 'operacja',
         selectedOp?.name || 'Operacja'
       );
-    const editable = resolveEditableOpTeams(manifest);
+    const editable = resolveEditableOpTeams(manifest, 'field_join');
     return editable.length > 0 ? editable : manifest.opTeams;
   }, [selectedOp]);
 
@@ -223,13 +224,16 @@ function OperationModeModalContent({
     setSelectedOp(op);
     const manifest =
       op.manifest ?? createDefaultOperationManifest(op.operationId, op.name);
-    const editableTeams = resolveEditableOpTeams(manifest);
+    const editableTeams = resolveEditableOpTeams(manifest, 'field_join');
+    const editableTeamIds = new Set(editableTeams.map((t) => t.id));
     const defaultTeam = editableTeams[0]?.id ?? manifest.opTeams[0]?.id ?? 'zwiad';
 
     const matched = matchEmailAgainstRoster(googleEmail, op.roster ?? undefined);
     if (matched) {
       setRosterMatched(true);
-      setJoinTeamId(matched.opTeamId);
+      setJoinTeamId(
+        editableTeamIds.has(matched.opTeamId) ? matched.opTeamId : defaultTeam
+      );
       if (matched.callsignHint && !joinCallsign.trim()) {
         setJoinCallsign(matched.callsignHint);
       }
@@ -320,12 +324,18 @@ function OperationModeModalContent({
       setSourceFolderName(res.directoryName || 'pendrive');
       setSourceFolderId(`local-${res.directoryName}`);
 
-      const firstTeam = readRes.manifest.opTeams[0]?.id || 'zwiad';
+      const editableTeams = resolveEditableOpTeams(readRes.manifest, 'field_join');
+      const editableTeamIds = new Set(editableTeams.map((t) => t.id));
+      const firstTeam = editableTeams[0]?.id || 'zwiad';
       setJoinTeamId(firstTeam);
 
       const matchedEntry = matchEmailAgainstRoster(googleEmail, readRes.roster ?? undefined);
       if (matchedEntry) {
-        setJoinTeamId(matchedEntry.opTeamId);
+        setJoinTeamId(
+          editableTeamIds.has(matchedEntry.opTeamId)
+            ? matchedEntry.opTeamId
+            : firstTeam
+        );
         if (matchedEntry.callsignHint) {
           setJoinCallsign(matchedEntry.callsignHint);
         }
@@ -369,6 +379,14 @@ function OperationModeModalContent({
       }
 
       const cleanUid = normalizeUserId(joinUserId, currentUserId || 'usr-local-01');
+      const effectiveManifest =
+        payloadManifest ??
+        createDefaultOperationManifest(selectedOp.operationId, selectedOp.name);
+      const safeFieldTeamId = resolveOperatorOpTeam(
+        effectiveManifest,
+        joinTeamId || selectedOpTeams[0]?.id || 'zwiad',
+        'field_join'
+      ).id;
       onJoinFieldOperation({
         pulled: {
           operationId: selectedOp.operationId,
@@ -382,7 +400,7 @@ function OperationModeModalContent({
         googleUserEmail: googleEmail,
         userId: cleanUid,
         callsign: joinCallsign.trim(),
-        opTeamId: joinTeamId || selectedOpTeams[0]?.id || 'zwiad',
+        opTeamId: safeFieldTeamId,
       });
       onClose();
     } catch {

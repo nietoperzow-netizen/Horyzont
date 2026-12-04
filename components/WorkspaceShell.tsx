@@ -58,6 +58,7 @@ import {
 import {
   buildDynamicLayerLocation,
   getLayerEditPermission,
+  HQ_DEFAULT_OP_TEAM_ID,
   normalizeManifestFolderPath,
   resolveLayerRelativePath,
   resolveOperatorOpTeam,
@@ -426,9 +427,11 @@ export function WorkspaceShell() {
 
   const handleUpdateOperatorIdentity = useCallback(
     (patch: { uid: string; displayName: string; opTeamId: string }) => {
+      const currentMode = bundle.workspaceMode ?? 'hq_create';
       const targetOpTeam = resolveOperatorOpTeam(
         bundle.operationManifest,
-        patch.opTeamId
+        patch.opTeamId,
+        currentMode
       );
 
       // Single-use identity lock: after creating or editing a layer, uid and displayName cannot change
@@ -443,7 +446,7 @@ export function WorkspaceShell() {
         const editingLayer = bundle.layers.find((l) => l.id === editingLayerId);
         if (
           !editingLayer ||
-          !getLayerEditPermission(editingLayer, cleanUid).editable
+          !getLayerEditPermission(editingLayer, cleanUid, currentMode).editable
         ) {
           setEditingLayerId(null);
           setDraftLayerObjects(null);
@@ -472,6 +475,7 @@ export function WorkspaceShell() {
       bundle.operationManifest,
       bundle.operatorIdentity.displayName,
       bundle.operatorIdentity.uid,
+      bundle.workspaceMode,
       editingLayerId,
     ]
   );
@@ -479,9 +483,11 @@ export function WorkspaceShell() {
   const handleUpdateOperationManifest = useCallback(
     (nextManifest: OperationManifest, nextRoster?: OperationRosterDocument) => {
       setBundle((prev) => {
+        const currentMode = prev.workspaceMode ?? 'hq_create';
         const resolvedOpTeam = resolveOperatorOpTeam(
           nextManifest,
-          prev.operatorIdentity.opTeamId
+          prev.operatorIdentity.opTeamId,
+          currentMode
         );
         const opTeamMap = new Map(nextManifest.opTeams.map((t) => [t.id, t]));
         const updatedLayers = prev.layers.map((layer) => {
@@ -497,7 +503,8 @@ export function WorkspaceShell() {
           return {
             ...layer,
             immutable: nextImmutable,
-            locked: nextImmutable ? true : layer.locked,
+            locked:
+              currentMode === 'field_join' && nextImmutable ? true : layer.locked,
             relativePath: `${folder}/${layer.fileName}`,
           };
         });
@@ -657,11 +664,13 @@ export function WorkspaceShell() {
     layerId: string;
     seedObjects: MapObject[];
   } | null => {
+    const currentMode = bundle.workspaceMode ?? 'hq_create';
     if (editingLayerId) {
       const activeEditLayer = bundle.layers.find((l) => l.id === editingLayerId);
       if (
         activeEditLayer &&
-        getLayerEditPermission(activeEditLayer, bundle.operatorIdentity.uid).editable
+        getLayerEditPermission(activeEditLayer, bundle.operatorIdentity.uid, currentMode)
+          .editable
       ) {
         return {
           layerId: editingLayerId,
@@ -675,7 +684,8 @@ export function WorkspaceShell() {
     const activeLayer = bundle.layers.find((l) => l.id === bundle.activeLayerId);
     if (
       !activeLayer ||
-      !getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid).editable
+      !getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid, currentMode)
+        .editable
     ) {
       updateUiLayoutPreferences({ layerManagerOpen: true });
       return null;
@@ -694,6 +704,7 @@ export function WorkspaceShell() {
     bundle.layers,
     bundle.objects,
     bundle.operatorIdentity.uid,
+    bundle.workspaceMode,
     draftLayerObjects,
     editingLayerId,
   ]);
@@ -781,11 +792,13 @@ export function WorkspaceShell() {
 
   const handleDeleteFeature = useCallback(
     (objectId: string) => {
+      const currentMode = bundle.workspaceMode ?? 'hq_create';
       if (editingLayerId && draftLayerObjects) {
         const activeLayer = bundle.layers.find((l) => l.id === editingLayerId);
         if (
           !activeLayer ||
-          !getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid).editable
+          !getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid, currentMode)
+            .editable
         ) {
           return;
         }
@@ -812,7 +825,8 @@ export function WorkspaceShell() {
       const targetLayer = bundle.layers.find((l) => l.id === targetObj.layerId);
       if (
         !targetLayer ||
-        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid).editable
+        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid, currentMode)
+          .editable
       ) {
         return;
       }
@@ -839,6 +853,7 @@ export function WorkspaceShell() {
       bundle.layers,
       bundle.objects,
       bundle.operatorIdentity.uid,
+      bundle.workspaceMode,
       applyDraftObjectsUpdate,
       selectedObjectId,
       movingObjectId,
@@ -1322,9 +1337,11 @@ export function WorkspaceShell() {
     (layerId: string) => {
       if (editingLayerId !== null && editingLayerId !== layerId) return;
       const targetLayer = bundle.layers.find((l) => l.id === layerId);
+      const currentMode = bundle.workspaceMode ?? 'hq_create';
       if (
         !targetLayer ||
-        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid).editable
+        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid, currentMode)
+          .editable
       ) {
         return;
       }
@@ -1337,7 +1354,13 @@ export function WorkspaceShell() {
       setDraftObjectCoords(null);
       setBundle((prev) => ({ ...prev, activeLayerId: layerId }));
     },
-    [bundle.layers, bundle.objects, bundle.operatorIdentity.uid, editingLayerId]
+    [
+      bundle.layers,
+      bundle.objects,
+      bundle.operatorIdentity.uid,
+      bundle.workspaceMode,
+      editingLayerId,
+    ]
   );
 
   const handleDiscardEditLayer = useCallback(() => {
@@ -1780,6 +1803,7 @@ export function WorkspaceShell() {
       const id = makeId('layer');
 
       setBundle((prev) => {
+        const currentMode = prev.workspaceMode ?? 'hq_create';
         const existingPaths = new Set(
           prev.layers.map((l) =>
             resolveLayerRelativePath(l, prev.operationManifest)
@@ -1790,7 +1814,11 @@ export function WorkspaceShell() {
           identity: prev.operatorIdentity,
           layerCatInput: layerCatSource || trimmed,
           existingRelativePaths: existingPaths,
+          workspaceMode: currentMode,
         });
+        const isHqTeamLayer =
+          location.opTeam.uploadPolicy === 'immutable' ||
+          location.opTeam.id === HQ_DEFAULT_OP_TEAM_ID;
         const author = toLayerAuthorSignature(prev.operatorIdentity);
         const layerMeta = {
           id,
@@ -1799,13 +1827,13 @@ export function WorkspaceShell() {
           relativePath: location.relativePath,
           opTeamId: location.opTeam.id,
           layerCat: location.layerCat,
-          immutable: false,
+          immutable: isHqTeamLayer,
           author,
         };
         const nextLayer: VectorLayer = {
           ...layerMeta,
           visible: true,
-          locked: true,
+          locked: editingLayerId !== null,
           revision: 1,
           contentHash: computeLayerContentHash(layerMeta, []),
           lastSyncedHash: null,
@@ -1832,14 +1860,20 @@ export function WorkspaceShell() {
   const handleQuickCreateOwnLayer = useCallback(() => {
     const opTeam = resolveOperatorOpTeam(
       bundle.operationManifest,
-      bundle.operatorIdentity.opTeamId
+      bundle.operatorIdentity.opTeamId,
+      bundle.workspaceMode ?? 'hq_create'
     );
     const defaultLayerCat =
       opTeam.allowedLayerCats[0] ??
       bundle.operationManifest.layerCats[0] ??
       'obserwacja';
     handleCreateLayer(`${opTeam.name} · ${defaultLayerCat}`, defaultLayerCat);
-  }, [bundle.operationManifest, bundle.operatorIdentity.opTeamId, handleCreateLayer]);
+  }, [
+    bundle.operationManifest,
+    bundle.operatorIdentity.opTeamId,
+    bundle.workspaceMode,
+    handleCreateLayer,
+  ]);
 
   const handleImportLayerGeoJson = useCallback(
     (raw: string, fileName: string): { ok: boolean } => {
@@ -1943,9 +1977,11 @@ export function WorkspaceShell() {
   const handleDeleteLayer = useCallback(
     (layerId: string): { ok: boolean } => {
       const targetLayer = bundle.layers.find((l) => l.id === layerId);
+      const currentMode = bundle.workspaceMode ?? 'hq_create';
       if (
         !targetLayer ||
-        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid).editable
+        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid, currentMode)
+          .editable
       ) {
         return { ok: false };
       }
@@ -1975,7 +2011,12 @@ export function WorkspaceShell() {
       });
       return { ok: true };
     },
-    [bundle.layers, bundle.operatorIdentity.uid, editingLayerId]
+    [
+      bundle.layers,
+      bundle.operatorIdentity.uid,
+      bundle.workspaceMode,
+      editingLayerId,
+    ]
   );
 
   const handleConnectDiskFolder = useCallback(async () => {
@@ -2077,8 +2118,11 @@ export function WorkspaceShell() {
           ? latestBundle.layers
               .filter(
                 (layer) =>
-                  !layer.immutable &&
-                  layer.author.uid === latestBundle.operatorIdentity.uid
+                  getLayerEditPermission(
+                    layer,
+                    latestBundle.operatorIdentity.uid,
+                    'field_join'
+                  ).editable
               )
               .map(
                 (layer) =>
@@ -2175,36 +2219,68 @@ export function WorkspaceShell() {
 
   const handleCreateHqOperation = useCallback(
     (params: { operationId: string; operationName: string; cleanStart: boolean }) => {
-      setEditingLayerId(null);
-      setDraftLayerObjects(null);
       setMovingObjectId(null);
       setDraftObjectCoords(null);
       setPickMode('idle');
+      setActiveDrawingTool('select');
+      setDraftHistoryPast([]);
+      setDraftHistoryFuture([]);
 
-      setBundle((prev) => {
-        if (params.cleanStart) {
-          return createCleanHqOperationBundle({
-            operationId: params.operationId,
-            operationName: params.operationName,
-            prevBundle: prev,
-          });
-        }
-        return {
-          ...prev,
-          workspaceMode: 'hq_create',
-          modeSelected: true,
-          identityLocked: false,
+      if (params.cleanStart) {
+        const nextCleanBundle = createCleanHqOperationBundle({
           operationId: params.operationId,
           operationName: params.operationName,
-          operationManifest: {
-            ...prev.operationManifest,
-            operationId: params.operationId,
-            name: params.operationName,
-          },
-        };
-      });
+          prevBundle: bundle,
+        });
+        setBundle(nextCleanBundle);
+        setEditingLayerId(nextCleanBundle.activeLayerId);
+        setDraftLayerObjects([]);
+        setSelectedObjectId(null);
+        setHqModalOpen(true);
+        return;
+      }
+
+      const existingHqLayer =
+        bundle.layers.find(
+          (l) =>
+            l.immutable ||
+            l.opTeamId === HQ_DEFAULT_OP_TEAM_ID ||
+            l.relativePath?.startsWith('layers/_hq/')
+        ) ?? bundle.layers[0];
+      const targetLayerId = existingHqLayer?.id ?? bundle.activeLayerId;
+      const targetObjs = targetLayerId
+        ? bundle.objects
+            .filter((o) => o.layerId === targetLayerId)
+            .map((o) => ({ ...o }))
+        : [];
+
+      setBundle((prev) => ({
+        ...prev,
+        workspaceMode: 'hq_create',
+        modeSelected: true,
+        identityLocked: false,
+        operationId: params.operationId,
+        operationName: params.operationName,
+        operationManifest: {
+          ...prev.operationManifest,
+          operationId: params.operationId,
+          name: params.operationName,
+        },
+        operatorIdentity: {
+          ...prev.operatorIdentity,
+          opTeamId: HQ_DEFAULT_OP_TEAM_ID,
+        },
+        ...(targetLayerId ? { activeLayerId: targetLayerId } : {}),
+        layers: prev.layers.map((l) =>
+          l.id === targetLayerId ? { ...l, locked: false } : l
+        ),
+      }));
+
+      setEditingLayerId(targetLayerId || null);
+      setDraftLayerObjects(targetLayerId ? targetObjs : null);
+      setHqModalOpen(true);
     },
-    []
+    [bundle]
   );
 
   const handleJoinFieldOperation = useCallback(
@@ -2248,6 +2324,11 @@ export function WorkspaceShell() {
           editingLayerId: null,
           replaceOperation: true,
         });
+        const safeFieldTeam = resolveOperatorOpTeam(
+          merged.nextBundle.operationManifest,
+          params.opTeamId,
+          'field_join'
+        );
 
         return {
           ...merged.nextBundle,
@@ -2258,7 +2339,7 @@ export function WorkspaceShell() {
             ...prev.operatorIdentity,
             uid: params.userId,
             displayName: params.callsign,
-            opTeamId: params.opTeamId,
+            opTeamId: safeFieldTeam.id,
             identityMode: params.pulled.roster
               ? 'drive_directory_matched'
               : prev.operatorIdentity.identityMode,
@@ -2381,7 +2462,8 @@ export function WorkspaceShell() {
 
         const resolvedOpTeam = resolveOperatorOpTeam(
           nextManifest,
-          prev.operatorIdentity.opTeamId
+          prev.operatorIdentity.opTeamId,
+          prev.workspaceMode ?? 'hq_create'
         );
 
         return {
@@ -2574,6 +2656,7 @@ export function WorkspaceShell() {
             layers={bundle.layers}
             activeLayerId={bundle.activeLayerId}
             editingLayerId={editingLayerId}
+            workspaceMode={bundle.workspaceMode ?? 'hq_create'}
             operatorIdentity={bundle.operatorIdentity}
             operationManifest={bundle.operationManifest}
             activeTool={activeDrawingTool}
@@ -2614,6 +2697,7 @@ export function WorkspaceShell() {
             movingObjectId={movingObjectId}
             selectedObjectId={selectedObjectId}
             showInactive={showInactiveObjects}
+            workspaceMode={bundle.workspaceMode ?? 'hq_create'}
             operatorIdentity={bundle.operatorIdentity}
             draftCoords={draftObjectCoords}
             onToggleShowInactive={() => setShowInactiveObjects((prev) => !prev)}
@@ -2689,6 +2773,7 @@ export function WorkspaceShell() {
           <WorkspaceTreePanel
             rootNode={virtualWorkspaceRoot}
             operationId={bundle.operationId}
+            workspaceMode={bundle.workspaceMode ?? 'hq_create'}
             diskPickerSupported={hydrated && isDirectoryPickerSupported()}
             connectedFolderName={connectedFolderName}
             lastDiskSyncAt={lastDiskSyncAt}
@@ -2933,6 +3018,7 @@ export function WorkspaceShell() {
                   customSymbolPacks={customSymbolPacks}
                   canUndo={draftHistoryPast.length > 0}
                   canRedo={draftHistoryFuture.length > 0}
+                  workspaceMode={bundle.workspaceMode ?? 'hq_create'}
                   operatorIdentity={bundle.operatorIdentity}
                   operationManifest={bundle.operationManifest}
                   onClose={() =>

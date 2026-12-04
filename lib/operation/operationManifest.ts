@@ -10,6 +10,7 @@ import type {
   OperationTeamUploadPolicy,
   OperatorIdentity,
   VectorLayer,
+  WorkspaceMode,
 } from '@/lib/types/domain';
 
 export const HQ_DEFAULT_OP_TEAM_ID = 'hq';
@@ -234,21 +235,44 @@ export function normalizeOperationManifest(
   };
 }
 
+export function isHqLayerOrTeam(
+  layer: Pick<VectorLayer, 'immutable' | 'opTeamId' | 'relativePath'>
+): boolean {
+  if (layer.immutable) return true;
+  if (layer.opTeamId === HQ_DEFAULT_OP_TEAM_ID) return true;
+  if (
+    typeof layer.relativePath === 'string' &&
+    layer.relativePath.replace(/^\/+/, '').startsWith('layers/_hq/')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function resolveEditableOpTeams(
-  manifest: OperationManifest
+  manifest: OperationManifest,
+  workspaceMode: WorkspaceMode = 'field_join'
 ): OperationTeamDefinition[] {
-  return manifest.opTeams.filter((t) => t.uploadPolicy !== 'immutable');
+  if (workspaceMode === 'hq_create') {
+    return manifest.opTeams;
+  }
+  return manifest.opTeams.filter(
+    (t) => t.uploadPolicy !== 'immutable' && t.id !== HQ_DEFAULT_OP_TEAM_ID
+  );
 }
 
 export function resolveOperatorOpTeam(
   manifest: OperationManifest,
-  opTeamId: string
+  opTeamId: string,
+  workspaceMode: WorkspaceMode = 'field_join'
 ): OperationTeamDefinition {
-  const editableTeams = resolveEditableOpTeams(manifest);
+  const editableTeams = resolveEditableOpTeams(manifest, workspaceMode);
   const matched = editableTeams.find((t) => t.id === opTeamId);
   if (matched) return matched;
-  const anyMatch = manifest.opTeams.find((t) => t.id === opTeamId);
-  if (anyMatch && anyMatch.uploadPolicy !== 'immutable') return anyMatch;
+  if (workspaceMode === 'hq_create') {
+    const anyMatch = manifest.opTeams.find((t) => t.id === opTeamId);
+    if (anyMatch) return anyMatch;
+  }
   return editableTeams[0] ?? manifest.opTeams[0];
 }
 
@@ -268,14 +292,21 @@ export function buildDynamicLayerLocation(params: {
   identity: OperatorIdentity;
   layerCatInput: string;
   existingRelativePaths: Set<string>;
+  workspaceMode?: WorkspaceMode;
 }): {
   opTeam: OperationTeamDefinition;
   layerCat: string;
   fileName: string;
   relativePath: string;
 } {
-  const { manifest, identity, layerCatInput, existingRelativePaths } = params;
-  const opTeam = resolveOperatorOpTeam(manifest, identity.opTeamId);
+  const {
+    manifest,
+    identity,
+    layerCatInput,
+    existingRelativePaths,
+    workspaceMode = 'field_join',
+  } = params;
+  const opTeam = resolveOperatorOpTeam(manifest, identity.opTeamId, workspaceMode);
   const layerCat = slugifyIdentityToken(layerCatInput, 'warstwa');
   const userNameSegment = resolveFilenameUserName(identity);
 
@@ -331,11 +362,24 @@ export function resolveLayerRelativePath(
 export type LayerEditPermissionReason = 'owner' | 'immutable_hq' | 'not_owner';
 
 export function getLayerEditPermission(
-  layer: Pick<VectorLayer, 'immutable' | 'author'>,
-  currentUserUid: string
+  layer: Pick<VectorLayer, 'immutable' | 'author' | 'opTeamId' | 'relativePath'>,
+  currentUserUid: string,
+  workspaceMode: WorkspaceMode = 'field_join'
 ): { editable: boolean; reason: LayerEditPermissionReason } {
-  if (layer.immutable) {
-    return { editable: false, reason: 'immutable_hq' };
+  const isHq = isHqLayerOrTeam(layer);
+  if (workspaceMode === 'field_join') {
+    if (isHq) {
+      return { editable: false, reason: 'immutable_hq' };
+    }
+    if (layer.author.uid !== currentUserUid) {
+      return { editable: false, reason: 'not_owner' };
+    }
+    return { editable: true, reason: 'owner' };
+  }
+
+  // hq_create mode: HQ operator can always edit HQ baseline layers
+  if (isHq) {
+    return { editable: true, reason: 'owner' };
   }
   if (layer.author.uid !== currentUserUid) {
     return { editable: false, reason: 'not_owner' };
@@ -346,14 +390,24 @@ export function getLayerEditPermission(
 export type LayerSyncDirection = 'upload' | 'download';
 
 export function getLayerSyncDirection(
-  layer: Pick<VectorLayer, 'immutable' | 'author' | 'opTeamId'>,
+  layer: Pick<VectorLayer, 'immutable' | 'author' | 'opTeamId' | 'relativePath'>,
   manifest: OperationManifest,
-  identity: OperatorIdentity
+  identity: OperatorIdentity,
+  workspaceMode: WorkspaceMode = 'field_join'
 ): LayerSyncDirection {
-  if (layer.immutable) return 'download';
+  const isHq = isHqLayerOrTeam(layer);
+  if (workspaceMode === 'hq_create' && isHq) {
+    return 'upload';
+  }
+  if (isHq) return 'download';
   if (layer.author.uid !== identity.uid) return 'download';
-  const userOpTeam = resolveOperatorOpTeam(manifest, identity.opTeamId);
-  if (userOpTeam.uploadPolicy === 'immutable') return 'download';
+  const userOpTeam = resolveOperatorOpTeam(manifest, identity.opTeamId, workspaceMode);
+  if (
+    workspaceMode === 'field_join' &&
+    (userOpTeam.uploadPolicy === 'immutable' || userOpTeam.id === HQ_DEFAULT_OP_TEAM_ID)
+  ) {
+    return 'download';
+  }
   if (layer.opTeamId && layer.opTeamId !== userOpTeam.id) return 'download';
   return 'upload';
 }

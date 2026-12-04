@@ -72,12 +72,12 @@ export function TopHeader({
   const isOnline = networkMode === 'online_hub';
 
   const editableOpTeams = useMemo(
-    () => resolveEditableOpTeams(operationManifest),
-    [operationManifest]
+    () => resolveEditableOpTeams(operationManifest, workspaceMode),
+    [operationManifest, workspaceMode]
   );
   const currentOpTeam = useMemo(
-    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
-    [operationManifest, operatorIdentity.opTeamId]
+    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId, workspaceMode),
+    [operationManifest, operatorIdentity.opTeamId, workspaceMode]
   );
 
   const [identityOpen, setIdentityOpen] = useState(false);
@@ -122,6 +122,7 @@ export function TopHeader({
       },
       layerCatInput: sampleLayerCat,
       existingRelativePaths: new Set(),
+      workspaceMode,
     }).relativePath;
   }, [
     draftDisplayName,
@@ -129,6 +130,7 @@ export function TopHeader({
     draftUid,
     operationManifest,
     operatorIdentity,
+    workspaceMode,
   ]);
 
   const handleSubmitIdentity = (e: React.FormEvent) => {

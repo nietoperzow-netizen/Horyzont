@@ -45,6 +45,7 @@ import type {
   OperationManifest,
   OperatorIdentity,
   VectorLayer,
+  WorkspaceMode,
 } from '@/lib/types/domain';
 import { SymbolGlyph } from './drawing/SymbolGlyph';
 
@@ -58,6 +59,7 @@ interface FloatingLayerManagerProps {
   customSymbolPacks?: SymbolPack[];
   canUndo?: boolean;
   canRedo?: boolean;
+  workspaceMode: WorkspaceMode;
   operatorIdentity: OperatorIdentity;
   operationManifest: OperationManifest;
   onClose: () => void;
@@ -147,6 +149,7 @@ export function FloatingLayerManager({
   customSymbolPacks = [],
   canUndo = false,
   canRedo = false,
+  workspaceMode,
   operatorIdentity,
   operationManifest,
   onClose,
@@ -169,8 +172,8 @@ export function FloatingLayerManager({
   const { theme } = useTheme();
   const surfaceBasemapMode: 'osm' | 'dark' = theme === 'dark' ? 'dark' : 'osm';
   const userOpTeam = useMemo(
-    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId),
-    [operationManifest, operatorIdentity.opTeamId]
+    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId, workspaceMode),
+    [operationManifest, operatorIdentity.opTeamId, workspaceMode]
   );
   const layerCatOptions = useMemo(
     () =>
@@ -224,6 +227,7 @@ export function FloatingLayerManager({
       identity: operatorIdentity,
       layerCatInput: catForPreview,
       existingRelativePaths: existingPaths,
+      workspaceMode,
     });
   }, [
     effectiveLayerCat,
@@ -231,13 +235,18 @@ export function FloatingLayerManager({
     layerCatOptions,
     operationManifest,
     operatorIdentity,
+    workspaceMode,
   ]);
 
   const { editableLayers, readonlyLayers } = useMemo(() => {
     const editable: VectorLayer[] = [];
     const readonly: VectorLayer[] = [];
     for (const layer of layers) {
-      const perm = getLayerEditPermission(layer, operatorIdentity.uid);
+      const perm = getLayerEditPermission(
+        layer,
+        operatorIdentity.uid,
+        workspaceMode
+      );
       if (perm.editable) {
         editable.push(layer);
       } else {
@@ -245,7 +254,7 @@ export function FloatingLayerManager({
       }
     }
     return { editableLayers: editable, readonlyLayers: readonly };
-  }, [layers, operatorIdentity.uid]);
+  }, [layers, operatorIdentity.uid, workspaceMode]);
 
   const objectsByLayer = useMemo(() => {
     const map = new Map<string, MapObject[]>();
@@ -310,11 +319,16 @@ export function FloatingLayerManager({
     const isEditingThis = layer.id === editingLayerId;
     const anotherEditing = editingLayerId !== null && !isEditingThis;
     const layerObjs = objectsByLayer.get(layer.id) ?? [];
-    const perm = getLayerEditPermission(layer, operatorIdentity.uid);
+    const perm = getLayerEditPermission(
+      layer,
+      operatorIdentity.uid,
+      workspaceMode
+    );
     const syncDir = getLayerSyncDirection(
       layer,
       operationManifest,
-      operatorIdentity
+      operatorIdentity,
+      workspaceMode
     );
     const relPath = resolveLayerRelativePath(layer, operationManifest);
     const expanded = isLayerExpanded(layer, perm.editable);

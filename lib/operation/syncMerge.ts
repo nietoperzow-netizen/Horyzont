@@ -3,6 +3,7 @@ import {
   parseGeoJsonToLayerImport,
 } from '@/lib/formats/geojsonLayer';
 import {
+  getLayerEditPermission,
   normalizeOperationManifest,
   resolveLayerRelativePath,
 } from '@/lib/operation/operationManifest';
@@ -93,12 +94,14 @@ export function mergePulledOperationIntoBundle(params: {
       );
 
       // Protect local operator's unsynced changes or active editing session
-      if (
-        !replaceOperation &&
-        existingLayer &&
-        existingLayer.author.uid === prev.operatorIdentity.uid &&
-        !existingLayer.immutable
-      ) {
+      const canEditExisting = existingLayer
+        ? getLayerEditPermission(
+            existingLayer,
+            prev.operatorIdentity.uid,
+            prev.workspaceMode ?? 'hq_create'
+          ).editable
+        : false;
+      if (!replaceOperation && existingLayer && canEditExisting) {
         const isCurrentlyEditing = existingLayer.id === editingLayerId;
         const hasLocalUnsyncedEdits =
           existingLayer.lastSyncedHash !== existingLayer.contentHash;
