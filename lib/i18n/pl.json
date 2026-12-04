@@ -582,6 +582,10 @@
     "symbolTypeLabel": "Rodzaj symbolu",
     "rotateHandleAria": "Obróć rysunek",
     "resizeHandleAria": "Zmień rozmiar rysunku",
-    "vertexHandleAria": "Przesuń punkt kontrolny"
+    "vertexHandleAria": "Przesuń punkt kontrolny",
+    "prevMediaAria": "Poprzednie medium",
+    "nextMediaAria": "Następne medium",
+    "mediaSlideAria": "Medium {index} z {total}",
+    "mediaLocalPreviewMissing": "Brak pliku lokalnego w pamięci — przypnij przez „Dodaj pliki”"
   }
 }

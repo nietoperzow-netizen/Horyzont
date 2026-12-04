@@ -44,6 +44,10 @@ import type {
   VectorShapeType,
 } from '@/lib/types/domain';
 import type { TextAnchorTarget } from './FloatingTextToolbar';
+import {
+  MediaFrameCarousel,
+  type ProjectedMediaFrameItem,
+} from './MediaFrameCarousel';
 import { SymbolGlyph } from './SymbolGlyph';
 
 export interface NewDrawingFeaturePayload {
@@ -237,6 +241,9 @@ export function MapDrawingModule({
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const [projectedItems, setProjectedItems] = useState<ProjectedOverlayItem[]>([]);
+  const [projectedMediaFrames, setProjectedMediaFrames] = useState<
+    ProjectedMediaFrameItem[]
+  >([]);
   const [polygonDraftPts, setPolygonDraftPts] = useState<Array<[number, number]>>([]);
   const [dragTranslatePreview, setDragTranslatePreview] = useState<{
     id: string;
@@ -370,6 +377,7 @@ export function MapDrawingModule({
     const geomPreview = geometryPreviewRef.current;
 
     const nextProjected: ProjectedOverlayItem[] = [];
+    const nextMediaFrames: ProjectedMediaFrameItem[] = [];
     let nextBbox: ActiveBboxOverlayState | null = null;
 
     for (const rawObj of objectsRef.current) {
@@ -474,22 +482,37 @@ export function MapDrawingModule({
         ) {
           const pts = projectedPts;
           if (fType === 'media_frame') {
-            // DTP Publication-style frame: crisp border + diagonal X lines from corner to corner
-            ctx.save();
-            ctx.globalAlpha = 0.08;
-            ctx.beginPath();
-            pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
+            const fMinX = Math.min(...pts.map((p) => p.x));
+            const fMaxX = Math.max(...pts.map((p) => p.x));
+            const fMinY = Math.min(...pts.map((p) => p.y));
+            const fMaxY = Math.max(...pts.map((p) => p.y));
+            const fWidth = fMaxX - fMinX;
+            const fHeight = fMaxY - fMinY;
+            const attCount = obj.attachments?.length ?? 0;
+            const hasVisibleMediaCarousel =
+              attCount > 0 && fWidth >= 44 && fHeight >= 44 && obj.status !== 'inactive';
+
+            if (!hasVisibleMediaCarousel) {
+              // DTP Publication-style frame: light fill + diagonal X lines when empty or tiny
+              ctx.save();
+              ctx.globalAlpha = 0.08;
+              ctx.beginPath();
+              pts.forEach((p, idx) =>
+                idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)
+              );
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
 
             ctx.beginPath();
-            pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+            pts.forEach((p, idx) =>
+              idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)
+            );
             ctx.closePath();
             ctx.stroke();
 
-            // Draw diagonals if rectangular 4+1 polygon
-            if (pts.length >= 4) {
+            if (!hasVisibleMediaCarousel && pts.length >= 4) {
               ctx.save();
               ctx.lineWidth = Math.max(1, strokeWidth * 0.65);
               ctx.globalAlpha = 0.65;
@@ -503,11 +526,42 @@ export function MapDrawingModule({
               ctx.restore();
             }
 
-            // Compact frame caption badge inside top-left of frame (hidden when bbox badge is active)
-            if (!(isSelected && editingLayerId === obj.layerId && activeToolRef.current === 'select')) {
-              const minX = Math.min(...pts.map((p) => p.x));
-              const minY = Math.min(...pts.map((p) => p.y));
-              const attCount = obj.attachments?.length ?? 0;
+            if (hasVisibleMediaCarousel) {
+              const clipPts =
+                pts.length > 3 &&
+                Math.hypot(
+                  pts[0].x - pts[pts.length - 1].x,
+                  pts[0].y - pts[pts.length - 1].y
+                ) < 0.5
+                  ? pts.slice(0, pts.length - 1)
+                  : pts;
+              const clipPolygonCss =
+                clipPts.length >= 3
+                  ? `polygon(${clipPts
+                      .map(
+                        (p) =>
+                          `${(p.x - fMinX).toFixed(1)}px ${(p.y - fMinY).toFixed(1)}px`
+                      )
+                      .join(', ')})`
+                  : undefined;
+              nextMediaFrames.push({
+                obj,
+                minX: fMinX,
+                minY: fMinY,
+                width: fWidth,
+                height: fHeight,
+                clipPolygonCss,
+              });
+            }
+
+            // Compact frame caption badge above top-left of frame (hidden when bbox badge is active)
+            if (
+              !(
+                isSelected &&
+                editingLayerId === obj.layerId &&
+                activeToolRef.current === 'select'
+              )
+            ) {
               const label = attCount > 0 ? `${obj.name} · ${attCount}` : obj.name;
               ctx.font = '500 10px "JetBrains Mono", monospace';
               const textW = Math.min(180, ctx.measureText(label).width + 10);
@@ -515,12 +569,12 @@ export function MapDrawingModule({
               ctx.setLineDash([]);
               ctx.fillStyle = curBasemap === 'dark' ? '#121212' : '#ffffff';
               ctx.globalAlpha = 0.9;
-              ctx.fillRect(minX, Math.max(4, minY - 18), textW, 16);
+              ctx.fillRect(fMinX, Math.max(4, fMinY - 18), textW, 16);
               ctx.strokeStyle = color;
               ctx.lineWidth = 1;
-              ctx.strokeRect(minX, Math.max(4, minY - 18), textW, 16);
+              ctx.strokeRect(fMinX, Math.max(4, fMinY - 18), textW, 16);
               ctx.fillStyle = curBasemap === 'dark' ? '#f2f2f2' : '#171717';
-              ctx.fillText(label, minX + 5, Math.max(4, minY - 18) + 11.5, textW - 8);
+              ctx.fillText(label, fMinX + 5, Math.max(4, fMinY - 18) + 11.5, textW - 8);
               ctx.restore();
             }
           } else {
@@ -705,6 +759,7 @@ export function MapDrawingModule({
     ctx.restore();
 
     setProjectedItems(nextProjected);
+    setProjectedMediaFrames(nextMediaFrames);
     setActiveBboxOverlay(nextBbox);
   }, [map, mapLoaded, editingLayerId]);
 
@@ -1106,6 +1161,61 @@ export function MapDrawingModule({
     [activeBboxOverlay, beginTransformSession]
   );
 
+  const handleSwipeLockMap = useCallback(
+    (locked: boolean) => {
+      if (!map) return;
+      if (locked) {
+        map.dragPan.disable();
+      } else {
+        map.dragPan.enable();
+      }
+    },
+    [map]
+  );
+
+  const handleStartMediaFrameDesktopTranslate = useCallback(
+    (obj: MapObject, clientX: number, clientY: number) => {
+      if (!map || !containerRef.current) return;
+      onSelectObject(obj);
+      const rect = containerRef.current.getBoundingClientRect();
+      const startLngLat = map.unproject([clientX - rect.left, clientY - rect.top]);
+      map.dragPan.disable();
+      draggingObjRef.current = {
+        id: obj.id,
+        startLat: startLngLat.lat,
+        startLon: startLngLat.lng,
+        moved: false,
+      };
+      const onWinMove = (mv: PointerEvent) => {
+        if (!draggingObjRef.current || !map) return;
+        const cur = map.unproject([mv.clientX - rect.left, mv.clientY - rect.top]);
+        const dLat = cur.lat - draggingObjRef.current.startLat;
+        const dLon = cur.lng - draggingObjRef.current.startLon;
+        if (Math.abs(dLat) > 1e-6 || Math.abs(dLon) > 1e-6) {
+          draggingObjRef.current.moved = true;
+          setDragTranslatePreview({ id: obj.id, dLat, dLon });
+        }
+      };
+      const onWinUp = () => {
+        window.removeEventListener('pointermove', onWinMove);
+        window.removeEventListener('pointerup', onWinUp);
+        window.removeEventListener('pointercancel', onWinUp);
+        map.dragPan.enable();
+        const drag = draggingObjRef.current;
+        draggingObjRef.current = null;
+        const prev = dragTranslatePreviewRef.current;
+        setDragTranslatePreview(null);
+        if (drag?.moved && prev && prev.id === obj.id) {
+          onTranslateObject(obj.id, prev.dLat, prev.dLon);
+        }
+      };
+      window.addEventListener('pointermove', onWinMove);
+      window.addEventListener('pointerup', onWinUp);
+      window.addEventListener('pointercancel', onWinUp);
+    },
+    [map, onSelectObject, onTranslateObject]
+  );
+
   const finishPolygon = useCallback(async () => {
     const pts = polygonDraftPtsRef.current;
     if (pts.length < 3) {
@@ -1456,11 +1566,26 @@ export function MapDrawingModule({
 
   return (
     <div ref={containerRef} className="absolute inset-0 pointer-events-none z-[12]">
+      {/* Embedded Media Frame Carousels (rendered beneath canvas stroke borders & bbox) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none z-[1]">
+        {projectedMediaFrames.map((frame) => (
+          <MediaFrameCarousel
+            key={frame.obj.id}
+            frame={frame}
+            interactive={!suppressInteractions && activeTool === 'select'}
+            isEditingLayer={Boolean(editingLayerId && frame.obj.layerId === editingLayerId)}
+            onSelectObject={onSelectObject}
+            onSwipeLockMap={handleSwipeLockMap}
+            onStartDesktopTranslate={handleStartMediaFrameDesktopTranslate}
+          />
+        ))}
+      </div>
+
       {/* Vector & DTP Frame Canvas */}
-      <canvas ref={canvasRef} className="w-full h-full block pointer-events-none" />
+      <canvas ref={canvasRef} className="relative z-[2] w-full h-full block pointer-events-none" />
 
       {/* Projected SVG Symbols & Text Annotations Layer */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      <div className="absolute inset-0 overflow-hidden pointer-events-none z-[3]">
         {projectedItems.map(({ obj, x, y, scaleMult, color }) => {
           const isSelected = obj.id === selectedObjectId;
           const isEditable = obj.layerId === editingLayerId;

@@ -582,6 +582,10 @@
     "symbolTypeLabel": "Symbol type",
     "rotateHandleAria": "Rotate drawing",
     "resizeHandleAria": "Resize drawing",
-    "vertexHandleAria": "Move control point"
+    "vertexHandleAria": "Move control point",
+    "prevMediaAria": "Previous media",
+    "nextMediaAria": "Next media",
+    "mediaSlideAria": "Media {index} of {total}",
+    "mediaLocalPreviewMissing": "Local file preview not cached — attach via \"Add files\""
   }
 }

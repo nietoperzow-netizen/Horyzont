@@ -49,6 +49,7 @@ import type {
   PhotoAttachmentRef,
   VectorLayer,
 } from '@/lib/types/domain';
+import { putLocalMediaFile } from '@/lib/media/localMediaStore';
 import { PanelFrame } from '@/components/panels/PanelFrame';
 import { SymbolGlyph } from './SymbolGlyph';
 
@@ -182,11 +183,25 @@ export function DrawingPanel({
     const files = e.target.files;
     if (!files || !selectedObject || !selectedEditable) return;
     const now = new Date().toISOString();
-    const added: PhotoAttachmentRef[] = Array.from(files).map((f, idx) => {
-      const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/i.test(f.name);
-      return {
+    const existing = selectedObject.attachments ?? [];
+    const added: PhotoAttachmentRef[] = [];
+
+    Array.from(files).forEach((f, idx) => {
+      const targetFileName = `${userOpTeam.mediaFolder}/${f.name}`;
+      void putLocalMediaFile(targetFileName, f);
+
+      const alreadyLinked = existing.some(
+        (att) =>
+          att.fileName === targetFileName ||
+          att.fileName.split('/').pop() === f.name
+      );
+      if (alreadyLinked) return;
+
+      const isVideo =
+        f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/i.test(f.name);
+      added.push({
         id: `att-${Date.now().toString(36)}-${idx}`,
-        fileName: `${userOpTeam.mediaFolder}/${f.name}`,
+        fileName: targetFileName,
         mediaType: isVideo ? 'video' : 'photo',
         mimeType: f.type || undefined,
         takenAt: now,
@@ -197,11 +212,14 @@ export function DrawingPanel({
         captureAltM: selectedObject.groundElevationM,
         bearingDeg: null,
         bearingSource: null,
-      };
+      });
     });
-    onUpdateFeature(selectedObject.id, {
-      attachments: [...(selectedObject.attachments ?? []), ...added],
-    });
+
+    if (added.length > 0) {
+      onUpdateFeature(selectedObject.id, {
+        attachments: [...existing, ...added],
+      });
+    }
     e.target.value = '';
   };
 

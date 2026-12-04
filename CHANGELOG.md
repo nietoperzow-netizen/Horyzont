@@ -1,5 +1,10 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.14.0] - 2026-12-04
+### Dodano
+- **Karuzela mediów bezpośrednio w ramce na mapie (`MediaFrameCarousel` + `localMediaStore`):** przypisane zdjęcia i wideo renderują się bezpośrednio wewnątrz obszaru ramki mediów na mapie (z dopasowaniem do wielokąta `clip-path`). Dodane pliki lokalne zapisują się w pamięci podręcznej przeglądarki (ObjectURL + IndexedDB), zachowując lekkie odnośniki względne w plikach `.geojson`.
+- **Nawigacja przyciskami, gestem swipe oraz numerowanym znacznikiem (1, 2, 3, 4...):** przy większej liczbie mediów w ramce dostępne są przyciski strzałek lewo/prawo, płynne przewijanie palcem (`swipe`) na telefonie oraz numerowany pasek wskaźników przy dolnej krawędzi ramki umożliwiający bezpośredni wybór konkretnego medium.
+
 ## [0.13.1] - 2026-12-04
 ### Naprawiono
 - **Synchronizacja koloru ikon na liście warstw (`FloatingLayerManager`):** ikony rysunków wektorowych (szkic, linia, strzałka, prostokąt, wielokąt), ramek mediów i adnotacji tekstowych w drzewie warstw (Outlinerze) odwzorowują teraz aktualny kolor elementu ustawiony na mapie (z dopasowaniem kontrastu dla motywu jasnego i ciemnego), analogicznie do symboli `point_symbol`.

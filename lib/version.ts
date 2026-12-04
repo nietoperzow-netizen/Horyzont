@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.13.1';
+export const APP_VERSION = '0.14.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.14.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Wdrożono interaktywne wyświetlanie przypisanych zdjęć i wideo bezpośrednio wewnątrz ramek mediów na mapie: karuzela z przyciskami nawigacji, obsługą gestu swipe na telefonie, lokalną pamięcią podręczną plików w IndexedDB (bez obciążania plików .geojson) oraz numerowanym znacznikiem ilości mediów przy dolnej krawędzi ramki (1, 2, 3, 4...).',
+    summaryEn:
+      'Implemented live media playback and image display directly inside map media frames: interactive carousel with prev/next buttons, mobile touch swipe navigation, client-side IndexedDB media binary cache (keeping .geojson layers lightweight), and numbered bottom-edge carousel indicators (1, 2, 3, 4...).',
+  },
   {
     version: '0.13.1',
     date: '2026-12-04',
