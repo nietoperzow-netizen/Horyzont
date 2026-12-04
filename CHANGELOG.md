@@ -1,5 +1,12 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.17.0] - 2026-12-04
+### Dodano i ulepszono
+- **Nowe symbole w bibliotece (`symbolRegistry`):** dodano symbole **Wieża nadawcza** (`base.broadcast_tower`), **Kamera obserwacyjna** (`base.surveillance_cam`) oraz **Dron (Quadro)** w widoku z góry (`base.quadcopter_drone`), powiększając wbudowaną paczkę bazową do 13 symboli (`Horyzont Core 13`).
+- **Okrąg z wypełnieniem (`circle`):** nowe narzędzie rysowania geodezyjnego okręgu na mapie metodą przeciągania od środka z obsługą opcjonalnego wypełnienia, skalowania oraz obrotu.
+- **Odręczna Strzałka Beziera (`curved_arrow`, `bezierHelper`):** rysowanie pociągnięciem kursora/palca jak przy szkicu automatycznie dopasowuje gładką sześcienną krzywą Béziera (`P0–P3`) zakończoną grotem strzałki, z widocznymi liniami stycznymi i edycją 4 punktów kontrolnych w trybie zaznaczenia.
+- **Przełącznik wypełnienia wielokątów oraz edycja grubości już narysowanych linii (`DrawingPanel`):** w inspektorze wybranego elementu oraz pasku stylu roboczego dodano włącznik/wyłącznik wypełnienia (`fillEnabled`) dla wielokątów, prostokątów i okręgów oraz wybór grubości kreski (`1.5`, `2.5`, `4`, `6 px`) dla istniejących linii, strzałek, szkiców i figur.
+
 ## [0.16.0] - 2026-12-04
 ### Dodano
 - **Strumienie na żywo i wideo z sieci w ramkach mediów (`MediaFrameCarousel`, `streamEmbedHelper`):** wdrożono bezpośrednie odtwarzanie strumieni sieciowych HLS (`.m3u8`), bezpośrednich plików wideo (`.mp4`, `.webm`, `.mov`), kamer przemysłowych / CCTV (`MJPEG`) oraz osadzanie transmisji wideo z serwisów YouTube (transmisje live, standardowe filmy, Shorts) i Vimeo z responsywnym playerem wewnątrz ramki na mapie.

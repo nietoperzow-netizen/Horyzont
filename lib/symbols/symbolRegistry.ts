@@ -162,12 +162,51 @@ export const BUILTIN_CORE_SYMBOLS: SymbolDefinition[] = [
     svgBody:
       '<path d="M4 7.5h16M4 16.5h16M7 7.5v9M17 7.5v9M2.5 5.5 4 7.5 2.5 9.5M21.5 5.5 20 7.5l1.5 2M2.5 14.5 4 16.5l-1.5 2M21.5 14.5 20 16.5l1.5 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
   },
+  {
+    id: 'base.broadcast_tower',
+    packId: BUILTIN_CORE_PACK_ID,
+    category: 'tactical',
+    labelPl: 'Wieża nadawcza',
+    labelEn: 'Broadcast Tower',
+    defaultColorLight: '#0e7490',
+    defaultColorDark: '#67b8cc',
+    defaultMapKind: 'relay',
+    viewBox: '0 0 24 24',
+    svgBody:
+      '<path d="M7 21l3.5-16h3l3.5 16M8.5 15h7M9.5 10h5M12 5V2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 15l7-5M15.5 15l-7-5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5.5 21h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6 3.5a9 9 0 0 1 12 0M8 5.5a6 6 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="2" r="1.3" fill="currentColor"/>',
+  },
+  {
+    id: 'base.surveillance_cam',
+    packId: BUILTIN_CORE_PACK_ID,
+    category: 'tactical',
+    labelPl: 'Kamera obserwacyjna',
+    labelEn: 'Surveillance Camera',
+    defaultColorLight: '#171717',
+    defaultColorDark: '#ededed',
+    defaultMapKind: 'observation_post',
+    viewBox: '0 0 24 24',
+    svgBody:
+      '<path d="M3 17V8M3 11h4l2-2h8l2 2v4l-2 2H9l-2-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="14" cy="12" r="1.1" fill="currentColor"/><path d="M18 10l3-2v6l-3-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  },
+  {
+    id: 'base.quadcopter_drone',
+    packId: BUILTIN_CORE_PACK_ID,
+    category: 'tactical',
+    labelPl: 'Dron (Quadro)',
+    labelEn: 'Quadcopter Drone',
+    defaultColorLight: '#171717',
+    defaultColorDark: '#ededed',
+    defaultMapKind: 'observation_post',
+    viewBox: '0 0 24 24',
+    svgBody:
+      '<circle cx="6.5" cy="6.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.5" cy="6.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.5" cy="17.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.5" cy="17.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.5" cy="6.5" r="1.3" fill="currentColor"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/><circle cx="6.5" cy="17.5" r="1.3" fill="currentColor"/><circle cx="17.5" cy="17.5" r="1.3" fill="currentColor"/><path d="M6.5 6.5 L9.5 8.5 L12 10 L14.5 8.5 L17.5 6.5 L15.5 9.5 L14 12 L15.5 14.5 L17.5 17.5 L14.5 15.5 L12 14 L9.5 15.5 L6.5 17.5 L8.5 14.5 L10 12 L8.5 9.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  },
 ];
 
 export const BUILTIN_CORE_PACK: SymbolPack = {
   id: BUILTIN_CORE_PACK_ID,
-  name: 'Horyzont Core 10',
-  version: '1.0.0',
+  name: 'Horyzont Core 13',
+  version: '1.1.0',
   builtin: true,
   symbols: BUILTIN_CORE_SYMBOLS,
 };

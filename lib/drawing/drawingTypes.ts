@@ -12,7 +12,9 @@ export type DrawingToolId =
   | 'freehand'
   | 'line'
   | 'arrow'
+  | 'curved_arrow'
   | 'rectangle'
+  | 'circle'
   | 'polygon'
   | 'media_frame';
 
@@ -23,6 +25,7 @@ export interface DrawingDraftStyle {
   lineDash: 'solid' | 'dashed' | 'dotted';
   roughness: number; // 0 = technical crisp, 1 = Excalidraw sketchy
   fillOpacity: number;
+  fillEnabled: boolean;
   symbolScaleMode: HorizonScaleMode;
   textScaleMode: HorizonScaleMode;
   textSize: TextSizePreset;
@@ -45,6 +48,7 @@ export const DEFAULT_DRAWING_STYLE: DrawingDraftStyle = {
   lineDash: 'solid',
   roughness: 1,
   fillOpacity: 0.12,
+  fillEnabled: true,
   symbolScaleMode: 'fixed_screen',
   textScaleMode: 'fixed_screen',
   textSize: 'md',
@@ -120,11 +124,25 @@ export function translateObjectCoordinates(
   obj: MapObject,
   dLat: number,
   dLon: number
-): Pick<MapObject, 'lat' | 'lon' | 'coordinates'> {
+): Partial<Pick<MapObject, 'lat' | 'lon' | 'coordinates' | 'horizonStyle'>> {
   const nextLat = Number((obj.lat + dLat).toFixed(6));
   const nextLon = Number((obj.lon + dLon).toFixed(6));
+  const translatedControlPoints = obj.horizonStyle?.controlPoints
+    ? obj.horizonStyle.controlPoints.map(([lon, lat]) => [
+        Number((lon + dLon).toFixed(6)),
+        Number((lat + dLat).toFixed(6)),
+      ])
+    : undefined;
+  const nextHorizonStyle = translatedControlPoints
+    ? { ...obj.horizonStyle, controlPoints: translatedControlPoints }
+    : undefined;
+
   if (!obj.coordinates) {
-    return { lat: nextLat, lon: nextLon };
+    return {
+      lat: nextLat,
+      lon: nextLon,
+      ...(nextHorizonStyle ? { horizonStyle: nextHorizonStyle } : {}),
+    };
   }
   if (obj.geometryType === 'LineString') {
     const pts = obj.coordinates as number[][];
@@ -135,6 +153,7 @@ export function translateObjectCoordinates(
         Number((lon + dLon).toFixed(6)),
         Number((lat + dLat).toFixed(6)),
       ]),
+      ...(nextHorizonStyle ? { horizonStyle: nextHorizonStyle } : {}),
     };
   }
   if (obj.geometryType === 'Polygon') {
@@ -148,9 +167,14 @@ export function translateObjectCoordinates(
           Number((lat + dLat).toFixed(6)),
         ])
       ),
+      ...(nextHorizonStyle ? { horizonStyle: nextHorizonStyle } : {}),
     };
   }
-  return { lat: nextLat, lon: nextLon };
+  return {
+    lat: nextLat,
+    lon: nextLon,
+    ...(nextHorizonStyle ? { horizonStyle: nextHorizonStyle } : {}),
+  };
 }
 
 export function buildExcalidrawJitterOffset(seedStr: string, index: number, amplitudePx: number): number {
@@ -206,6 +230,7 @@ export function defaultStyleForFeature(
     lineDash: style?.lineDash ?? DEFAULT_DRAWING_STYLE.lineDash,
     roughness: style?.roughness ?? DEFAULT_DRAWING_STYLE.roughness,
     fillOpacity: style?.fillOpacity ?? DEFAULT_DRAWING_STYLE.fillOpacity,
+    fillEnabled: style?.fillEnabled ?? true,
     scaleMode: style?.scaleMode ?? 'map_scaled',
     ...style,
   };

@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.16.0';
+export const APP_VERSION = '0.17.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.17.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Rozszerzono bibliotekę symboli o wieżę nadawczą, kamerę obserwacyjną oraz drona w układzie quadro (widok z góry). Dodano narzędzia rysowania: Okrąg z możliwością włączenia/wyłączenia wypełnienia oraz odręczną Strzałkę Beziera automatycznie konwertowaną do modyfikowanej 4-punktowej krzywej z grotem. Wprowadzono przełącznik wypełnienia w narysowanych wielokątach (w tym prostokątach i okręgach) oraz edycję grubości linii (1.5 / 2.5 / 4 / 6 px) dla już narysowanych linii, strzałek i kształtów.',
+    summaryEn:
+      'Expanded the built-in symbol library with Broadcast Tower, Surveillance Camera, and top-down Quadcopter Drone. Added new drawing tools: Circle with optional fill and freehand-to-Bezier Curved Arrow automatically fitted into an editable 4-point cubic Bézier curve with arrowhead. Added a Fill ON/OFF toggle for drawn polygons (including rectangles and circles) and stroke width editing (1.5 / 2.5 / 4 / 6 px) for already drawn lines, arrows, and shapes.',
+  },
   {
     version: '0.16.0',
     date: '2026-12-04',

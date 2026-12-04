@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Camera,
   Check,
+  Circle,
   ExternalLink,
   Film,
   Frame,
@@ -21,6 +22,7 @@ import {
   Radio,
   Redo2,
   RotateCcw,
+  Spline,
   Square,
   Trash2,
   Tv,
@@ -103,7 +105,9 @@ const TOOL_ITEMS: Array<{
   { id: 'freehand', icon: PenTool, labelKey: 'drawing.tools.freehand' },
   { id: 'line', icon: Minus, labelKey: 'drawing.tools.line' },
   { id: 'arrow', icon: ArrowUpRight, labelKey: 'drawing.tools.arrow' },
+  { id: 'curved_arrow', icon: Spline, labelKey: 'drawing.tools.curved_arrow' },
   { id: 'rectangle', icon: Square, labelKey: 'drawing.tools.rectangle' },
+  { id: 'circle', icon: Circle, labelKey: 'drawing.tools.circle' },
   { id: 'polygon', icon: Hexagon, labelKey: 'drawing.tools.polygon' },
   { id: 'media_frame', icon: Frame, labelKey: 'drawing.tools.media_frame' },
   { id: 'text', icon: Type, labelKey: 'drawing.tools.text' },
@@ -463,8 +467,8 @@ export function DrawingPanel({
               <span className="text-[10px] font-mono text-[var(--text-muted)]">
                 {t('drawing.strokeWidthLabel')}
               </span>
-              <div className="grid grid-cols-3 gap-1">
-                {[1.5, 2.5, 4].map((w) => (
+              <div className="grid grid-cols-4 gap-1">
+                {[1.5, 2.5, 4, 6].map((w) => (
                   <button
                     key={w}
                     type="button"
@@ -475,7 +479,7 @@ export function DrawingPanel({
                         : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
                     }`}
                   >
-                    {w}px
+                    {w}
                   </button>
                 ))}
               </div>
@@ -537,32 +541,56 @@ export function DrawingPanel({
 
             <div className="space-y-1">
               <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                {t('drawing.symbolScaleLabel')}
+                {t('drawing.fillLabel')}
               </span>
               <button
                 type="button"
+                aria-pressed={draftStyle.fillEnabled}
                 onClick={() =>
-                  onChangeDraftStyle({
-                    symbolScaleMode:
-                      draftStyle.symbolScaleMode === 'fixed_screen'
-                        ? 'map_scaled'
-                        : 'fixed_screen',
-                  })
+                  onChangeDraftStyle({ fillEnabled: !draftStyle.fillEnabled })
                 }
-                className="w-full min-h-[36px] md:min-h-[28px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
+                className={`w-full min-h-[36px] md:min-h-[28px] px-2 rounded-[6px] border text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  draftStyle.fillEnabled
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                    : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                }`}
               >
-                {draftStyle.symbolScaleMode === 'fixed_screen' ? (
-                  <Minimize2 className="w-3 h-3 shrink-0" />
-                ) : (
-                  <Maximize2 className="w-3 h-3 shrink-0" />
-                )}
                 <span className="truncate">
-                  {draftStyle.symbolScaleMode === 'fixed_screen'
-                    ? t('drawing.scaleScreenShort')
-                    : t('drawing.scaleMapShort')}
+                  {draftStyle.fillEnabled
+                    ? t('drawing.fillOn')
+                    : t('drawing.fillOff')}
                 </span>
               </button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono text-[var(--text-muted)]">
+              {t('drawing.symbolScaleLabel')}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onChangeDraftStyle({
+                  symbolScaleMode:
+                    draftStyle.symbolScaleMode === 'fixed_screen'
+                      ? 'map_scaled'
+                      : 'fixed_screen',
+                })
+              }
+              className="min-h-[36px] md:min-h-[28px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
+            >
+              {draftStyle.symbolScaleMode === 'fixed_screen' ? (
+                <Minimize2 className="w-3 h-3 shrink-0" />
+              ) : (
+                <Maximize2 className="w-3 h-3 shrink-0" />
+              )}
+              <span className="truncate">
+                {draftStyle.symbolScaleMode === 'fixed_screen'
+                  ? t('drawing.scaleScreenShort')
+                  : t('drawing.scaleMapShort')}
+              </span>
+            </button>
           </div>
         </section>
 
@@ -749,6 +777,81 @@ export function DrawingPanel({
                       </div>
                     </div>
                   )}
+
+                {(selectedObject.horizonFeatureType === 'vector_drawing' ||
+                  selectedObject.horizonFeatureType === 'media_frame') && (
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                      {t('drawing.strokeWidthLabel')}
+                    </span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[1.5, 2.5, 4, 6].map((w) => {
+                        const currentW =
+                          selectedObject.horizonStyle?.strokeWidth ?? 2.5;
+                        const active = Math.abs(currentW - w) < 0.05;
+                        return (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() =>
+                              onUpdateFeature(selectedObject.id, {
+                                horizonStyle: {
+                                  ...selectedObject.horizonStyle,
+                                  strokeWidth: w,
+                                },
+                              })
+                            }
+                            aria-pressed={active}
+                            className={`min-w-[36px] min-h-[34px] md:min-w-[32px] md:min-h-[26px] px-1.5 rounded-[6px] border text-[10px] font-mono tabular-nums cursor-pointer ${
+                              active
+                                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {w}px
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {selectedObject.horizonFeatureType === 'vector_drawing' &&
+                  selectedObject.geometryType === 'Polygon' && (() => {
+                    const isFillEnabled =
+                      selectedObject.horizonStyle?.fillEnabled !== false;
+                    return (
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                          {t('drawing.fillLabel')}
+                        </span>
+                        <button
+                          type="button"
+                          aria-pressed={isFillEnabled}
+                          onClick={() =>
+                            onUpdateFeature(selectedObject.id, {
+                              horizonStyle: {
+                                ...selectedObject.horizonStyle,
+                                fillEnabled: !isFillEnabled,
+                                fillOpacity:
+                                  selectedObject.horizonStyle?.fillOpacity ??
+                                  0.12,
+                              },
+                            })
+                          }
+                          className={`min-h-[34px] md:min-h-[26px] px-3 rounded-[6px] border text-[10px] font-mono cursor-pointer transition-colors ${
+                            isFillEnabled
+                              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                              : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {isFillEnabled
+                            ? t('drawing.fillOn')
+                            : t('drawing.fillOff')}
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                 {selectedObject.horizonFeatureType === 'point_symbol' && (
                   <div className="space-y-1.5 pt-0.5">

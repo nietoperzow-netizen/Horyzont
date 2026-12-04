@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Circle,
   Download,
   Eye,
   EyeOff,
@@ -23,6 +24,7 @@ import {
   Redo2,
   RotateCcw,
   Shield,
+  Spline,
   Square,
   Trash2,
   Type,
@@ -126,8 +128,14 @@ function renderFeatureOutlinerIcon(
     if (shape === 'rectangle') {
       return <Square className={iconClass} style={iconStyle} />;
     }
+    if (shape === 'circle') {
+      return <Circle className={iconClass} style={iconStyle} />;
+    }
     if (shape === 'polygon') {
       return <Hexagon className={iconClass} style={iconStyle} />;
+    }
+    if (shape === 'curved_arrow') {
+      return <Spline className={iconClass} style={iconStyle} />;
     }
     if (shape === 'arrow') {
       return <ArrowUpRight className={iconClass} style={iconStyle} />;

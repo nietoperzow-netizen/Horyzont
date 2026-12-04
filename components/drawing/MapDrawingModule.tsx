@@ -5,6 +5,7 @@ import type * as maplibregl from 'maplibre-gl';
 import {
   ArrowUpRight,
   Check,
+  Circle,
   Frame,
   Hexagon,
   Minus,
@@ -13,6 +14,7 @@ import {
   Redo2,
   RotateCw,
   Shapes,
+  Spline,
   Square,
   Trash2,
   Type,
@@ -20,6 +22,13 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import {
+  evaluateCubicBezier,
+  fitCubicBezierControlPoints,
+  generateGeodeticCircle,
+  haversineDistanceM,
+  sampleCubicBezierCoordinates,
+} from '@/lib/drawing/bezierHelper';
 import {
   buildExcalidrawJitterOffset,
   computeGeoAnchor,
@@ -253,6 +262,7 @@ export function MapDrawingModule({
   const [geometryPreview, setGeometryPreview] = useState<{
     id: string;
     coordinates: number[][] | number[][][];
+    controlPoints?: number[][];
   } | null>(null);
   const [activeBboxOverlay, setActiveBboxOverlay] =
     useState<ActiveBboxOverlayState | null>(null);
@@ -260,6 +270,8 @@ export function MapDrawingModule({
   const activeStrokePtsRef = useRef<Array<[number, number]>>([]);
   const activeRectStartRef = useRef<[number, number] | null>(null);
   const activeRectEndRef = useRef<[number, number] | null>(null);
+  const activeCircleCenterRef = useRef<[number, number] | null>(null);
+  const activeCircleRadiusRef = useRef<[number, number] | null>(null);
   const isDrawingPointerRef = useRef(false);
   const draggingObjRef = useRef<{
     id: string;
@@ -272,6 +284,8 @@ export function MapDrawingModule({
         mode: 'resize';
         objectId: string;
         geometryType: HorizonGeometryType;
+        isBezier: boolean;
+        origStyle?: HorizonStyleMetadata;
         corner: ResizeCorner;
         origProjectedPts: Array<{ x: number; y: number }>;
         isClosedPolygon: boolean;
@@ -287,6 +301,8 @@ export function MapDrawingModule({
         mode: 'rotate';
         objectId: string;
         geometryType: HorizonGeometryType;
+        isBezier: boolean;
+        origStyle?: HorizonStyleMetadata;
         origProjectedPts: Array<{ x: number; y: number }>;
         isClosedPolygon: boolean;
         centerX: number;
@@ -298,6 +314,8 @@ export function MapDrawingModule({
         mode: 'vertex';
         objectId: string;
         geometryType: HorizonGeometryType;
+        isBezier: boolean;
+        origStyle?: HorizonStyleMetadata;
         origProjectedPts: Array<{ x: number; y: number }>;
         isClosedPolygon: boolean;
         vertexIndex: number;
@@ -393,6 +411,14 @@ export function MapDrawingModule({
               return {
                 ...rawObj,
                 coordinates: geomPreview.coordinates,
+                ...(geomPreview.controlPoints
+                  ? {
+                      horizonStyle: {
+                        ...rawObj.horizonStyle,
+                        controlPoints: geomPreview.controlPoints,
+                      },
+                    }
+                  : {}),
                 ...(anchor ? { lat: anchor.lat, lon: anchor.lon } : {}),
               };
             })()
@@ -467,7 +493,10 @@ export function MapDrawingModule({
           projectedPts.length >= 2
         ) {
           drawSketchyPolyline(ctx, projectedPts, obj.id, roughness, false);
-          if (style?.shapeType === 'arrow' && projectedPts.length >= 2) {
+          if (
+            (style?.shapeType === 'arrow' || style?.shapeType === 'curved_arrow') &&
+            projectedPts.length >= 2
+          ) {
             ctx.setLineDash([]);
             drawArrowHead(
               ctx,
@@ -578,10 +607,12 @@ export function MapDrawingModule({
               ctx.restore();
             }
           } else {
-            // Standard vector polygon / rectangle
-            const fillOp = style?.fillOpacity ?? 0.1;
+            // Standard vector polygon / rectangle / circle
+            const isFillActive = style?.fillEnabled !== false;
+            const fillOp = isFillActive ? (style?.fillOpacity ?? 0.12) : 0;
             if (fillOp > 0) {
               ctx.save();
+              ctx.fillStyle = style?.fillColor || color;
               ctx.globalAlpha = fillOp;
               ctx.beginPath();
               pts.forEach((p, idx) =>
@@ -637,24 +668,52 @@ export function MapDrawingModule({
             ctx.stroke();
             ctx.restore();
 
-            let vertexCount = projectedPts.length;
+            let vertices: BboxVertexHandle[] = [];
             if (
-              obj.geometryType === 'Polygon' &&
-              Array.isArray(obj.coordinates)
+              style?.shapeType === 'curved_arrow' &&
+              Array.isArray(style.controlPoints) &&
+              style.controlPoints.length === 4
             ) {
-              const ring = (obj.coordinates as number[][][])[0];
-              if (ring && isPolygonRingClosed(ring)) {
-                vertexCount = Math.max(0, ring.length - 1);
-              }
-            }
-            const editableIndices = getEditableVertexIndices(vertexCount);
-            const vertices: BboxVertexHandle[] = editableIndices
-              .filter((idx) => idx < projectedPts.length)
-              .map((idx) => ({
+              const cpPx = style.controlPoints.map(([lon, lat]) => {
+                const p = map.project([lon, lat]);
+                return { x: p.x, y: p.y };
+              });
+              ctx.save();
+              ctx.setLineDash([3, 3]);
+              ctx.strokeStyle = curBasemap === 'dark' ? '#67b8cc' : '#0e7490';
+              ctx.lineWidth = 1.25;
+              ctx.beginPath();
+              ctx.moveTo(cpPx[0].x, cpPx[0].y);
+              ctx.lineTo(cpPx[1].x, cpPx[1].y);
+              ctx.moveTo(cpPx[3].x, cpPx[3].y);
+              ctx.lineTo(cpPx[2].x, cpPx[2].y);
+              ctx.stroke();
+              ctx.restore();
+              vertices = cpPx.map((p, idx) => ({
                 index: idx,
-                x: projectedPts[idx].x,
-                y: projectedPts[idx].y,
+                x: p.x,
+                y: p.y,
               }));
+            } else {
+              let vertexCount = projectedPts.length;
+              if (
+                obj.geometryType === 'Polygon' &&
+                Array.isArray(obj.coordinates)
+              ) {
+                const ring = (obj.coordinates as number[][][])[0];
+                if (ring && isPolygonRingClosed(ring)) {
+                  vertexCount = Math.max(0, ring.length - 1);
+                }
+              }
+              const editableIndices = getEditableVertexIndices(vertexCount);
+              vertices = editableIndices
+                .filter((idx) => idx < projectedPts.length)
+                .map((idx) => ({
+                  index: idx,
+                  x: projectedPts[idx].x,
+                  y: projectedPts[idx].y,
+                }));
+            }
 
             nextBbox = {
               obj,
@@ -696,10 +755,50 @@ export function MapDrawingModule({
         const p = map.project([lon, lat]);
         return { x: p.x, y: p.y };
       });
-      drawSketchyPolyline(ctx, pts, 'active-preview', style.roughness, false);
-      if (tool === 'arrow') {
+      if (tool === 'curved_arrow') {
+        const [cp0, cp1, cp2, cp3] = fitCubicBezierControlPoints(pts);
+        const bezierPts: Array<{ x: number; y: number }> = [];
+        for (let s = 0; s <= 28; s++) {
+          bezierPts.push(evaluateCubicBezier(cp0, cp1, cp2, cp3, s / 28));
+        }
+        drawSketchyPolyline(ctx, bezierPts, 'active-preview', style.roughness, false);
         ctx.setLineDash([]);
-        drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], style.strokeWidth);
+        drawArrowHead(
+          ctx,
+          bezierPts[bezierPts.length - 2],
+          bezierPts[bezierPts.length - 1],
+          style.strokeWidth
+        );
+      } else {
+        drawSketchyPolyline(ctx, pts, 'active-preview', style.roughness, false);
+        if (tool === 'arrow') {
+          ctx.setLineDash([]);
+          drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], style.strokeWidth);
+        }
+      }
+    }
+
+    if (activeCircleCenterRef.current && activeCircleRadiusRef.current) {
+      const [lonC, latC] = activeCircleCenterRef.current;
+      const [lonR, latR] = activeCircleRadiusRef.current;
+      const pC = map.project([lonC, latC]);
+      const pR = map.project([lonR, latR]);
+      const radPx = Math.hypot(pR.x - pC.x, pR.y - pC.y);
+      if (radPx > 2) {
+        const isFill = style.fillEnabled !== false;
+        const fillOp = isFill ? (style.fillOpacity ?? 0.12) : 0;
+        if (fillOp > 0) {
+          ctx.save();
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.globalAlpha = fillOp;
+          ctx.beginPath();
+          ctx.arc(pC.x, pC.y, radPx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(pC.x, pC.y, radPx, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 
@@ -883,7 +982,8 @@ export function MapDrawingModule({
         origProjectedPts: Array<{ x: number; y: number }>,
         isClosedPolygon: boolean,
         resolvedGeometryType: 'LineString' | 'Polygon',
-        rect: DOMRect
+        rect: DOMRect,
+        isBezier: boolean
       ) => NonNullable<typeof activeTransformRef.current> | null,
       clientX: number,
       clientY: number
@@ -893,8 +993,16 @@ export function MapDrawingModule({
       let rawRing: number[][] = [];
       let isClosedPolygon = false;
       let resolvedGeometryType: 'LineString' | 'Polygon';
+      const isBezier = Boolean(
+        obj.horizonStyle?.shapeType === 'curved_arrow' &&
+          Array.isArray(obj.horizonStyle.controlPoints) &&
+          obj.horizonStyle.controlPoints.length === 4
+      );
 
-      if (obj.geometryType === 'LineString' && Array.isArray(obj.coordinates)) {
+      if (isBezier && obj.horizonStyle?.controlPoints) {
+        rawRing = obj.horizonStyle.controlPoints;
+        resolvedGeometryType = 'LineString';
+      } else if (obj.geometryType === 'LineString' && Array.isArray(obj.coordinates)) {
         rawRing = obj.coordinates as number[][];
         resolvedGeometryType = 'LineString';
       } else if (obj.geometryType === 'Polygon' && Array.isArray(obj.coordinates)) {
@@ -915,7 +1023,8 @@ export function MapDrawingModule({
         origProjectedPts,
         isClosedPolygon,
         resolvedGeometryType,
-        rect
+        rect,
+        isBezier
       );
       if (!session) return;
 
@@ -1014,7 +1123,7 @@ export function MapDrawingModule({
             if (i === idx) {
               return { x: p.x + dx, y: p.y + dy };
             }
-            if (active.origProjectedPts.length > 24) {
+            if (!active.isBezier && active.origProjectedPts.length > 24) {
               if (i > prevCtrl && i < idx && idx > prevCtrl) {
                 const w = (i - prevCtrl) / (idx - prevCtrl);
                 return { x: p.x + dx * w, y: p.y + dy * w };
@@ -1033,14 +1142,36 @@ export function MapDrawingModule({
         ) {
           active.moved = true;
         }
-        const nextCoords = unprojectPts(
-          nextPts,
-          active.geometryType,
-          active.isClosedPolygon
-        );
-        const previewObj = { id: active.objectId, coordinates: nextCoords };
-        geometryPreviewRef.current = previewObj;
-        setGeometryPreview(previewObj);
+
+        if (active.isBezier && nextPts.length === 4) {
+          const nextControlPoints = nextPts.map((p) => {
+            const ll = map.unproject([p.x, p.y]);
+            return [Number(ll.lng.toFixed(6)), Number(ll.lat.toFixed(6))] as [number, number];
+          });
+          const nextCoords = sampleCubicBezierCoordinates(
+            nextControlPoints[0],
+            nextControlPoints[1],
+            nextControlPoints[2],
+            nextControlPoints[3],
+            28
+          );
+          const previewObj = {
+            id: active.objectId,
+            coordinates: nextCoords,
+            controlPoints: nextControlPoints,
+          };
+          geometryPreviewRef.current = previewObj;
+          setGeometryPreview(previewObj);
+        } else {
+          const nextCoords = unprojectPts(
+            nextPts,
+            active.geometryType,
+            active.isClosedPolygon
+          );
+          const previewObj = { id: active.objectId, coordinates: nextCoords };
+          geometryPreviewRef.current = previewObj;
+          setGeometryPreview(previewObj);
+        }
       };
 
       const onWinUp = () => {
@@ -1054,7 +1185,13 @@ export function MapDrawingModule({
         geometryPreviewRef.current = null;
         setGeometryPreview(null);
         if (active?.moved && finalPrev && finalPrev.id === active.objectId) {
-          onUpdateFeatureGeometry?.(active.objectId, finalPrev.coordinates);
+          onUpdateFeatureGeometry?.(
+            active.objectId,
+            finalPrev.coordinates,
+            finalPrev.controlPoints
+              ? { ...active.origStyle, controlPoints: finalPrev.controlPoints }
+              : undefined
+          );
         }
       };
 
@@ -1073,7 +1210,7 @@ export function MapDrawingModule({
       const bbox = activeBboxOverlay;
       beginTransformSession(
         bbox.obj,
-        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect) => {
+        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect, isBezier) => {
           const anchorX = corner === 'nw' || corner === 'sw' ? bbox.maxX : bbox.minX;
           const anchorY = corner === 'nw' || corner === 'ne' ? bbox.maxY : bbox.minY;
           const movingX = corner === 'nw' || corner === 'sw' ? bbox.minX : bbox.maxX;
@@ -1082,6 +1219,8 @@ export function MapDrawingModule({
             mode: 'resize',
             objectId: bbox.obj.id,
             geometryType: resolvedGeometryType,
+            isBezier,
+            origStyle: bbox.obj.horizonStyle,
             corner,
             origProjectedPts,
             isClosedPolygon,
@@ -1109,7 +1248,7 @@ export function MapDrawingModule({
       const bbox = activeBboxOverlay;
       beginTransformSession(
         bbox.obj,
-        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect) => {
+        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect, isBezier) => {
           const centerX = (bbox.minX + bbox.maxX) / 2;
           const centerY = (bbox.minY + bbox.maxY) / 2;
           const px = e.clientX - rect.left;
@@ -1118,6 +1257,8 @@ export function MapDrawingModule({
             mode: 'rotate',
             objectId: bbox.obj.id,
             geometryType: resolvedGeometryType,
+            isBezier,
+            origStyle: bbox.obj.horizonStyle,
             origProjectedPts,
             isClosedPolygon,
             centerX,
@@ -1142,10 +1283,12 @@ export function MapDrawingModule({
       const controlIndices = bbox.vertices.map((v) => v.index);
       beginTransformSession(
         bbox.obj,
-        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect) => ({
+        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect, isBezier) => ({
           mode: 'vertex',
           objectId: bbox.obj.id,
           geometryType: resolvedGeometryType,
+          isBezier,
+          origStyle: bbox.obj.horizonStyle,
           origProjectedPts,
           isClosedPolygon,
           vertexIndex,
@@ -1241,6 +1384,7 @@ export function MapDrawingModule({
         strokeWidth: style.strokeWidth,
         lineDash: style.lineDash,
         roughness: style.roughness,
+        fillEnabled: style.fillEnabled,
         fillOpacity: style.fillOpacity,
         scaleMode: 'map_scaled',
         shapeType: 'polygon',
@@ -1329,7 +1473,7 @@ export function MapDrawingModule({
         return;
       }
 
-      // Vector stroke tools (freehand, line, arrow, rectangle, media_frame)
+      // Vector stroke tools (freehand, line, arrow, curved_arrow, rectangle, circle, media_frame)
       e.currentTarget.setPointerCapture(e.pointerId);
       isDrawingPointerRef.current = true;
       const pt: [number, number] = [
@@ -1340,10 +1484,20 @@ export function MapDrawingModule({
         activeRectStartRef.current = pt;
         activeRectEndRef.current = pt;
         activeStrokePtsRef.current = [];
+        activeCircleCenterRef.current = null;
+        activeCircleRadiusRef.current = null;
+      } else if (activeTool === 'circle') {
+        activeCircleCenterRef.current = pt;
+        activeCircleRadiusRef.current = pt;
+        activeStrokePtsRef.current = [];
+        activeRectStartRef.current = null;
+        activeRectEndRef.current = null;
       } else {
         activeStrokePtsRef.current = [pt];
         activeRectStartRef.current = null;
         activeRectEndRef.current = null;
+        activeCircleCenterRef.current = null;
+        activeCircleRadiusRef.current = null;
       }
       drawFrame();
     },
@@ -1399,7 +1553,7 @@ export function MapDrawingModule({
         Number(lngLat.lat.toFixed(6)),
       ];
 
-      if (activeTool === 'freehand') {
+      if (activeTool === 'freehand' || activeTool === 'curved_arrow') {
         const prev = activeStrokePtsRef.current;
         const last = prev[prev.length - 1];
         if (!last) {
@@ -1415,6 +1569,8 @@ export function MapDrawingModule({
         activeStrokePtsRef.current = [first, pt];
       } else if (activeTool === 'rectangle' || activeTool === 'media_frame') {
         activeRectEndRef.current = pt;
+      } else if (activeTool === 'circle') {
+        activeCircleRadiusRef.current = pt;
       }
       drawFrame();
     },
@@ -1449,6 +1605,45 @@ export function MapDrawingModule({
       }
 
       const style = draftStyleRef.current;
+
+      if (activeTool === 'circle') {
+        const center = activeCircleCenterRef.current;
+        const edge = activeCircleRadiusRef.current;
+        activeCircleCenterRef.current = null;
+        activeCircleRadiusRef.current = null;
+        drawFrame();
+        if (!center || !edge) return;
+        const pC = map.project(center);
+        const pE = map.project(edge);
+        if (Math.hypot(pE.x - pC.x, pE.y - pC.y) < 10) return;
+        const radiusM = Math.max(
+          5,
+          haversineDistanceM(center[1], center[0], edge[1], edge[0])
+        );
+        const ring = generateGeodeticCircle(center[0], center[1], radiusM, 36);
+        const elev = await sharedElevationProvider.getElevation(center[1], center[0]);
+        onCreateFeature({
+          name: t('drawing.defaultNames.circle'),
+          kind: 'landmark',
+          lat: center[1],
+          lon: center[0],
+          groundElevationM: elev.elevationM,
+          horizonFeatureType: 'vector_drawing',
+          geometryType: 'Polygon',
+          coordinates: [ring],
+          horizonStyle: {
+            color: style.color,
+            strokeWidth: style.strokeWidth,
+            lineDash: style.lineDash,
+            roughness: style.roughness,
+            fillEnabled: style.fillEnabled,
+            fillOpacity: style.fillOpacity,
+            scaleMode: 'map_scaled',
+            shapeType: 'circle',
+          },
+        });
+        return;
+      }
 
       if (activeTool === 'rectangle' || activeTool === 'media_frame') {
         const p1 = activeRectStartRef.current;
@@ -1492,6 +1687,7 @@ export function MapDrawingModule({
             strokeWidth: style.strokeWidth,
             lineDash: style.lineDash,
             roughness: isMedia ? 0 : style.roughness,
+            fillEnabled: isMedia ? true : style.fillEnabled,
             fillOpacity: isMedia ? 0.06 : style.fillOpacity,
             scaleMode: 'map_scaled',
             shapeType: 'rectangle',
@@ -1508,6 +1704,53 @@ export function MapDrawingModule({
       const startPx = map.project(pts[0]);
       const endPx = map.project(pts[pts.length - 1]);
       if (pts.length === 2 && Math.hypot(endPx.x - startPx.x, endPx.y - startPx.y) < 8) {
+        return;
+      }
+
+      if (activeTool === 'curved_arrow') {
+        const pxPts = pts.map(([lon, lat]) => {
+          const p = map.project([lon, lat]);
+          return { x: p.x, y: p.y };
+        });
+        const [cp0, cp1, cp2, cp3] = fitCubicBezierControlPoints(pxPts);
+        const geoControlPoints = [cp0, cp1, cp2, cp3].map((p) => {
+          const ll = map.unproject([p.x, p.y]);
+          return [Number(ll.lng.toFixed(6)), Number(ll.lat.toFixed(6))] as [
+            number,
+            number,
+          ];
+        });
+        const bezierCoords = sampleCubicBezierCoordinates(
+          geoControlPoints[0],
+          geoControlPoints[1],
+          geoControlPoints[2],
+          geoControlPoints[3],
+          28
+        );
+        const anchor = computeGeoAnchor('LineString', bezierCoords) ?? {
+          lat: geoControlPoints[0][1],
+          lon: geoControlPoints[0][0],
+        };
+        const elev = await sharedElevationProvider.getElevation(anchor.lat, anchor.lon);
+        onCreateFeature({
+          name: t('drawing.defaultNames.curved_arrow'),
+          kind: 'landmark',
+          lat: anchor.lat,
+          lon: anchor.lon,
+          groundElevationM: elev.elevationM,
+          horizonFeatureType: 'vector_drawing',
+          geometryType: 'LineString',
+          coordinates: bezierCoords,
+          horizonStyle: {
+            color: style.color,
+            strokeWidth: style.strokeWidth,
+            lineDash: style.lineDash,
+            roughness: style.roughness,
+            scaleMode: 'map_scaled',
+            shapeType: 'curved_arrow',
+            controlPoints: geoControlPoints,
+          },
+        });
         return;
       }
 
@@ -1557,7 +1800,9 @@ export function MapDrawingModule({
       { id: 'freehand', icon: PenTool, labelKey: 'drawing.tools.freehand' },
       { id: 'line', icon: Minus, labelKey: 'drawing.tools.line' },
       { id: 'arrow', icon: ArrowUpRight, labelKey: 'drawing.tools.arrow' },
+      { id: 'curved_arrow', icon: Spline, labelKey: 'drawing.tools.curved_arrow' },
       { id: 'rectangle', icon: Square, labelKey: 'drawing.tools.rectangle' },
+      { id: 'circle', icon: Circle, labelKey: 'drawing.tools.circle' },
       { id: 'polygon', icon: Hexagon, labelKey: 'drawing.tools.polygon' },
       { id: 'media_frame', icon: Frame, labelKey: 'drawing.tools.media_frame' },
     ],

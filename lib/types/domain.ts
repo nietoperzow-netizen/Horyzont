@@ -109,7 +109,14 @@ export type HorizonGeometryType = 'Point' | 'LineString' | 'Polygon';
 
 export type HorizonScaleMode = 'fixed_screen' | 'map_scaled';
 
-export type VectorShapeType = 'freehand' | 'line' | 'arrow' | 'rectangle' | 'polygon';
+export type VectorShapeType =
+  | 'freehand'
+  | 'line'
+  | 'arrow'
+  | 'curved_arrow'
+  | 'rectangle'
+  | 'circle'
+  | 'polygon';
 
 export type TextSizePreset = 'sm' | 'md' | 'lg';
 
@@ -121,6 +128,7 @@ export interface HorizonStyleMetadata {
   lineDash?: 'solid' | 'dashed' | 'dotted';
   fillColor?: string;
   fillOpacity?: number;
+  fillEnabled?: boolean;
   roughness?: number;
   scaleMode?: HorizonScaleMode;
   sizePx?: number;
@@ -130,6 +138,7 @@ export interface HorizonStyleMetadata {
   textSize?: TextSizePreset;
   textHalo?: boolean;
   shapeType?: VectorShapeType;
+  controlPoints?: number[][];
 }
 
 export interface OperatorProfile {
