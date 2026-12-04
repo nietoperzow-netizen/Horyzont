@@ -578,6 +578,10 @@
     "selectedReadonlyHint": "Open a draft edit session for this layer to edit name, notes, or media links.",
     "mediaAttachmentsTitle": "Linked photos & videos (media/)",
     "pickMediaFilesBtn": "Add files",
-    "mediaFilePlaceholder": "Filename in media/ (e.g. recon_01.jpg)"
+    "mediaFilePlaceholder": "Filename in media/ (e.g. recon_01.jpg)",
+    "symbolTypeLabel": "Symbol type",
+    "rotateHandleAria": "Rotate drawing",
+    "resizeHandleAria": "Resize drawing",
+    "vertexHandleAria": "Move control point"
   }
 }

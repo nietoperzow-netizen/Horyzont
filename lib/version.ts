@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.12.2';
+export const APP_VERSION = '0.13.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.13.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Rozbudowano edycję obiektów na warstwach: w inspektorze dodano zmianę koloru elementów oraz rodzaju symbolu z biblioteki (dla point_symbol). Naprawiono i ożywiono Bounding Box dla rysunków wektorowych i ramek mediów (prawdziwe uchwyty DOM ze zmianą kursora do skalowania narożnego i obrotu), dodano interaktywną edycję punktów kontrolnych (wierzchołków) kształtów, przyczepioną etykietę nazwy obiektu w prawym górnym rogu ramki (+5 px) z przyciskiem kosza do usuwania oraz uszczelniono usuwanie obiektów w obrębie sesji edycji i uprawnień warstwy.',
+    summaryEn:
+      'Expanded layer object editing: added color swatches and symbol-type switching from the symbol library inside the Selected Feature Inspector (for point_symbol). Upgraded Bounding Box for vector drawings and media frames with real interactive DOM handles, cursor feedback, corner resizing, and rotation; added live vertex control-point editing, a top-right (+5px) attached name badge with quick trash delete button, and permission-safe draft-session deletion.',
+  },
   {
     version: '0.12.2',
     date: '2026-12-04',

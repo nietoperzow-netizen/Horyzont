@@ -578,6 +578,10 @@
     "selectedReadonlyHint": "Aby edytować nazwę, opis lub multimedia elementu, otwórz sesję edycji warstwy.",
     "mediaAttachmentsTitle": "Powiązane zdjęcia i wideo (media/)",
     "pickMediaFilesBtn": "Dodaj pliki",
-    "mediaFilePlaceholder": "Nazwa pliku w media/ (np. zwiad_01.jpg)"
+    "mediaFilePlaceholder": "Nazwa pliku w media/ (np. zwiad_01.jpg)",
+    "symbolTypeLabel": "Rodzaj symbolu",
+    "rotateHandleAria": "Obróć rysunek",
+    "resizeHandleAria": "Zmień rozmiar rysunku",
+    "vertexHandleAria": "Przesuń punkt kontrolny"
   }
 }

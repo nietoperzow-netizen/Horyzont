@@ -11,8 +11,10 @@ import {
   MousePointer2,
   PenTool,
   Redo2,
+  RotateCw,
   Shapes,
   Square,
+  Trash2,
   Type,
   Undo2,
   X,
@@ -82,6 +84,7 @@ interface MapDrawingModuleProps {
     nextCoords: number[][] | number[][][],
     nextStyle?: HorizonStyleMetadata
   ) => void;
+  onDeleteFeature?: (objectId: string) => void;
   onRequestTextAnchor: (anchor: TextAnchorTarget) => void;
   onRequestSymbolPicker: (target: TextAnchorTarget) => void;
   onRequestContextMenu?: (target: TextAnchorTarget) => void;
@@ -93,6 +96,53 @@ interface ProjectedOverlayItem {
   y: number;
   scaleMult: number;
   color: string;
+}
+
+type ResizeCorner = 'nw' | 'ne' | 'se' | 'sw';
+
+interface BboxVertexHandle {
+  index: number;
+  x: number;
+  y: number;
+}
+
+interface ActiveBboxOverlayState {
+  obj: MapObject;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  boxLeft: number;
+  boxRight: number;
+  boxTop: number;
+  boxBottom: number;
+  vertices: BboxVertexHandle[];
+  containerWidth: number;
+  containerHeight: number;
+}
+
+function isPolygonRingClosed(ring: number[][]): boolean {
+  if (ring.length < 3) return false;
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  return Math.abs(first[0] - last[0]) < 1e-7 && Math.abs(first[1] - last[1]) < 1e-7;
+}
+
+function getEditableVertexIndices(count: number): number[] {
+  if (count <= 0) return [];
+  if (count <= 24) {
+    return Array.from({ length: count }, (_, i) => i);
+  }
+  const indices: number[] = [0];
+  const segments = 11;
+  for (let i = 1; i < segments; i++) {
+    const idx = Math.round((i / segments) * (count - 1));
+    if (idx > indices[indices.length - 1] && idx < count - 1) {
+      indices.push(idx);
+    }
+  }
+  indices.push(count - 1);
+  return indices;
 }
 
 function drawSketchyPolyline(
@@ -176,6 +226,8 @@ export function MapDrawingModule({
   onSelectObject,
   onCreateFeature,
   onTranslateObject,
+  onUpdateFeatureGeometry,
+  onDeleteFeature,
   onRequestTextAnchor,
   onRequestSymbolPicker,
   onRequestContextMenu,
@@ -191,6 +243,12 @@ export function MapDrawingModule({
     dLat: number;
     dLon: number;
   } | null>(null);
+  const [geometryPreview, setGeometryPreview] = useState<{
+    id: string;
+    coordinates: number[][] | number[][][];
+  } | null>(null);
+  const [activeBboxOverlay, setActiveBboxOverlay] =
+    useState<ActiveBboxOverlayState | null>(null);
 
   const activeStrokePtsRef = useRef<Array<[number, number]>>([]);
   const activeRectStartRef = useRef<[number, number] | null>(null);
@@ -202,6 +260,47 @@ export function MapDrawingModule({
     startLon: number;
     moved: boolean;
   } | null>(null);
+  const activeTransformRef = useRef<
+    | {
+        mode: 'resize';
+        objectId: string;
+        geometryType: HorizonGeometryType;
+        corner: ResizeCorner;
+        origProjectedPts: Array<{ x: number; y: number }>;
+        isClosedPolygon: boolean;
+        anchorX: number;
+        anchorY: number;
+        origSpanX: number;
+        origSpanY: number;
+        startPointerX: number;
+        startPointerY: number;
+        moved: boolean;
+      }
+    | {
+        mode: 'rotate';
+        objectId: string;
+        geometryType: HorizonGeometryType;
+        origProjectedPts: Array<{ x: number; y: number }>;
+        isClosedPolygon: boolean;
+        centerX: number;
+        centerY: number;
+        startAngle: number;
+        moved: boolean;
+      }
+    | {
+        mode: 'vertex';
+        objectId: string;
+        geometryType: HorizonGeometryType;
+        origProjectedPts: Array<{ x: number; y: number }>;
+        isClosedPolygon: boolean;
+        vertexIndex: number;
+        controlIndices: number[];
+        startPointerX: number;
+        startPointerY: number;
+        moved: boolean;
+      }
+    | null
+  >(null);
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const objectsRef = useRef(objects);
@@ -209,8 +308,10 @@ export function MapDrawingModule({
   const selectedObjectIdRef = useRef(selectedObjectId);
   const draftStyleRef = useRef(draftStyle);
   const activeToolRef = useRef(activeTool);
+  const suppressInteractionsRef = useRef(suppressInteractions);
   const polygonDraftPtsRef = useRef(polygonDraftPts);
   const dragTranslatePreviewRef = useRef(dragTranslatePreview);
+  const geometryPreviewRef = useRef(geometryPreview);
 
   useEffect(() => {
     objectsRef.current = objects;
@@ -218,16 +319,20 @@ export function MapDrawingModule({
     selectedObjectIdRef.current = selectedObjectId;
     draftStyleRef.current = draftStyle;
     activeToolRef.current = activeTool;
+    suppressInteractionsRef.current = suppressInteractions;
     polygonDraftPtsRef.current = polygonDraftPts;
     dragTranslatePreviewRef.current = dragTranslatePreview;
+    geometryPreviewRef.current = geometryPreview;
   }, [
     objects,
     basemapMode,
     selectedObjectId,
     draftStyle,
     activeTool,
+    suppressInteractions,
     polygonDraftPts,
     dragTranslatePreview,
+    geometryPreview,
   ]);
 
   const polygonSessionActiveRef = useRef(false);
@@ -262,21 +367,35 @@ export function MapDrawingModule({
     const curBasemap = basemapModeRef.current;
     const curSelectedId = selectedObjectIdRef.current;
     const previewDelta = dragTranslatePreviewRef.current;
+    const geomPreview = geometryPreviewRef.current;
 
     const nextProjected: ProjectedOverlayItem[] = [];
+    let nextBbox: ActiveBboxOverlayState | null = null;
 
     for (const rawObj of objectsRef.current) {
-      const obj =
-        previewDelta && previewDelta.id === rawObj.id
-          ? {
-              ...rawObj,
-              ...translateObjectCoordinates(
-                rawObj,
-                previewDelta.dLat,
-                previewDelta.dLon
-              ),
-            }
+      let obj =
+        geomPreview && geomPreview.id === rawObj.id
+          ? (() => {
+              const anchor = rawObj.geometryType
+                ? computeGeoAnchor(
+                    rawObj.geometryType,
+                    geomPreview.coordinates
+                  )
+                : null;
+              return {
+                ...rawObj,
+                coordinates: geomPreview.coordinates,
+                ...(anchor ? { lat: anchor.lat, lon: anchor.lon } : {}),
+              };
+            })()
           : rawObj;
+
+      if (previewDelta && previewDelta.id === obj.id) {
+        obj = {
+          ...obj,
+          ...translateObjectCoordinates(obj, previewDelta.dLat, previewDelta.dLon),
+        };
+      }
 
       const fType = obj.horizonFeatureType;
       if (!fType || fType === 'map_object') continue;
@@ -384,24 +503,26 @@ export function MapDrawingModule({
               ctx.restore();
             }
 
-            // Compact frame caption badge inside top-left of frame
-            const minX = Math.min(...pts.map((p) => p.x));
-            const minY = Math.min(...pts.map((p) => p.y));
-            const attCount = obj.attachments?.length ?? 0;
-            const label = attCount > 0 ? `${obj.name} · ${attCount}` : obj.name;
-            ctx.font = '500 10px "JetBrains Mono", monospace';
-            const textW = Math.min(180, ctx.measureText(label).width + 10);
-            ctx.save();
-            ctx.setLineDash([]);
-            ctx.fillStyle = curBasemap === 'dark' ? '#121212' : '#ffffff';
-            ctx.globalAlpha = 0.9;
-            ctx.fillRect(minX, Math.max(4, minY - 18), textW, 16);
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(minX, Math.max(4, minY - 18), textW, 16);
-            ctx.fillStyle = curBasemap === 'dark' ? '#f2f2f2' : '#171717';
-            ctx.fillText(label, minX + 5, Math.max(4, minY - 18) + 11.5, textW - 8);
-            ctx.restore();
+            // Compact frame caption badge inside top-left of frame (hidden when bbox badge is active)
+            if (!(isSelected && editingLayerId === obj.layerId && activeToolRef.current === 'select')) {
+              const minX = Math.min(...pts.map((p) => p.x));
+              const minY = Math.min(...pts.map((p) => p.y));
+              const attCount = obj.attachments?.length ?? 0;
+              const label = attCount > 0 ? `${obj.name} · ${attCount}` : obj.name;
+              ctx.font = '500 10px "JetBrains Mono", monospace';
+              const textW = Math.min(180, ctx.measureText(label).width + 10);
+              ctx.save();
+              ctx.setLineDash([]);
+              ctx.fillStyle = curBasemap === 'dark' ? '#121212' : '#ffffff';
+              ctx.globalAlpha = 0.9;
+              ctx.fillRect(minX, Math.max(4, minY - 18), textW, 16);
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 1;
+              ctx.strokeRect(minX, Math.max(4, minY - 18), textW, 16);
+              ctx.fillStyle = curBasemap === 'dark' ? '#f2f2f2' : '#171717';
+              ctx.fillText(label, minX + 5, Math.max(4, minY - 18) + 11.5, textW - 8);
+              ctx.restore();
+            }
           } else {
             // Standard vector polygon / rectangle
             const fillOp = style?.fillOpacity ?? 0.1;
@@ -420,16 +541,13 @@ export function MapDrawingModule({
           }
         }
 
-        if (isSelected && editingLayerId) {
-          const anchorPt = map.project([obj.lon, obj.lat]);
-          ctx.setLineDash([3, 3]);
-          ctx.strokeStyle = curBasemap === 'dark' ? '#67b8cc' : '#0e7490';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(anchorPt.x, anchorPt.y, 10, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Bounding Box with resize & rotation handles for vector drawings and media frames
+        if (
+          isSelected &&
+          editingLayerId &&
+          obj.layerId === editingLayerId &&
+          activeToolRef.current === 'select' &&
+          !suppressInteractionsRef.current
+        ) {
           let minX = Infinity,
             maxX = -Infinity,
             minY = Infinity,
@@ -441,52 +559,63 @@ export function MapDrawingModule({
             if (p.y > maxY) maxY = p.y;
           }
           if (minX !== Infinity) {
+            const pad = 10;
+            const boxLeft = minX - pad;
+            const boxRight = maxX + pad;
+            const boxTop = minY - pad;
+            const boxBottom = maxY + pad;
+            const centerX = (boxLeft + boxRight) / 2;
+
             ctx.save();
             ctx.setLineDash([4, 4]);
             ctx.strokeStyle = curBasemap === 'dark' ? '#67b8cc' : '#0e7490';
             ctx.lineWidth = 1.25;
-            ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
-
-            const handleSize = 8;
+            ctx.strokeRect(
+              boxLeft,
+              boxTop,
+              boxRight - boxLeft,
+              boxBottom - boxTop
+            );
             ctx.setLineDash([]);
-            ctx.fillStyle = curBasemap === 'dark' ? '#ededed' : '#171717';
-            ctx.fillRect(
-              minX - 6 - handleSize / 2,
-              minY - 6 - handleSize / 2,
-              handleSize,
-              handleSize
-            );
-            ctx.fillRect(
-              maxX + 6 - handleSize / 2,
-              minY - 6 - handleSize / 2,
-              handleSize,
-              handleSize
-            );
-            ctx.fillRect(
-              maxX + 6 - handleSize / 2,
-              maxY + 6 - handleSize / 2,
-              handleSize,
-              handleSize
-            );
-            ctx.fillRect(
-              minX - 6 - handleSize / 2,
-              maxY + 6 - handleSize / 2,
-              handleSize,
-              handleSize
-            );
-
-            const centerX = (minX + maxX) / 2;
-            const topY = minY - 6;
             ctx.beginPath();
-            ctx.moveTo(centerX, topY);
-            ctx.lineTo(centerX, topY - 20);
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(centerX, topY - 20, 5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(centerX, boxTop);
+            ctx.lineTo(centerX, boxTop - 22);
             ctx.stroke();
             ctx.restore();
+
+            let vertexCount = projectedPts.length;
+            if (
+              obj.geometryType === 'Polygon' &&
+              Array.isArray(obj.coordinates)
+            ) {
+              const ring = (obj.coordinates as number[][][])[0];
+              if (ring && isPolygonRingClosed(ring)) {
+                vertexCount = Math.max(0, ring.length - 1);
+              }
+            }
+            const editableIndices = getEditableVertexIndices(vertexCount);
+            const vertices: BboxVertexHandle[] = editableIndices
+              .filter((idx) => idx < projectedPts.length)
+              .map((idx) => ({
+                index: idx,
+                x: projectedPts[idx].x,
+                y: projectedPts[idx].y,
+              }));
+
+            nextBbox = {
+              obj,
+              minX,
+              maxX,
+              minY,
+              maxY,
+              boxLeft,
+              boxRight,
+              boxTop,
+              boxBottom,
+              vertices,
+              containerWidth: width,
+              containerHeight: height,
+            };
           }
         }
         ctx.restore();
@@ -576,12 +705,23 @@ export function MapDrawingModule({
     ctx.restore();
 
     setProjectedItems(nextProjected);
+    setActiveBboxOverlay(nextBbox);
   }, [map, mapLoaded, editingLayerId]);
 
   // Redraw when data, style, or map camera changes
   useEffect(() => {
     drawFrame();
-  }, [drawFrame, objects, basemapMode, selectedObjectId, polygonDraftPts, dragTranslatePreview]);
+  }, [
+    drawFrame,
+    objects,
+    basemapMode,
+    selectedObjectId,
+    activeTool,
+    suppressInteractions,
+    polygonDraftPts,
+    dragTranslatePreview,
+    geometryPreview,
+  ]);
 
   useEffect(() => {
     if (!map || !mapLoaded) return;
@@ -680,6 +820,291 @@ export function MapDrawingModule({
       map.dragPan.enable();
     };
   }, [map, activeTool, suppressInteractions]);
+
+  const beginTransformSession = useCallback(
+    (
+      obj: MapObject,
+      buildSession: (
+        origProjectedPts: Array<{ x: number; y: number }>,
+        isClosedPolygon: boolean,
+        resolvedGeometryType: 'LineString' | 'Polygon',
+        rect: DOMRect
+      ) => NonNullable<typeof activeTransformRef.current> | null,
+      clientX: number,
+      clientY: number
+    ) => {
+      if (!map || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      let rawRing: number[][] = [];
+      let isClosedPolygon = false;
+      let resolvedGeometryType: 'LineString' | 'Polygon';
+
+      if (obj.geometryType === 'LineString' && Array.isArray(obj.coordinates)) {
+        rawRing = obj.coordinates as number[][];
+        resolvedGeometryType = 'LineString';
+      } else if (obj.geometryType === 'Polygon' && Array.isArray(obj.coordinates)) {
+        const ring = (obj.coordinates as number[][][])[0];
+        if (!ring || ring.length < 3) return;
+        isClosedPolygon = isPolygonRingClosed(ring);
+        rawRing = isClosedPolygon ? ring.slice(0, ring.length - 1) : ring;
+        resolvedGeometryType = 'Polygon';
+      } else {
+        return;
+      }
+
+      const origProjectedPts = rawRing.map(([lon, lat]) => {
+        const p = map.project([lon, lat]);
+        return { x: p.x, y: p.y };
+      });
+      const session = buildSession(
+        origProjectedPts,
+        isClosedPolygon,
+        resolvedGeometryType,
+        rect
+      );
+      if (!session) return;
+
+      activeTransformRef.current = session;
+      map.dragPan.disable();
+
+      const unprojectPts = (
+        pts: Array<{ x: number; y: number }>,
+        gType: HorizonGeometryType,
+        closed: boolean
+      ): number[][] | number[][][] => {
+        const geoPts = pts.map((p) => {
+          const ll = map.unproject([p.x, p.y]);
+          return [Number(ll.lng.toFixed(6)), Number(ll.lat.toFixed(6))];
+        });
+        if (gType === 'Polygon') {
+          const ring = closed && geoPts.length > 0 ? [...geoPts, [...geoPts[0]]] : geoPts;
+          return [ring];
+        }
+        return geoPts;
+      };
+
+      const onWinMove = (mv: PointerEvent) => {
+        const active = activeTransformRef.current;
+        if (!active) return;
+        const curX = mv.clientX - rect.left;
+        const curY = mv.clientY - rect.top;
+        let nextPts: Array<{ x: number; y: number }> = active.origProjectedPts;
+
+        if (active.mode === 'resize') {
+          const dx = curX - active.startPointerX;
+          const dy = curY - active.startPointerY;
+          let scaleX = 1;
+          let scaleY = 1;
+
+          if (Math.abs(active.origSpanX) >= 2) {
+            const signX = active.origSpanX >= 0 ? 1 : -1;
+            const targetSpanX = active.origSpanX + dx;
+            const clampedSpanX =
+              signX * targetSpanX >= 6 ? targetSpanX : signX * 6;
+            scaleX = clampedSpanX / active.origSpanX;
+          }
+          if (Math.abs(active.origSpanY) >= 2) {
+            const signY = active.origSpanY >= 0 ? 1 : -1;
+            const targetSpanY = active.origSpanY + dy;
+            const clampedSpanY =
+              signY * targetSpanY >= 6 ? targetSpanY : signY * 6;
+            scaleY = clampedSpanY / active.origSpanY;
+          }
+          if (mv.shiftKey && Math.abs(active.origSpanX) >= 2 && Math.abs(active.origSpanY) >= 2) {
+            const uniform = Math.max(Math.abs(scaleX), Math.abs(scaleY));
+            scaleX = (scaleX >= 0 ? 1 : -1) * uniform;
+            scaleY = (scaleY >= 0 ? 1 : -1) * uniform;
+          }
+
+          nextPts = active.origProjectedPts.map((p) => ({
+            x:
+              Math.abs(active.origSpanX) < 2
+                ? p.x
+                : active.anchorX + (p.x - active.anchorX) * scaleX,
+            y:
+              Math.abs(active.origSpanY) < 2
+                ? p.y
+                : active.anchorY + (p.y - active.anchorY) * scaleY,
+          }));
+        } else if (active.mode === 'rotate') {
+          const curAngle = Math.atan2(curY - active.centerY, curX - active.centerX);
+          let delta = curAngle - active.startAngle;
+          if (mv.shiftKey) {
+            const step = Math.PI / 12; // 15-deg snap
+            delta = Math.round(delta / step) * step;
+          }
+          const cos = Math.cos(delta);
+          const sin = Math.sin(delta);
+          nextPts = active.origProjectedPts.map((p) => {
+            const rx = p.x - active.centerX;
+            const ry = p.y - active.centerY;
+            return {
+              x: active.centerX + rx * cos - ry * sin,
+              y: active.centerY + rx * sin + ry * cos,
+            };
+          });
+        } else if (active.mode === 'vertex') {
+          const dx = curX - active.startPointerX;
+          const dy = curY - active.startPointerY;
+          const idx = active.vertexIndex;
+          const ctrl = active.controlIndices;
+          const posInCtrl = ctrl.indexOf(idx);
+          const prevCtrl = posInCtrl > 0 ? ctrl[posInCtrl - 1] : idx;
+          const nextCtrl =
+            posInCtrl >= 0 && posInCtrl < ctrl.length - 1
+              ? ctrl[posInCtrl + 1]
+              : idx;
+
+          nextPts = active.origProjectedPts.map((p, i) => {
+            if (i === idx) {
+              return { x: p.x + dx, y: p.y + dy };
+            }
+            if (active.origProjectedPts.length > 24) {
+              if (i > prevCtrl && i < idx && idx > prevCtrl) {
+                const w = (i - prevCtrl) / (idx - prevCtrl);
+                return { x: p.x + dx * w, y: p.y + dy * w };
+              }
+              if (i > idx && i < nextCtrl && nextCtrl > idx) {
+                const w = (nextCtrl - i) / (nextCtrl - idx);
+                return { x: p.x + dx * w, y: p.y + dy * w };
+              }
+            }
+            return p;
+          });
+        }
+
+        if (
+          Math.hypot(curX - clientX + rect.left, curY - clientY + rect.top) >= 1.5
+        ) {
+          active.moved = true;
+        }
+        const nextCoords = unprojectPts(
+          nextPts,
+          active.geometryType,
+          active.isClosedPolygon
+        );
+        const previewObj = { id: active.objectId, coordinates: nextCoords };
+        geometryPreviewRef.current = previewObj;
+        setGeometryPreview(previewObj);
+      };
+
+      const onWinUp = () => {
+        window.removeEventListener('pointermove', onWinMove);
+        window.removeEventListener('pointerup', onWinUp);
+        window.removeEventListener('pointercancel', onWinUp);
+        map.dragPan.enable();
+        const active = activeTransformRef.current;
+        activeTransformRef.current = null;
+        const finalPrev = geometryPreviewRef.current;
+        geometryPreviewRef.current = null;
+        setGeometryPreview(null);
+        if (active?.moved && finalPrev && finalPrev.id === active.objectId) {
+          onUpdateFeatureGeometry?.(active.objectId, finalPrev.coordinates);
+        }
+      };
+
+      window.addEventListener('pointermove', onWinMove);
+      window.addEventListener('pointerup', onWinUp);
+      window.addEventListener('pointercancel', onWinUp);
+    },
+    [map, onUpdateFeatureGeometry]
+  );
+
+  const handleResizeHandlePointerDown = useCallback(
+    (corner: ResizeCorner) => (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!activeBboxOverlay || e.button === 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const bbox = activeBboxOverlay;
+      beginTransformSession(
+        bbox.obj,
+        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect) => {
+          const anchorX = corner === 'nw' || corner === 'sw' ? bbox.maxX : bbox.minX;
+          const anchorY = corner === 'nw' || corner === 'ne' ? bbox.maxY : bbox.minY;
+          const movingX = corner === 'nw' || corner === 'sw' ? bbox.minX : bbox.maxX;
+          const movingY = corner === 'nw' || corner === 'ne' ? bbox.minY : bbox.maxY;
+          return {
+            mode: 'resize',
+            objectId: bbox.obj.id,
+            geometryType: resolvedGeometryType,
+            corner,
+            origProjectedPts,
+            isClosedPolygon,
+            anchorX,
+            anchorY,
+            origSpanX: movingX - anchorX,
+            origSpanY: movingY - anchorY,
+            startPointerX: e.clientX - rect.left,
+            startPointerY: e.clientY - rect.top,
+            moved: false,
+          };
+        },
+        e.clientX,
+        e.clientY
+      );
+    },
+    [activeBboxOverlay, beginTransformSession]
+  );
+
+  const handleRotateHandlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!activeBboxOverlay || e.button === 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const bbox = activeBboxOverlay;
+      beginTransformSession(
+        bbox.obj,
+        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect) => {
+          const centerX = (bbox.minX + bbox.maxX) / 2;
+          const centerY = (bbox.minY + bbox.maxY) / 2;
+          const px = e.clientX - rect.left;
+          const py = e.clientY - rect.top;
+          return {
+            mode: 'rotate',
+            objectId: bbox.obj.id,
+            geometryType: resolvedGeometryType,
+            origProjectedPts,
+            isClosedPolygon,
+            centerX,
+            centerY,
+            startAngle: Math.atan2(py - centerY, px - centerX),
+            moved: false,
+          };
+        },
+        e.clientX,
+        e.clientY
+      );
+    },
+    [activeBboxOverlay, beginTransformSession]
+  );
+
+  const handleVertexPointerDown = useCallback(
+    (vertexIndex: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!activeBboxOverlay || e.button === 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const bbox = activeBboxOverlay;
+      const controlIndices = bbox.vertices.map((v) => v.index);
+      beginTransformSession(
+        bbox.obj,
+        (origProjectedPts, isClosedPolygon, resolvedGeometryType, rect) => ({
+          mode: 'vertex',
+          objectId: bbox.obj.id,
+          geometryType: resolvedGeometryType,
+          origProjectedPts,
+          isClosedPolygon,
+          vertexIndex,
+          controlIndices,
+          startPointerX: e.clientX - rect.left,
+          startPointerY: e.clientY - rect.top,
+          moved: false,
+        }),
+        e.clientX,
+        e.clientY
+      );
+    },
+    [activeBboxOverlay, beginTransformSession]
+  );
 
   const finishPolygon = useCallback(async () => {
     const pts = polygonDraftPtsRef.current;
@@ -1195,6 +1620,143 @@ export function MapDrawingModule({
           return null;
         })}
       </div>
+
+      {/* Interactive Bounding Box Handles, Vertex Control Points & Attached Name/Delete Badge */}
+      {activeBboxOverlay &&
+        editingLayerId === activeBboxOverlay.obj.layerId &&
+        activeTool === 'select' &&
+        !suppressInteractions && (
+          <div className="absolute inset-0 pointer-events-none z-[14]">
+            {/* Editable Vertex Control Points */}
+            {activeBboxOverlay.vertices.map((vertex) => (
+              <button
+                key={`v-${vertex.index}`}
+                type="button"
+                title={t('drawing.vertexHandleAria')}
+                aria-label={t('drawing.vertexHandleAria')}
+                onPointerDown={handleVertexPointerDown(vertex.index)}
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                style={{ left: `${vertex.x}px`, top: `${vertex.y}px` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-9 h-9 md:w-6 md:h-6 flex items-center justify-center pointer-events-auto cursor-grab active:cursor-grabbing touch-none bg-transparent focus:outline-none"
+              >
+                <span className="w-2.5 h-2.5 rounded-full border-2 border-[var(--accent-cyan)] bg-[var(--surface-elevated)] shadow-xs block transition-transform hover:scale-125" />
+              </button>
+            ))}
+
+            {/* 4 Corner Resize Handles */}
+            {(
+              [
+                {
+                  corner: 'nw' as ResizeCorner,
+                  x: activeBboxOverlay.boxLeft,
+                  y: activeBboxOverlay.boxTop,
+                  cursor: 'cursor-nwse-resize',
+                },
+                {
+                  corner: 'ne' as ResizeCorner,
+                  x: activeBboxOverlay.boxRight,
+                  y: activeBboxOverlay.boxTop,
+                  cursor: 'cursor-nesw-resize',
+                },
+                {
+                  corner: 'se' as ResizeCorner,
+                  x: activeBboxOverlay.boxRight,
+                  y: activeBboxOverlay.boxBottom,
+                  cursor: 'cursor-nwse-resize',
+                },
+                {
+                  corner: 'sw' as ResizeCorner,
+                  x: activeBboxOverlay.boxLeft,
+                  y: activeBboxOverlay.boxBottom,
+                  cursor: 'cursor-nesw-resize',
+                },
+              ] as const
+            ).map((h) => (
+              <button
+                key={h.corner}
+                type="button"
+                title={t('drawing.resizeHandleAria')}
+                aria-label={t('drawing.resizeHandleAria')}
+                onPointerDown={handleResizeHandlePointerDown(h.corner)}
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                style={{ left: `${h.x}px`, top: `${h.y}px` }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 md:w-7 md:h-7 flex items-center justify-center pointer-events-auto touch-none bg-transparent ${h.cursor} focus:outline-none`}
+              >
+                <span className="w-3 h-3 rounded-[2px] border-2 border-[var(--accent-cyan)] bg-[var(--surface-elevated)] shadow-sm block" />
+              </button>
+            ))}
+
+            {/* Top-Center Rotation Handle */}
+            <button
+              type="button"
+              title={t('drawing.rotateHandleAria')}
+              aria-label={t('drawing.rotateHandleAria')}
+              onPointerDown={handleRotateHandlePointerDown}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              style={{
+                left: `${(activeBboxOverlay.boxLeft + activeBboxOverlay.boxRight) / 2}px`,
+                top: `${activeBboxOverlay.boxTop - 22}px`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 md:w-7 md:h-7 flex items-center justify-center pointer-events-auto touch-none cursor-grab active:cursor-grabbing bg-transparent focus:outline-none"
+            >
+              <span className="w-5 h-5 rounded-full border border-[var(--accent-cyan)] bg-[var(--surface-elevated)] text-[var(--accent-cyan)] flex items-center justify-center shadow-sm">
+                <RotateCw className="w-3 h-3" />
+              </span>
+            </button>
+
+            {/* Top-Right Attached Name Badge (5px offset) + Delete Trash Button */}
+            {(() => {
+              const obj = activeBboxOverlay.obj;
+              const attCount = obj.attachments?.length ?? 0;
+              const displayLabel =
+                obj.horizonFeatureType === 'media_frame' && attCount > 0
+                  ? `${obj.name || t('drawing.selectedFeatureTitle')} · ${attCount}`
+                  : obj.name || t('drawing.selectedFeatureTitle');
+              const clampedLeft = Math.max(
+                8,
+                Math.min(
+                  activeBboxOverlay.boxRight + 5,
+                  Math.max(8, activeBboxOverlay.containerWidth - 190)
+                )
+              );
+              const clampedTop = Math.max(
+                8,
+                Math.min(
+                  activeBboxOverlay.boxTop - 2,
+                  Math.max(8, activeBboxOverlay.containerHeight - 40)
+                )
+              );
+              return (
+                <div
+                  style={{ left: `${clampedLeft}px`, top: `${clampedTop}px` }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className="absolute z-[15] flex items-center gap-1 pointer-events-auto"
+                >
+                  <span className="h-[24px] md:h-[22px] px-2 rounded-[6px] border border-[var(--accent-cyan)] bg-[var(--surface-elevated)]/95 text-[var(--text-primary)] font-[family-name:var(--font-display)] font-semibold text-[11px] leading-none flex items-center shadow-sm max-w-[140px] truncate select-none">
+                    {displayLabel}
+                  </span>
+                  <button
+                    type="button"
+                    title={t('contextMenu.deleteObject')}
+                    aria-label={t('contextMenu.deleteObject')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteFeature?.(obj.id);
+                    }}
+                    className="min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] md:w-[26px] md:h-[26px] rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-elevated)]/95 hover:border-[var(--status-blocked)] hover:text-[var(--status-blocked)] text-[var(--text-muted)] flex items-center justify-center shadow-sm cursor-pointer transition-colors shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })()}
+          </div>
+        )}
 
       {/* Interactive Capture Plane for Active Drawing Tools */}
       {capturePointerEvents && (

@@ -1,5 +1,13 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.13.0] - 2026-12-04
+### Dodano i ulepszono
+- **Edycja koloru i rodzaju symbolu (`DrawingPanel`):** w inspektorze zaznaczonego obiektu dodano paletę wyboru koloru dla rysunków, napisów, ramek i symboli oraz siatkę zmiany rodzaju symbolu ze wszystkich dostępnych paczek SVG/JSON (z automatyczną aktualizacją `symbolId`, `packId` i `kind`).
+- **Interaktywny Bounding Box z uchwytami DOM i zmianą kursora (`MapDrawingModule`):** zastąpiono statyczne narożniki ramki interaktywnymi uchwytami DOM ze zmianą kursorów (`nwse-resize`, `nesw-resize`, `grab`), umożliwiając płynne skalowanie narożne oraz obrót wokół środka obiektu (z przyciąganiem co 15° przy przytrzymaniu `Shift` i wyłączeniem ramki dla symboli oraz napisów).
+- **Edycja punktów kontrolnych (wierzchołków) kształtów:** zaznaczone rysunki (linie, strzałki, wielokąty, prostokąty, ramki mediów oraz próbkowane punkty kontrolne szkiców odręcznych) wyświetlają uchwyty wierzchołków umożliwiające precyzyjną modyfikację geometrii bezpośrednio na mapie.
+- **Przyczepiona etykieta nazwy + ikona kosza przy Bounding Boxie:** przy prawym górnym rogu ramki (w odstępie 5 px i z pilnowaniem krawędzi ekranu) wyświetlana jest etykieta nazwy elementu w stylistyce obszarów pogody wraz z przyciskiem kosza po prawej stronie do szybkiego usunięcia obiektu.
+- **Bezpieczne usuwanie w sesji edycji (`WorkspaceShell`):** uszczelniono `handleDeleteFeature`, aby operacja sprawdzała uprawnienia `getLayerEditPermission` i wykonywała się wyłącznie w ramach sesji edycji roboczej z obsługą Cofnij/Ponów.
+
 ## [0.12.2] - 2026-12-04
 ### Dodano i zweryfikowano
 - **Pełne usuwanie elementów z warstwy (DELETE / Backspace, PPM, ikona kosza w Outlinerze):** skonfigurowano globalny nasłuch klawisza `DELETE` i `Backspace` (z pomijaniem pól tekstowych), menu kontekstowe oraz ikonę kosza w drzewie warstw Blendera dla sprawnego usuwania obiektów.

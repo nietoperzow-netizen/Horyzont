@@ -76,7 +76,9 @@ interface DrawingPanelProps {
   onRedo: () => void;
   onUpdateFeature: (
     objectId: string,
-    patch: Partial<Pick<MapObject, 'name' | 'notesMd' | 'horizonStyle' | 'attachments'>>
+    patch: Partial<
+      Pick<MapObject, 'name' | 'notesMd' | 'kind' | 'horizonStyle' | 'attachments'>
+    >
   ) => void;
   onDeleteFeature: (objectId: string) => void;
 }
@@ -635,6 +637,96 @@ export function DrawingPanel({
                   placeholder={t('drawing.symbolNotesOptionalPlaceholder')}
                   className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                 />
+
+                {selectedObject.horizonFeatureType &&
+                  selectedObject.horizonFeatureType !== 'map_object' && (
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                        {t('drawing.colorLabel')}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {DRAWING_COLOR_SWATCHES.map((sw) => {
+                          const currentColor = (
+                            selectedObject.horizonStyle?.color ?? '#171717'
+                          ).toLowerCase();
+                          const active = currentColor === sw.hex.toLowerCase();
+                          return (
+                            <button
+                              key={sw.id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateFeature(selectedObject.id, {
+                                  horizonStyle: {
+                                    ...selectedObject.horizonStyle,
+                                    color: sw.hex,
+                                  },
+                                })
+                              }
+                              aria-label={sw.id}
+                              aria-pressed={active}
+                              className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border cursor-pointer transition-transform ${
+                                active
+                                  ? 'border-[var(--border-strong)] scale-110 ring-1 ring-[var(--accent-cyan)]'
+                                  : 'border-[var(--border-subtle)]'
+                              }`}
+                              style={{ backgroundColor: sw.hex }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                {selectedObject.horizonFeatureType === 'point_symbol' && (
+                  <div className="space-y-1.5 pt-0.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
+                      {t('drawing.symbolTypeLabel')}
+                    </span>
+                    <div className="grid grid-cols-5 gap-1.5 max-h-[156px] overflow-y-auto p-1 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px]">
+                      {allPacks.flatMap((pack) =>
+                        pack.symbols.map((sym) => {
+                          const active =
+                            selectedObject.horizonStyle?.symbolId === sym.id;
+                          const label = getSymbolLabel(sym, locale);
+                          return (
+                            <button
+                              key={sym.id}
+                              type="button"
+                              title={label}
+                              aria-label={label}
+                              aria-pressed={active}
+                              onClick={() =>
+                                onUpdateFeature(selectedObject.id, {
+                                  kind: sym.defaultMapKind,
+                                  horizonStyle: {
+                                    ...selectedObject.horizonStyle,
+                                    symbolId: sym.id,
+                                    packId: sym.packId,
+                                  },
+                                })
+                              }
+                              className={`min-h-[40px] md:min-h-[34px] rounded-[6px] border flex items-center justify-center p-1 transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                                  : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                              }`}
+                            >
+                              <SymbolGlyph
+                                symbol={sym}
+                                size={18}
+                                color={
+                                  active
+                                    ? 'var(--accent-primary-fg)'
+                                    : selectedObject.horizonStyle?.color ?? '#171717'
+                                }
+                              />
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {(selectedObject.horizonFeatureType === 'point_symbol' ||
                   selectedObject.horizonFeatureType === 'text_annotation') && (

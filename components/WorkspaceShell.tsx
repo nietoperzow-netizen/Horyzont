@@ -782,29 +782,67 @@ export function WorkspaceShell() {
   const handleDeleteFeature = useCallback(
     (objectId: string) => {
       if (editingLayerId && draftLayerObjects) {
+        const activeLayer = bundle.layers.find((l) => l.id === editingLayerId);
+        if (
+          !activeLayer ||
+          !getLayerEditPermission(activeLayer, bundle.operatorIdentity.uid).editable
+        ) {
+          return;
+        }
         const targetObj = draftLayerObjects.find((o) => o.id === objectId);
-        if (targetObj) {
+        if (targetObj && targetObj.layerId === editingLayerId) {
           applyDraftObjectsUpdate(draftLayerObjects, (current) =>
             current.filter((o) => o.id !== objectId)
           );
           if (selectedObjectId === objectId) {
             setSelectedObjectId(null);
           }
-          return;
+          if (movingObjectId === objectId) {
+            setMovingObjectId(null);
+            setPickMode('idle');
+          }
         }
+        return;
       }
+
+      if (editingLayerId) return;
+
       const targetObj = bundle.objects.find((o) => o.id === objectId);
-      if (targetObj) {
-        setBundle((prev) => ({
-          ...prev,
-          objects: prev.objects.filter((o) => o.id !== objectId),
-        }));
-        if (selectedObjectId === objectId) {
-          setSelectedObjectId(null);
-        }
+      if (!targetObj) return;
+      const targetLayer = bundle.layers.find((l) => l.id === targetObj.layerId);
+      if (
+        !targetLayer ||
+        !getLayerEditPermission(targetLayer, bundle.operatorIdentity.uid).editable
+      ) {
+        return;
+      }
+
+      const seedObjects = bundle.objects
+        .filter((o) => o.layerId === targetLayer.id)
+        .map((o) => ({ ...o }));
+      const nextObjects = seedObjects.filter((o) => o.id !== objectId);
+      setEditingLayerId(targetLayer.id);
+      setDraftLayerObjects(nextObjects);
+      setDraftHistoryPast([seedObjects]);
+      setDraftHistoryFuture([]);
+      if (selectedObjectId === objectId) {
+        setSelectedObjectId(null);
+      }
+      if (movingObjectId === objectId) {
+        setMovingObjectId(null);
+        setPickMode('idle');
       }
     },
-    [editingLayerId, draftLayerObjects, applyDraftObjectsUpdate, bundle.objects, selectedObjectId]
+    [
+      editingLayerId,
+      draftLayerObjects,
+      bundle.layers,
+      bundle.objects,
+      bundle.operatorIdentity.uid,
+      applyDraftObjectsUpdate,
+      selectedObjectId,
+      movingObjectId,
+    ]
   );
 
   const handleUpdateFeatureGeometry = useCallback(
@@ -1002,7 +1040,7 @@ export function WorkspaceShell() {
   const handleUpdateDrawingFeature = useCallback(
     (
       objectId: string,
-      patch: Partial<Pick<MapObject, 'name' | 'notesMd' | 'horizonStyle' | 'attachments'>>
+      patch: Partial<Pick<MapObject, 'name' | 'notesMd' | 'kind' | 'horizonStyle' | 'attachments'>>
     ) => {
       if (!editingLayerId || !draftLayerObjects) return;
       applyDraftObjectsUpdate(draftLayerObjects, (curr) =>
@@ -2834,6 +2872,7 @@ export function WorkspaceShell() {
                       onCreateFeature={handleCreateDrawingFeature}
                       onTranslateObject={handleTranslateDrawingObject}
                       onUpdateFeatureGeometry={handleUpdateFeatureGeometry}
+                      onDeleteFeature={handleDeleteFeature}
                       onRequestTextAnchor={(anchor) => setTextAnchorTarget(anchor)}
                       onRequestSymbolPicker={(pickerTarget) =>
                         setSymbolPickerTarget(pickerTarget)
