@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.12.0';
+export const APP_VERSION = '0.12.2';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.12.2',
+    date: '2026-12-04',
+    summaryPl:
+      'Wdrożono pełne usuwanie elementów z warstwy (klawiszem DELETE / BACKSPACE, menu PPM oraz ikoną kosza na liście Outlinera) oraz interaktywny Bounding Box do jednoczesnego skalowania i obrotu rysunków wektorowych i ramek mediów w trybie edycji (z wyłączeniem punktów i tekstów).',
+    summaryEn:
+      'Implemented full element deletion (via DELETE / BACKSPACE key, right-click context menu, and trash bin icon in Outliner) and interactive Bounding Box for simultaneous resizing and rotation of vector drawings and media frames during edit mode (excluding point symbols and text annotations).',
+  },
+  {
+    version: '0.12.1',
+    date: '2026-12-04',
+    summaryPl:
+      'Dodano usuwanie elementów z warstwy za pomocą klawisza DELETE, z menu kontekstowego (PPM) oraz dedykowaną ikonę kosza w drzewie Outlinera warstw. Wprowadzono interaktywny Bounding Box dla zaznaczonych rysunków wektorowych i ramek mediów (z wyłączeniem symboli SVG i napisów tekstowych) w trybie edycji, umożliwiający jednoczesną skalę rozmiaru i obrót odręcznych rysunków.',
+    summaryEn:
+      'Added element deletion via DELETE key, right-click context menu (PPM), and dedicated trash bin icon in layer outliner tree. Introduced an interactive Bounding Box for selected vector drawings and media frames (excluding SVG symbols and text annotations) during edit mode, allowing simultaneous resizing and rotation of freehand drawings.',
+  },
   {
     version: '0.12.0',
     date: '2026-12-04',

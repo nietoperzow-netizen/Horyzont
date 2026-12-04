@@ -247,7 +247,8 @@
     "emptyLayerElements": "Brak elementów w tej warstwie",
     "hideFeature": "Ukryj element na mapie",
     "showFeature": "Pokaż element na mapie",
-    "focusFeature": "Centruj i wybierz element"
+    "focusFeature": "Centruj i wybierz element",
+    "deleteFeature": "Usuń element"
   },
   "workspace": {
     "title": "Drzewo Przestrzeni",

@@ -77,6 +77,11 @@ interface MapDrawingModuleProps {
   onSelectObject: (obj: MapObject) => void;
   onCreateFeature: (payload: NewDrawingFeaturePayload) => void;
   onTranslateObject: (objectId: string, dLat: number, dLon: number) => void;
+  onUpdateFeatureGeometry?: (
+    objectId: string,
+    nextCoords: number[][] | number[][][],
+    nextStyle?: HorizonStyleMetadata
+  ) => void;
   onRequestTextAnchor: (anchor: TextAnchorTarget) => void;
   onRequestSymbolPicker: (target: TextAnchorTarget) => void;
   onRequestContextMenu?: (target: TextAnchorTarget) => void;
@@ -300,6 +305,25 @@ export function MapDrawingModule({
         const roughness = style?.roughness ?? (fType === 'media_frame' ? 0 : 1);
         const lineDash = style?.lineDash ?? 'solid';
 
+        let projectedPts: Array<{ x: number; y: number }> = [];
+        if (obj.geometryType === 'LineString' && Array.isArray(obj.coordinates)) {
+          projectedPts = (obj.coordinates as number[][]).map(([lon, lat]) => {
+            const p = map.project([lon, lat]);
+            return { x: p.x, y: p.y };
+          });
+        } else if (
+          obj.geometryType === 'Polygon' &&
+          Array.isArray(obj.coordinates)
+        ) {
+          const ring = (obj.coordinates as number[][][])[0];
+          if (ring) {
+            projectedPts = ring.map(([lon, lat]) => {
+              const p = map.project([lon, lat]);
+              return { x: p.x, y: p.y };
+            });
+          }
+        }
+
         ctx.save();
         ctx.strokeStyle = color;
         ctx.fillStyle = color;
@@ -313,98 +337,90 @@ export function MapDrawingModule({
 
         if (
           obj.geometryType === 'LineString' &&
-          Array.isArray(obj.coordinates) &&
-          obj.coordinates.length >= 2
+          projectedPts.length >= 2
         ) {
-          const pts = (obj.coordinates as number[][]).map(([lon, lat]) => {
-            const p = map.project([lon, lat]);
-            return { x: p.x, y: p.y };
-          });
-          drawSketchyPolyline(ctx, pts, obj.id, roughness, false);
-          if (style?.shapeType === 'arrow' && pts.length >= 2) {
+          drawSketchyPolyline(ctx, projectedPts, obj.id, roughness, false);
+          if (style?.shapeType === 'arrow' && projectedPts.length >= 2) {
             ctx.setLineDash([]);
-            drawArrowHead(ctx, pts[pts.length - 2], pts[pts.length - 1], strokeWidth);
+            drawArrowHead(
+              ctx,
+              projectedPts[projectedPts.length - 2],
+              projectedPts[projectedPts.length - 1],
+              strokeWidth
+            );
           }
         } else if (
           obj.geometryType === 'Polygon' &&
-          Array.isArray(obj.coordinates) &&
-          obj.coordinates.length > 0
+          projectedPts.length >= 3
         ) {
-          const ring = (obj.coordinates as number[][][])[0];
-          if (ring && ring.length >= 3) {
-            const pts = ring.map(([lon, lat]) => {
-              const p = map.project([lon, lat]);
-              return { x: p.x, y: p.y };
-            });
+          const pts = projectedPts;
+          if (fType === 'media_frame') {
+            // DTP Publication-style frame: crisp border + diagonal X lines from corner to corner
+            ctx.save();
+            ctx.globalAlpha = 0.08;
+            ctx.beginPath();
+            pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
 
-            if (fType === 'media_frame') {
-              // DTP Publication-style frame: crisp border + diagonal X lines from corner to corner
+            ctx.beginPath();
+            pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+            ctx.closePath();
+            ctx.stroke();
+
+            // Draw diagonals if rectangular 4+1 polygon
+            if (pts.length >= 4) {
               ctx.save();
-              ctx.globalAlpha = 0.08;
+              ctx.lineWidth = Math.max(1, strokeWidth * 0.65);
+              ctx.globalAlpha = 0.65;
+              ctx.setLineDash([5, 4]);
               ctx.beginPath();
-              pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+              ctx.moveTo(pts[0].x, pts[0].y);
+              ctx.lineTo(pts[2].x, pts[2].y);
+              ctx.moveTo(pts[1].x, pts[1].y);
+              ctx.lineTo(pts[3].x, pts[3].y);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            // Compact frame caption badge inside top-left of frame
+            const minX = Math.min(...pts.map((p) => p.x));
+            const minY = Math.min(...pts.map((p) => p.y));
+            const attCount = obj.attachments?.length ?? 0;
+            const label = attCount > 0 ? `${obj.name} · ${attCount}` : obj.name;
+            ctx.font = '500 10px "JetBrains Mono", monospace';
+            const textW = Math.min(180, ctx.measureText(label).width + 10);
+            ctx.save();
+            ctx.setLineDash([]);
+            ctx.fillStyle = curBasemap === 'dark' ? '#121212' : '#ffffff';
+            ctx.globalAlpha = 0.9;
+            ctx.fillRect(minX, Math.max(4, minY - 18), textW, 16);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(minX, Math.max(4, minY - 18), textW, 16);
+            ctx.fillStyle = curBasemap === 'dark' ? '#f2f2f2' : '#171717';
+            ctx.fillText(label, minX + 5, Math.max(4, minY - 18) + 11.5, textW - 8);
+            ctx.restore();
+          } else {
+            // Standard vector polygon / rectangle
+            const fillOp = style?.fillOpacity ?? 0.1;
+            if (fillOp > 0) {
+              ctx.save();
+              ctx.globalAlpha = fillOp;
+              ctx.beginPath();
+              pts.forEach((p, idx) =>
+                idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)
+              );
               ctx.closePath();
               ctx.fill();
               ctx.restore();
-
-              ctx.beginPath();
-              pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-              ctx.closePath();
-              ctx.stroke();
-
-              // Draw diagonals if rectangular 4+1 polygon
-              if (pts.length >= 4) {
-                ctx.save();
-                ctx.lineWidth = Math.max(1, strokeWidth * 0.65);
-                ctx.globalAlpha = 0.65;
-                ctx.setLineDash([5, 4]);
-                ctx.beginPath();
-                ctx.moveTo(pts[0].x, pts[0].y);
-                ctx.lineTo(pts[2].x, pts[2].y);
-                ctx.moveTo(pts[1].x, pts[1].y);
-                ctx.lineTo(pts[3].x, pts[3].y);
-                ctx.stroke();
-                ctx.restore();
-              }
-
-              // Compact frame caption badge inside top-left of frame
-              const minX = Math.min(...pts.map((p) => p.x));
-              const minY = Math.min(...pts.map((p) => p.y));
-              const attCount = obj.attachments?.length ?? 0;
-              const label = attCount > 0 ? `${obj.name} · ${attCount}` : obj.name;
-              ctx.font = '500 10px "JetBrains Mono", monospace';
-              const textW = Math.min(180, ctx.measureText(label).width + 10);
-              ctx.save();
-              ctx.setLineDash([]);
-              ctx.fillStyle = curBasemap === 'dark' ? '#121212' : '#ffffff';
-              ctx.globalAlpha = 0.9;
-              ctx.fillRect(minX, Math.max(4, minY - 18), textW, 16);
-              ctx.strokeStyle = color;
-              ctx.lineWidth = 1;
-              ctx.strokeRect(minX, Math.max(4, minY - 18), textW, 16);
-              ctx.fillStyle = curBasemap === 'dark' ? '#f2f2f2' : '#171717';
-              ctx.fillText(label, minX + 5, Math.max(4, minY - 18) + 11.5, textW - 8);
-              ctx.restore();
-            } else {
-              // Standard vector polygon / rectangle
-              const fillOp = style?.fillOpacity ?? 0.1;
-              if (fillOp > 0) {
-                ctx.save();
-                ctx.globalAlpha = fillOp;
-                ctx.beginPath();
-                pts.forEach((p, idx) =>
-                  idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)
-                );
-                ctx.closePath();
-                ctx.fill();
-                ctx.restore();
-              }
-              drawSketchyPolyline(ctx, pts, obj.id, roughness, true);
             }
+            drawSketchyPolyline(ctx, pts, obj.id, roughness, true);
           }
         }
 
-        if (isSelected) {
+        if (isSelected && editingLayerId) {
           const anchorPt = map.project([obj.lon, obj.lat]);
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = curBasemap === 'dark' ? '#67b8cc' : '#0e7490';
@@ -412,6 +428,66 @@ export function MapDrawingModule({
           ctx.beginPath();
           ctx.arc(anchorPt.x, anchorPt.y, 10, 0, Math.PI * 2);
           ctx.stroke();
+
+          // Bounding Box with resize & rotation handles for vector drawings and media frames
+          let minX = Infinity,
+            maxX = -Infinity,
+            minY = Infinity,
+            maxY = -Infinity;
+          for (const p of projectedPts) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+          if (minX !== Infinity) {
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = curBasemap === 'dark' ? '#67b8cc' : '#0e7490';
+            ctx.lineWidth = 1.25;
+            ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
+
+            const handleSize = 8;
+            ctx.setLineDash([]);
+            ctx.fillStyle = curBasemap === 'dark' ? '#ededed' : '#171717';
+            ctx.fillRect(
+              minX - 6 - handleSize / 2,
+              minY - 6 - handleSize / 2,
+              handleSize,
+              handleSize
+            );
+            ctx.fillRect(
+              maxX + 6 - handleSize / 2,
+              minY - 6 - handleSize / 2,
+              handleSize,
+              handleSize
+            );
+            ctx.fillRect(
+              maxX + 6 - handleSize / 2,
+              maxY + 6 - handleSize / 2,
+              handleSize,
+              handleSize
+            );
+            ctx.fillRect(
+              minX - 6 - handleSize / 2,
+              maxY + 6 - handleSize / 2,
+              handleSize,
+              handleSize
+            );
+
+            const centerX = (minX + maxX) / 2;
+            const topY = minY - 6;
+            ctx.beginPath();
+            ctx.moveTo(centerX, topY);
+            ctx.lineTo(centerX, topY - 20);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(centerX, topY - 20, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
         }
         ctx.restore();
       }
@@ -500,7 +576,7 @@ export function MapDrawingModule({
     ctx.restore();
 
     setProjectedItems(nextProjected);
-  }, [map, mapLoaded]);
+  }, [map, mapLoaded, editingLayerId]);
 
   // Redraw when data, style, or map camera changes
   useEffect(() => {

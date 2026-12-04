@@ -72,6 +72,7 @@ interface FloatingLayerManagerProps {
   onImportGeoJson: (raw: string, fileName: string) => { ok: boolean };
   onExportLayer: (layerId: string) => void;
   onDeleteLayer: (layerId: string) => { ok: boolean };
+  onDeleteFeature?: (objectId: string) => void;
 }
 
 const CUSTOM_LAYER_CAT_VALUE = '__custom__';
@@ -142,6 +143,7 @@ export function FloatingLayerManager({
   onImportGeoJson,
   onExportLayer,
   onDeleteLayer,
+  onDeleteFeature,
 }: FloatingLayerManagerProps) {
   const { t } = useI18n();
   const userOpTeam = useMemo(
@@ -641,6 +643,18 @@ export function FloatingLayerManager({
                           <Eye className="w-3.5 h-3.5" />
                         )}
                       </button>
+
+                      {isEditingThis && onDeleteFeature && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteFeature(obj.id)}
+                          title={t('layers.deleteFeature')}
+                          aria-label={t('layers.deleteFeature')}
+                          className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
 
                     {attExpanded && (

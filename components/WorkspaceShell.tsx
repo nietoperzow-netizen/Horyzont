@@ -87,6 +87,7 @@ import type {
   VectorLayer,
   ViewshedResult,
   VisibilityConfig,
+  HorizonStyleMetadata,
 } from '@/lib/types/domain';
 import { TopHeader } from './TopHeader';
 import { ActivityRail } from './ActivityRail';
@@ -777,6 +778,117 @@ export function WorkspaceShell() {
     },
     [applyDraftObjectsUpdate, bundle.operatorIdentity, ensureEditableDraftLayer]
   );
+
+  const handleDeleteFeature = useCallback(
+    (objectId: string) => {
+      if (editingLayerId && draftLayerObjects) {
+        const targetObj = draftLayerObjects.find((o) => o.id === objectId);
+        if (targetObj) {
+          applyDraftObjectsUpdate(draftLayerObjects, (current) =>
+            current.filter((o) => o.id !== objectId)
+          );
+          if (selectedObjectId === objectId) {
+            setSelectedObjectId(null);
+          }
+          return;
+        }
+      }
+      const targetObj = bundle.objects.find((o) => o.id === objectId);
+      if (targetObj) {
+        setBundle((prev) => ({
+          ...prev,
+          objects: prev.objects.filter((o) => o.id !== objectId),
+        }));
+        if (selectedObjectId === objectId) {
+          setSelectedObjectId(null);
+        }
+      }
+    },
+    [editingLayerId, draftLayerObjects, applyDraftObjectsUpdate, bundle.objects, selectedObjectId]
+  );
+
+  const handleUpdateFeatureGeometry = useCallback(
+    (
+      objectId: string,
+      nextCoords: number[][] | number[][][],
+      nextStyle?: HorizonStyleMetadata
+    ) => {
+      const ctx = ensureEditableDraftLayer();
+      if (!ctx) return;
+      applyDraftObjectsUpdate(ctx.seedObjects, (current) =>
+        current.map((obj) => {
+          if (obj.id !== objectId) return obj;
+          const updatedStyle = nextStyle
+            ? { ...obj.horizonStyle, ...nextStyle }
+            : obj.horizonStyle;
+          let lat = obj.lat;
+          let lon = obj.lon;
+          if (
+            obj.geometryType === 'Polygon' &&
+            Array.isArray(nextCoords) &&
+            nextCoords.length > 0
+          ) {
+            const ring = (nextCoords as number[][][])[0];
+            if (ring && ring.length > 0) {
+              let sumLon = 0,
+                sumLat = 0;
+              for (const pt of ring) {
+                sumLon += pt[0];
+                sumLat += pt[1];
+              }
+              lon = Number((sumLon / ring.length).toFixed(6));
+              lat = Number((sumLat / ring.length).toFixed(6));
+            }
+          } else if (
+            obj.geometryType === 'LineString' &&
+            Array.isArray(nextCoords) &&
+            nextCoords.length > 0
+          ) {
+            const pts = nextCoords as number[][];
+            let sumLon = 0,
+              sumLat = 0;
+            for (const pt of pts) {
+              sumLon += pt[0];
+              sumLat += pt[1];
+            }
+            lon = Number((sumLon / pts.length).toFixed(6));
+            lat = Number((sumLat / pts.length).toFixed(6));
+          }
+          return {
+            ...obj,
+            lat,
+            lon,
+            coordinates: nextCoords,
+            horizonStyle: updatedStyle,
+          };
+        })
+      );
+    },
+    [ensureEditableDraftLayer, applyDraftObjectsUpdate]
+  );
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const activeEl = document.activeElement;
+        const tagName = activeEl?.tagName?.toLowerCase();
+        if (
+          tagName === 'input' ||
+          tagName === 'textarea' ||
+          tagName === 'select' ||
+          activeEl?.hasAttribute('contenteditable')
+        ) {
+          return;
+        }
+        if (selectedObjectId) {
+          e.preventDefault();
+          handleDeleteFeature(selectedObjectId);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedObjectId, handleDeleteFeature]);
 
   const handleConfirmTextAnnotation = useCallback(
     (anchor: TextAnchorTarget, payload: TextAnnotationPayload) => {
@@ -2721,6 +2833,7 @@ export function WorkspaceShell() {
                       }}
                       onCreateFeature={handleCreateDrawingFeature}
                       onTranslateObject={handleTranslateDrawingObject}
+                      onUpdateFeatureGeometry={handleUpdateFeatureGeometry}
                       onRequestTextAnchor={(anchor) => setTextAnchorTarget(anchor)}
                       onRequestSymbolPicker={(pickerTarget) =>
                         setSymbolPickerTarget(pickerTarget)
@@ -2809,6 +2922,7 @@ export function WorkspaceShell() {
                   onImportGeoJson={handleImportLayerGeoJson}
                   onExportLayer={handleExportLayerGeoJson}
                   onDeleteLayer={handleDeleteLayer}
+                  onDeleteFeature={handleDeleteFeature}
                 />
               )}
             </div>

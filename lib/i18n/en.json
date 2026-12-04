@@ -247,7 +247,8 @@
     "emptyLayerElements": "No elements in this layer yet",
     "hideFeature": "Hide element on map",
     "showFeature": "Show element on map",
-    "focusFeature": "Center & select element"
+    "focusFeature": "Center & select element",
+    "deleteFeature": "Delete element"
   },
   "workspace": {
     "title": "Workspace Tree",

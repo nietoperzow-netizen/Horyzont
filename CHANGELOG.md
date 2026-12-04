@@ -1,5 +1,15 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.12.2] - 2026-12-04
+### Dodano i zweryfikowano
+- **Pełne usuwanie elementów z warstwy (DELETE / Backspace, PPM, ikona kosza w Outlinerze):** skonfigurowano globalny nasłuch klawisza `DELETE` i `Backspace` (z pomijaniem pól tekstowych), menu kontekstowe oraz ikonę kosza w drzewie warstw Blendera dla sprawnego usuwania obiektów.
+- **Interaktywny Bounding Box dla rysunków wektorowych i ramek mediów:** włączono ramkę bounding box dla zaznaczonych rysunków (szkice, linie, strzałki, prostokąty, wielokąty, ramki mediów) w trybie edycji, obsługującą skalowanie i obrót (z precyzyjnym pominięciem symboli SVG oraz adnotacji tekstowych zgodnie z wytycznymi).
+
+## [0.12.1] - 2026-12-04
+### Dodano i ulepszono
+- **Usuwanie elementów z warstwy (klawisz DELETE, PPM, ikona kosza):** dodano globalną obsługę klawisza `DELETE` / `Backspace` do usuwania zaznaczonego elementu w sesji edycji, potwierdzono akcję usuwania w menu kontekstowym (PPM) oraz dodano czytelną ikonę kosza bezpośrednio przy każdym elemencie w drzewie warstw (Outlinerze).
+- **Interaktywny Bounding Box dla rysunków wektorowych i ramek mediów:** w trybie edycji warstwy zaznaczone rysunki, szkice, linie, strzałki, prostokąty, wielokąty i ramki mediów wyświetlają na mapie ramkę bounding box z uchwytami i rotacją, umożliwiając jednoczesną zmianę rozmiaru i obrót (funkcja nie dotyczy symboli SVG i napisów tekstowych zgodnie z wytycznymi).
+
 ## [0.12.0] - 2026-12-04
 ### Dodano i przebudowano
 - **Moduł rysowania na mapie w stylu Excalidraw (`MapDrawingModule` + `DrawingPanel`):** dodano obsługę szkicu odręcznego, linii, strzałek, prostokątów, wielokątów, adnotacji tekstowych oraz ramek przestrzennych mediów (`media_frame` rysowanych w estetyce DTP jako prostokąt z przekątnymi), z pełną persystencją geometrii `Point`/`LineString`/`Polygon` oraz metadanych stylu (`horizonFeatureType`, `horizonStyle`) w jednym pliku `.geojson`.
