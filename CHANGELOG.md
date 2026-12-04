@@ -1,5 +1,11 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.16.0] - 2026-12-04
+### Dodano
+- **Strumienie na żywo i wideo z sieci w ramkach mediów (`MediaFrameCarousel`, `streamEmbedHelper`):** wdrożono bezpośrednie odtwarzanie strumieni sieciowych HLS (`.m3u8`), bezpośrednich plików wideo (`.mp4`, `.webm`, `.mov`), kamer przemysłowych / CCTV (`MJPEG`) oraz osadzanie transmisji wideo z serwisów YouTube (transmisje live, standardowe filmy, Shorts) i Vimeo z responsywnym playerem wewnątrz ramki na mapie.
+- **Wskaźnik pulsujący «LIVE» oraz otwieranie w nowej karcie:** w belce nagłówka ramki mediów wyświetla się dynamiczny znacznik «LIVE» z pulsującym wskaźnikiem statusu (Terminal Green) dla aktywnych transmisji oraz ikona zewnętrznego odnośnika do wygodnego otwarcia strumienia w pełnym oknie/karcie.
+- **3-kierunkowy selektor Foto / Wideo / Strumień w inspektorze rysowania (`DrawingPanel`):** w sekcji załączników dodano segmentowy przełącznik rodzaju mediów, automatyczne rozpoznawanie wklejanych linków sieciowych (URL `http`/`https`/`rtsp`), selektor szybkich presetów testowych (Mux HLS CCTV, Big Buck Bunny MP4, YouTube Live ISS) oraz synchronizację ikony `Radio` w drzewie warstw (Outlinerze).
+
 ## [0.15.0] - 2026-12-04
 ### Naprawiono i przebudowano
 - **Poprawny workflow tworzenia operacji HQ (`OperationModeModal` -> `OperationManifestModal` -> odblokowana warstwa HQ):** po wypełnieniu nazwy i utworzeniu nowej operacji aplikacja automatycznie przypisuje operatorowi zespół `HQ` (`layers/_hq`), otwiera formularz konfiguracji `operation.json` (możliwy również do późniejszej edycji w trybie HQ) oraz wraca do mapy z aktywną i odblokowaną do edycji warstwą HQ (`01-zalozenia-hq.geojson`).

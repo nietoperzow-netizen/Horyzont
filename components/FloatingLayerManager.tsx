@@ -19,6 +19,7 @@ import {
   Pencil,
   PenTool,
   Plus,
+  Radio,
   Redo2,
   RotateCcw,
   Shield,
@@ -704,7 +705,9 @@ export function FloatingLayerManager({
                             key={att.id}
                             className="flex items-center gap-1.5 py-0.5 text-[10px] font-mono text-[var(--text-muted)] truncate"
                           >
-                            {att.mediaType === 'video' ? (
+                            {att.mediaType === 'stream' ? (
+                              <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
+                            ) : att.mediaType === 'video' ? (
                               <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
                             ) : (
                               <Camera className="w-3 h-3 shrink-0" />

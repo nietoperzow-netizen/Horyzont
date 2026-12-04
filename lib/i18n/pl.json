@@ -586,6 +586,19 @@
     "prevMediaAria": "Poprzednie medium",
     "nextMediaAria": "Następne medium",
     "mediaSlideAria": "Medium {index} z {total}",
-    "mediaLocalPreviewMissing": "Brak pliku lokalnego w pamięci — przypnij przez „Dodaj pliki”"
+    "mediaLocalPreviewMissing": "Brak pliku lokalnego w pamięci — przypnij przez „Dodaj pliki”",
+    "mediaTypePhoto": "Zdjęcie",
+    "mediaTypeVideo": "Wideo",
+    "mediaTypeStream": "Strumień (LIVE)",
+    "mediaVideoPlaceholder": "Nazwa w media/ lub URL wideo (np. film.mp4)",
+    "mediaStreamPlaceholder": "URL strumienia (https://... m3u8, mp4, YouTube, Vimeo)",
+    "mediaStreamPresetsBtn": "Wybierz testowy strumień",
+    "mediaStreamPresetsTitle": "Szybkie presety strumieni / wideo",
+    "presetHlsStream": "Transmisja HLS (Mux Test CCTV)",
+    "presetMp4Video": "Wideo testowe MP4 (Big Buck Bunny 720p)",
+    "presetYtLive": "Transmisja YouTube Live (Ziemia z orbity ISS)",
+    "mediaLiveBadge": "LIVE",
+    "openStreamExternal": "Otwórz strumień w nowej karcie",
+    "mediaStreamConnectingOrOffline": "Łączenie ze strumieniem sieciowym..."
   }
 }

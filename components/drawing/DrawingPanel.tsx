@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Camera,
   Check,
+  ExternalLink,
   Film,
   Frame,
   Hexagon,
@@ -17,15 +18,22 @@ import {
   Pencil,
   PenTool,
   Plus,
+  Radio,
   Redo2,
   RotateCcw,
   Square,
   Trash2,
+  Tv,
   Type,
   Undo2,
   Upload,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import {
+  isNetworkUrl,
+  STREAM_PRESETS,
+  type StreamPreset,
+} from '@/lib/media/streamEmbedHelper';
 import {
   DRAWING_COLOR_SWATCHES,
   type DrawingDraftStyle,
@@ -135,7 +143,8 @@ export function DrawingPanel({
     text: string;
   } | null>(null);
   const [mediaFileNameDraft, setMediaFileNameDraft] = useState('');
-  const [mediaTypeDraft, setMediaTypeDraft] = useState<'photo' | 'video'>('photo');
+  const [mediaTypeDraft, setMediaTypeDraft] = useState<'photo' | 'video' | 'stream'>('photo');
+  const [showStreamPresets, setShowStreamPresets] = useState(false);
 
   const allPacks = useMemo(
     () => getAllSymbolPacks(customSymbolPacks),
@@ -226,17 +235,59 @@ export function DrawingPanel({
     e.target.value = '';
   };
 
+  const handleMediaInputDraftChange = (val: string) => {
+    setMediaFileNameDraft(val);
+    const lower = val.toLowerCase().trim();
+    if (isNetworkUrl(lower)) {
+      if (
+        lower.includes('youtube.com') ||
+        lower.includes('youtu.be') ||
+        lower.includes('vimeo.com') ||
+        lower.includes('.m3u8') ||
+        lower.includes('/mjpg') ||
+        lower.includes('/mjpeg') ||
+        lower.includes('stream') ||
+        lower.includes('live')
+      ) {
+        setMediaTypeDraft('stream');
+      } else if (/\.(mp4|webm|ogv|mov)$/i.test(lower)) {
+        setMediaTypeDraft('video');
+      }
+    }
+  };
+
+  const handleApplyStreamPreset = (preset: StreamPreset) => {
+    setMediaTypeDraft(preset.mediaType);
+    setMediaFileNameDraft(preset.url);
+    setShowStreamPresets(false);
+  };
+
   const handleAddMediaPathRef = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedObject || !selectedEditable || !mediaFileNameDraft.trim()) return;
-    const cleaned = mediaFileNameDraft.trim().replace(/^\/+/, '');
-    const fullRef = cleaned.includes('/')
+    const trimmed = mediaFileNameDraft.trim();
+    const isRemote = isNetworkUrl(trimmed);
+    const cleaned = trimmed.replace(/^\/+/, '');
+    const fullRef = isRemote
+      ? trimmed
+      : cleaned.includes('/')
       ? cleaned
       : `${userOpTeam.mediaFolder}/${cleaned}`;
+
+    const isStream =
+      mediaTypeDraft === 'stream' ||
+      trimmed.includes('.m3u8') ||
+      trimmed.includes('youtube.com') ||
+      trimmed.includes('youtu.be') ||
+      trimmed.includes('vimeo.com') ||
+      trimmed.includes('mjpg');
+
     const newRef: PhotoAttachmentRef = {
       id: `att-${Date.now().toString(36)}`,
       fileName: fullRef,
       mediaType: mediaTypeDraft,
+      streamUrl: isRemote ? trimmed : undefined,
+      streamLive: isStream,
       takenAt: new Date().toISOString(),
       authorUid: operatorIdentity.uid,
       authorName: operatorIdentity.displayName || 'user',
@@ -250,6 +301,7 @@ export function DrawingPanel({
       attachments: [...(selectedObject.attachments ?? []), newRef],
     });
     setMediaFileNameDraft('');
+    setShowStreamPresets(false);
   };
 
   return (
@@ -804,69 +856,182 @@ export function DrawingPanel({
                     />
                   </div>
 
-                  <form onSubmit={handleAddMediaPathRef} className="flex items-center gap-1">
+                  {/* 3-Way Media Kind Selector: Photo | Video | Stream (Live) */}
+                  <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)]">
                     <button
                       type="button"
-                      onClick={() =>
-                        setMediaTypeDraft((prev) =>
-                          prev === 'photo' ? 'video' : 'photo'
-                        )
-                      }
-                      title={mediaTypeDraft}
-                      className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
+                      onClick={() => {
+                        setMediaTypeDraft('photo');
+                        setShowStreamPresets(false);
+                      }}
+                      className={`flex-1 min-h-[30px] md:min-h-[24px] rounded-[4px] text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        mediaTypeDraft === 'photo'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
                     >
-                      {mediaTypeDraft === 'video' ? (
-                        <Film className="w-3.5 h-3.5" />
-                      ) : (
-                        <Camera className="w-3.5 h-3.5" />
-                      )}
+                      <Camera className="w-3 h-3" />
+                      <span>{t('drawing.mediaTypePhoto')}</span>
                     </button>
-                    <input
-                      type="text"
-                      value={mediaFileNameDraft}
-                      onChange={(e) => setMediaFileNameDraft(e.target.value)}
-                      placeholder={t('drawing.mediaFilePlaceholder')}
-                      className="flex-1 min-w-0 min-h-[36px] md:min-h-[28px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 text-[11px] font-mono text-[var(--text-primary)] focus:outline-none"
-                    />
                     <button
-                      type="submit"
-                      disabled={!mediaFileNameDraft.trim()}
-                      className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] bg-[var(--accent-primary)] disabled:opacity-40 text-[var(--accent-primary-fg)] flex items-center justify-center cursor-pointer shrink-0"
+                      type="button"
+                      onClick={() => {
+                        setMediaTypeDraft('video');
+                        setShowStreamPresets(false);
+                      }}
+                      className={`flex-1 min-h-[30px] md:min-h-[24px] rounded-[4px] text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        mediaTypeDraft === 'video'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Film className="w-3 h-3" />
+                      <span>{t('drawing.mediaTypeVideo')}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setMediaTypeDraft('stream')}
+                      className={`flex-1 min-h-[30px] md:min-h-[24px] rounded-[4px] text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        mediaTypeDraft === 'stream'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Radio className="w-3 h-3 text-[var(--status-clear)] animate-pulse" />
+                      <span>{t('drawing.mediaTypeStream')}</span>
+                    </button>
+                  </div>
+
+                  {/* Input form for local path or network stream / video URL */}
+                  <form onSubmit={handleAddMediaPathRef} className="space-y-1.5">
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        value={mediaFileNameDraft}
+                        onChange={(e) => handleMediaInputDraftChange(e.target.value)}
+                        placeholder={
+                          mediaTypeDraft === 'stream'
+                            ? t('drawing.mediaStreamPlaceholder')
+                            : mediaTypeDraft === 'video'
+                            ? t('drawing.mediaVideoPlaceholder')
+                            : t('drawing.mediaFilePlaceholder')
+                        }
+                        className="flex-1 min-w-0 min-h-[36px] md:min-h-[28px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2 text-[11px] font-mono text-[var(--text-primary)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowStreamPresets((prev) => !prev)}
+                        title={t('drawing.mediaStreamPresetsBtn')}
+                        aria-label={t('drawing.mediaStreamPresetsBtn')}
+                        className={`min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0 transition-colors ${
+                          showStreamPresets
+                            ? 'bg-[var(--surface-hover)] border-[var(--accent-cyan)]'
+                            : 'bg-[var(--surface-primary)]'
+                        }`}
+                      >
+                        <Tv className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!mediaFileNameDraft.trim()}
+                        className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] bg-[var(--accent-primary)] disabled:opacity-40 text-[var(--accent-primary-fg)] flex items-center justify-center cursor-pointer shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Quick Stream Preset Selector */}
+                    {showStreamPresets && (
+                      <div className="p-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] space-y-1">
+                        <div className="text-[9px] font-mono text-[var(--text-muted)] uppercase tracking-wider px-1">
+                          {t('drawing.mediaStreamPresetsTitle')}
+                        </div>
+                        {STREAM_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleApplyStreamPreset(preset)}
+                            className="w-full text-left px-2 py-1 rounded-[4px] hover:bg-[var(--surface-hover)] text-[10px] font-mono flex items-center justify-between gap-1.5 text-[var(--text-primary)] cursor-pointer"
+                          >
+                            <span className="flex items-center gap-1 truncate">
+                              {preset.isLive ? (
+                                <Radio className="w-2.5 h-2.5 text-[var(--status-clear)] shrink-0 animate-pulse" />
+                              ) : (
+                                <Film className="w-2.5 h-2.5 text-[var(--accent-cyan)] shrink-0" />
+                              )}
+                              <span className="truncate">{t(preset.nameKey)}</span>
+                            </span>
+                            <span className="text-[9px] text-[var(--text-muted)] shrink-0">
+                              {preset.isLive ? 'LIVE' : 'MP4'}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </form>
 
                   {selectedObject.attachments && selectedObject.attachments.length > 0 && (
                     <div className="space-y-1">
-                      {selectedObject.attachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] text-[10px] font-mono"
-                        >
-                          <span className="flex items-center gap-1.5 min-w-0 text-[var(--text-primary)] truncate">
-                            {att.mediaType === 'video' ? (
-                              <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
-                            ) : (
-                              <Camera className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
-                            )}
-                            <span className="truncate">{att.fileName}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateFeature(selectedObject.id, {
-                                attachments: (selectedObject.attachments ?? []).filter(
-                                  (a) => a.id !== att.id
-                                ),
-                              })
-                            }
-                            className="text-[var(--text-muted)] hover:text-[var(--status-blocked)] p-0.5 cursor-pointer shrink-0"
+                      {selectedObject.attachments.map((att) => {
+                        const isStream =
+                          att.mediaType === 'stream' ||
+                          Boolean(att.streamLive) ||
+                          att.fileName.includes('.m3u8') ||
+                          att.fileName.includes('youtube.com') ||
+                          att.fileName.includes('youtu.be');
+                        const isRemote = isNetworkUrl(att.fileName);
+
+                        return (
+                          <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] text-[10px] font-mono"
                           >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
+                            <span className="flex items-center gap-1.5 min-w-0 text-[var(--text-primary)] truncate">
+                              {isStream ? (
+                                <span className="flex items-center gap-1 shrink-0">
+                                  <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
+                                  <span className="px-1 py-0.2 rounded-[2px] bg-[var(--status-clear)]/20 border border-[var(--status-clear)]/40 text-[var(--status-clear)] text-[8px] font-mono font-bold leading-none">
+                                    LIVE
+                                  </span>
+                                </span>
+                              ) : att.mediaType === 'video' ? (
+                                <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
+                              ) : (
+                                <Camera className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
+                              )}
+                              <span className="truncate">{att.fileName}</span>
+                            </span>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isRemote && (
+                                <a
+                                  href={att.fileName}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={t('drawing.openStreamExternal')}
+                                  aria-label={t('drawing.openStreamExternal')}
+                                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-0.5 cursor-pointer"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateFeature(selectedObject.id, {
+                                    attachments: (selectedObject.attachments ?? []).filter(
+                                      (a) => a.id !== att.id
+                                    ),
+                                  })
+                                }
+                                className="text-[var(--text-muted)] hover:text-[var(--status-blocked)] p-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

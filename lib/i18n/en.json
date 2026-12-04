@@ -586,6 +586,19 @@
     "prevMediaAria": "Previous media",
     "nextMediaAria": "Next media",
     "mediaSlideAria": "Media {index} of {total}",
-    "mediaLocalPreviewMissing": "Local file preview not cached — attach via \"Add files\""
+    "mediaLocalPreviewMissing": "Local file preview not cached — attach via \"Add files\"",
+    "mediaTypePhoto": "Photo",
+    "mediaTypeVideo": "Video",
+    "mediaTypeStream": "Stream (LIVE)",
+    "mediaVideoPlaceholder": "Filename in media/ or video URL (e.g. video.mp4)",
+    "mediaStreamPlaceholder": "Stream URL (https://... m3u8, mp4, YouTube, Vimeo)",
+    "mediaStreamPresetsBtn": "Pick test stream",
+    "mediaStreamPresetsTitle": "Quick stream & video presets",
+    "presetHlsStream": "HLS Broadcast (Mux Test CCTV)",
+    "presetMp4Video": "Test Video MP4 (Big Buck Bunny 720p)",
+    "presetYtLive": "YouTube Live Feed (Earth ISS Orbit)",
+    "mediaLiveBadge": "LIVE",
+    "openStreamExternal": "Open stream in new tab",
+    "mediaStreamConnectingOrOffline": "Connecting to network stream..."
   }
 }

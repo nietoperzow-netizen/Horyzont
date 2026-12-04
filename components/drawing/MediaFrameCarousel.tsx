@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
-import { Camera, ChevronLeft, ChevronRight, Film } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, Film, Radio, Tv } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import {
   getLocalMediaSnapshotVersion,
@@ -10,6 +10,7 @@ import {
   hydrateLocalMediaKey,
   subscribeLocalMedia,
 } from '@/lib/media/localMediaStore';
+import { isNetworkUrl, parseMediaSource } from '@/lib/media/streamEmbedHelper';
 import type { MapObject } from '@/lib/types/domain';
 
 export interface ProjectedMediaFrameItem {
@@ -83,7 +84,15 @@ export function MediaFrameCarousel({
 
   // Read mediaVersion so React re-renders once IndexedDB / ObjectURL updates
   void mediaVersion;
+  const rawSource = currentAtt.streamUrl || currentAtt.fileName;
+  const parsedSource = parseMediaSource(rawSource, currentAtt.mediaType);
   const previewUrl = getMediaPreviewUrlSync(currentAtt.fileName);
+  const effectiveMediaUrl =
+    previewUrl || (isNetworkUrl(rawSource) ? rawSource : null);
+  const isStreamOrLive =
+    currentAtt.mediaType === 'stream' ||
+    parsedSource.isStream ||
+    parsedSource.isLive;
 
   const goPrev = () => {
     setActiveIdxRaw((prev) => {
@@ -205,38 +214,79 @@ export function MediaFrameCarousel({
         }}
         className="relative w-full h-full transition-transform duration-100 ease-out bg-[var(--surface-primary)]/45"
       >
-        {previewUrl ? (
-          currentAtt.mediaType === 'video' ? (
-            <video
+        {parsedSource.kind === 'youtube_embed' || parsedSource.kind === 'vimeo_embed' ? (
+          <div className="relative w-full h-full bg-black flex items-center justify-center">
+            <iframe
               key={currentAtt.id}
-              src={previewUrl}
-              controls
-              playsInline
-              muted
+              src={parsedSource.embedUrl}
+              title={shortName}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="no-referrer"
+              className="w-full h-full border-0 pointer-events-auto"
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
-              className="w-full h-full object-contain bg-[var(--canvas-bg)]"
+              onTouchStart={(e) => e.stopPropagation()}
+            />
+          </div>
+        ) : parsedSource.kind === 'mjpeg' ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            key={currentAtt.id}
+            src={parsedSource.streamUrl || effectiveMediaUrl || rawSource}
+            alt={shortName}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover select-none pointer-events-none"
+          />
+        ) : isStreamOrLive || currentAtt.mediaType === 'video' || parsedSource.kind === 'network_video' || parsedSource.kind === 'network_stream' ? (
+          effectiveMediaUrl ? (
+            <video
+              key={currentAtt.id}
+              src={effectiveMediaUrl}
+              controls
+              playsInline
+              autoPlay={parsedSource.isLive}
+              muted={parsedSource.isLive}
+              loop={!parsedSource.isLive}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className="w-full h-full object-contain bg-[var(--canvas-bg)] pointer-events-auto"
             />
           ) : (
-            <Image
-              key={currentAtt.id}
-              loader={({ src }) => src}
-              src={previewUrl}
-              alt={shortName}
-              fill
-              sizes="600px"
-              referrerPolicy="no-referrer"
-              draggable={false}
-              className="object-cover select-none pointer-events-none"
-            />
+            <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-[var(--surface-elevated)]/85 backdrop-blur-[2px]">
+              {isStreamOrLive ? (
+                <Radio className="w-6 h-6 text-[var(--status-clear)] mb-1 shrink-0 animate-pulse" />
+              ) : (
+                <Film className="w-6 h-6 text-[var(--accent-cyan)] mb-1 shrink-0" />
+              )}
+              <span className="text-[11px] font-mono font-medium text-[var(--text-primary)] truncate max-w-full px-1">
+                {shortName}
+              </span>
+              {frame.height >= 92 && frame.width >= 130 && (
+                <span className="mt-0.5 text-[9px] font-mono text-[var(--text-muted)] truncate max-w-full px-1">
+                  {isStreamOrLive
+                    ? t('drawing.mediaStreamConnectingOrOffline')
+                    : t('drawing.mediaLocalPreviewMissing')}
+                </span>
+              )}
+            </div>
           )
+        ) : effectiveMediaUrl ? (
+          <Image
+            key={currentAtt.id}
+            loader={({ src }) => src}
+            src={effectiveMediaUrl}
+            alt={shortName}
+            fill
+            sizes="600px"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="object-cover select-none pointer-events-none"
+          />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-[var(--surface-elevated)]/75 backdrop-blur-[2px]">
-            {currentAtt.mediaType === 'video' ? (
-              <Film className="w-5 h-5 text-[var(--accent-cyan)] mb-1 shrink-0" />
-            ) : (
-              <Camera className="w-5 h-5 text-[var(--text-secondary)] mb-1 shrink-0" />
-            )}
+            <Camera className="w-5 h-5 text-[var(--text-secondary)] mb-1 shrink-0" />
             <span className="text-[11px] font-mono font-medium text-[var(--text-primary)] truncate max-w-full px-1">
               {shortName}
             </span>
@@ -249,17 +299,39 @@ export function MediaFrameCarousel({
         )}
       </div>
 
-      {/* Top-Left Compact Media File Caption */}
-      {showHeaderStrip && previewUrl && (
-        <div className="absolute top-1.5 left-1.5 max-w-[calc(100%-12px)] px-1.5 py-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/85 backdrop-blur-xs flex items-center gap-1 pointer-events-none">
-          {currentAtt.mediaType === 'video' ? (
+      {/* Top-Left Compact Media File / Stream Caption Strip */}
+      {showHeaderStrip && (
+        <div className="absolute top-1.5 left-1.5 max-w-[calc(100%-12px)] px-1.5 py-0.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/90 backdrop-blur-xs flex items-center gap-1.5 shadow-xs pointer-events-none">
+          {isStreamOrLive ? (
+            <span className="flex items-center gap-1 shrink-0">
+              <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
+              <span className="px-1 py-0.2 rounded-[2px] bg-[var(--status-clear)]/20 border border-[var(--status-clear)]/40 text-[var(--status-clear)] text-[8px] font-mono font-bold tracking-wider uppercase leading-none">
+                {t('drawing.mediaLiveBadge')}
+              </span>
+            </span>
+          ) : currentAtt.mediaType === 'video' ? (
             <Film className="w-3 h-3 text-[var(--accent-cyan)] shrink-0" />
           ) : (
             <Camera className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
           )}
-          <span className="text-[10px] font-mono text-[var(--text-primary)] truncate">
+          <span className="text-[10px] font-mono text-[var(--text-primary)] truncate max-w-[120px] md:max-w-[170px]">
             {shortName}
           </span>
+          {isNetworkUrl(rawSource) && (
+            <a
+              href={rawSource}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t('drawing.openStreamExternal')}
+              aria-label={t('drawing.openStreamExternal')}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] pointer-events-auto p-0.5 ml-0.5 transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
         </div>
       )}
 
@@ -300,7 +372,7 @@ export function MediaFrameCarousel({
         </>
       )}
 
-      {/* Bottom-Edge Numbered Carousel Indicator (1, 2, 3, 4, ...) */}
+      {/* Bottom-Edge Numbered Carousel Indicator (1, 2, 3, 4, ...) with Live Stream indicators */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
@@ -309,6 +381,13 @@ export function MediaFrameCarousel({
       >
         {attachments.map((att, idx) => {
           const isCurrent = idx === activeIdx;
+          const isItemStream =
+            att.mediaType === 'stream' ||
+            Boolean(att.streamLive) ||
+            att.fileName.includes('.m3u8') ||
+            att.fileName.includes('youtube.com') ||
+            att.fileName.includes('youtu.be') ||
+            att.fileName.includes('live');
           return (
             <button
               key={att.id}
@@ -328,7 +407,14 @@ export function MediaFrameCarousel({
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
               }`}
             >
-              {idx + 1}
+              {isItemStream ? (
+                <span className="flex items-center gap-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-clear)] inline-block shrink-0 animate-pulse" />
+                  <span>{idx + 1}</span>
+                </span>
+              ) : (
+                idx + 1
+              )}
             </button>
           );
         })}

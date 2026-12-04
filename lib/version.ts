@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.15.0';
+export const APP_VERSION = '0.16.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.16.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Wdrożono obsługę strumieni na żywo i wideo sieciowych w ramkach mediów na mapie: odtwarzanie strumieni HLS (.m3u8), wideo sieciowych (MP4/WebM), kamer IP (MJPEG) oraz osadzanie transmisji YouTube i Vimeo. Dodano wskaźnik pulsujący «LIVE», otwieranie linku w osobnej karcie, 3-kierunkowy selektor Foto/Wideo/Strumień w inspektorze rysowania z preseterem testowym oraz synchronizację ikony Radio w drzewie warstw.',
+    summaryEn:
+      'Implemented live network video stream and broadcast support in map media frames: playback of HLS streams (.m3u8), remote network videos (MP4/WebM), IP cameras (MJPEG), and embedded YouTube & Vimeo feeds. Added a pulsing "LIVE" badge, external tab launcher, 3-way Photo/Video/Stream selector in the drawing inspector with quick test presets, and live Radio icon indicators in the layer tree.',
+  },
   {
     version: '0.15.0',
     date: '2026-12-04',

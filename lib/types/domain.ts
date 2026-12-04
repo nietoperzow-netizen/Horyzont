@@ -84,8 +84,10 @@ export interface ObjectLifecycleEvent {
 export interface PhotoAttachmentRef {
   id: string;
   fileName: string;
-  mediaType?: 'photo' | 'video';
+  mediaType?: 'photo' | 'video' | 'stream';
   mimeType?: string;
+  streamUrl?: string;
+  streamLive?: boolean;
   takenAt: string;
   authorUid: string;
   authorName: string;
