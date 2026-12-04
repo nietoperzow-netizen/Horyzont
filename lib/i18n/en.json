@@ -480,7 +480,10 @@
     "windLineWidthLabel": "Stroke width (px)",
     "windMinAlphaLabel": "Minimum streak opacity",
     "windResetDefaultsBtn": "Reset defaults",
-    "windApplyOptionsBtn": "Apply settings"
+    "windApplyOptionsBtn": "Apply settings",
+    "regionalBufferTitle": "Regional Buffer",
+    "regionalBufferDesc": "Fetches a coherent synoptic background for the chosen radius. The drawn area acts as a precise tactical clipping mask.",
+    "clipToRoiLabel": "Tactical mask (clip to drawn area)"
   },
   "contextMenu": {
     "ariaLabel": "Map context menu",

@@ -117,7 +117,9 @@ export function buildScalarFieldCanvas(params: {
   for (let py = 0; py < h; py++) {
     for (let px = 0; px < w; px++) {
       const fx = px / (w - 1);
-      const fy = py / (h - 1);
+      // In buildUniformAxes, r=0 is South, r=rows-1 is North.
+      // py=0 is canvas top (North), so fy must be 1 at py=0.
+      const fy = 1 - py / (h - 1);
 
       const rFloat = fy * (rows - 1);
       const cFloat = fx * (cols - 1);
@@ -208,12 +210,9 @@ function drawPressureIsolines(params: {
   snapshot: WeatherGridSnapshot;
   hourIndex: number;
   basemapMode: 'osm' | 'dark';
-  minX: number;
-  minY: number;
-  width: number;
-  height: number;
+  targetBounds: OverlayBoundingBox;
 }) {
-  const { ctx, map, snapshot, hourIndex, basemapMode, minX, minY, width, height } = params;
+  const { ctx, map, snapshot, hourIndex, basemapMode, targetBounds } = params;
   const slice = snapshot.hours[Math.max(0, Math.min(snapshot.hours.length - 1, hourIndex))];
   if (!slice) return;
 
@@ -224,20 +223,18 @@ function drawPressureIsolines(params: {
   ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
   ctx.fillStyle = basemapMode === 'dark' ? '#f2f2f2' : '#171717';
 
-  const centerLat = (snapshot.bounds.north + snapshot.bounds.south) / 2;
-  const centerLon = (snapshot.bounds.east + snapshot.bounds.west) / 2;
+  const centerLat = (targetBounds.north + targetBounds.south) / 2;
+  const centerLon = (targetBounds.east + targetBounds.west) / 2;
   const sample = sampleWeatherGridAt(snapshot, hourIndex, centerLat, centerLon);
   if (sample) {
     const pt = map.project([centerLon, centerLat]);
-    if (pt.x >= minX && pt.x <= minX + width && pt.y >= minY && pt.y <= minY + height) {
-      const label = `${sample.surfacePressureHpa.toFixed(0)} hPa · ${sample.visibilityKm.toFixed(0)} km`;
-      const textW = ctx.measureText(label).width;
-      ctx.fillStyle =
-        basemapMode === 'dark' ? 'rgba(18, 18, 18, 0.78)' : 'rgba(255, 255, 255, 0.84)';
-      ctx.fillRect(pt.x - textW / 2 - 5, pt.y - 20, textW + 10, 18);
-      ctx.fillStyle = basemapMode === 'dark' ? '#f2f2f2' : '#171717';
-      ctx.fillText(label, pt.x - textW / 2, pt.y - 7);
-    }
+    const label = `${sample.surfacePressureHpa.toFixed(0)} hPa · ${sample.visibilityKm.toFixed(0)} km`;
+    const textW = ctx.measureText(label).width;
+    ctx.fillStyle =
+      basemapMode === 'dark' ? 'rgba(18, 18, 18, 0.78)' : 'rgba(255, 255, 255, 0.84)';
+    ctx.fillRect(pt.x - textW / 2 - 5, pt.y - 20, textW + 10, 18);
+    ctx.fillStyle = basemapMode === 'dark' ? '#f2f2f2' : '#171717';
+    ctx.fillText(label, pt.x - textW / 2, pt.y - 7);
   }
   ctx.restore();
 }
@@ -248,35 +245,63 @@ function drawTemperatureLabels(params: {
   snapshot: WeatherGridSnapshot;
   hourIndex: number;
   basemapMode: 'osm' | 'dark';
+  targetBounds: OverlayBoundingBox;
 }) {
-  const { ctx, map, snapshot, hourIndex, basemapMode } = params;
+  const { ctx, map, snapshot, hourIndex, basemapMode, targetBounds } = params;
   const slice = snapshot.hours[Math.max(0, Math.min(snapshot.hours.length - 1, hourIndex))];
   if (!slice) return;
 
   ctx.save();
   ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
 
-  const stepR = Math.max(1, Math.floor(snapshot.rows / 3));
-  const stepC = Math.max(1, Math.floor(snapshot.cols / 3));
+  let renderedNodes = 0;
+  const stepR = Math.max(1, Math.floor(snapshot.rows / 4));
+  const stepC = Math.max(1, Math.floor(snapshot.cols / 4));
 
   for (let r = 0; r < snapshot.rows; r += stepR) {
     for (let c = 0; c < snapshot.cols; c += stepC) {
-      const idx = r * snapshot.cols + c;
-      const tVal = slice.temperatureC[idx];
-      if (tVal !== undefined) {
-        const lat = snapshot.latitudes[r];
-        const lon = snapshot.longitudes[c];
-        const pt = map.project([lon, lat]);
-        const text = `${tVal.toFixed(1)}°`;
-        ctx.strokeStyle =
-          basemapMode === 'dark' ? 'rgba(10, 10, 10, 0.85)' : 'rgba(255, 255, 255, 0.9)';
-        ctx.lineWidth = 3;
-        ctx.strokeText(text, pt.x - 10, pt.y + 4);
-        ctx.fillStyle = basemapMode === 'dark' ? '#ffffff' : '#0f172a';
-        ctx.fillText(text, pt.x - 10, pt.y + 4);
+      const lat = snapshot.latitudes[r];
+      const lon = snapshot.longitudes[c];
+      if (
+        lon >= targetBounds.west &&
+        lon <= targetBounds.east &&
+        lat >= targetBounds.south &&
+        lat <= targetBounds.north
+      ) {
+        const idx = r * snapshot.cols + c;
+        const tVal = slice.temperatureC[idx];
+        if (tVal !== undefined) {
+          const pt = map.project([lon, lat]);
+          const text = `${tVal.toFixed(1)}°`;
+          ctx.strokeStyle =
+            basemapMode === 'dark' ? 'rgba(10, 10, 10, 0.85)' : 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 3;
+          ctx.strokeText(text, pt.x - 10, pt.y + 4);
+          ctx.fillStyle = basemapMode === 'dark' ? '#ffffff' : '#0f172a';
+          ctx.fillText(text, pt.x - 10, pt.y + 4);
+          renderedNodes++;
+        }
       }
     }
   }
+
+  // If tactical mask is between regional nodes, render temperature at center
+  if (renderedNodes === 0) {
+    const centerLat = (targetBounds.north + targetBounds.south) / 2;
+    const centerLon = (targetBounds.east + targetBounds.west) / 2;
+    const sample = sampleWeatherGridAt(snapshot, hourIndex, centerLat, centerLon);
+    if (sample) {
+      const pt = map.project([centerLon, centerLat]);
+      const text = `${sample.temperatureC.toFixed(1)}°`;
+      ctx.strokeStyle =
+        basemapMode === 'dark' ? 'rgba(10, 10, 10, 0.85)' : 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(text, pt.x - 10, pt.y + 4);
+      ctx.fillStyle = basemapMode === 'dark' ? '#ffffff' : '#0f172a';
+      ctx.fillText(text, pt.x - 10, pt.y + 4);
+    }
+  }
+
   ctx.restore();
 }
 
@@ -294,6 +319,7 @@ export function renderWeatherOverlayFrame(params: {
   basemapMode: 'osm' | 'dark';
   advanceParticles: boolean;
   windOptions?: WindRenderOptions;
+  clipToRoi?: boolean;
 }) {
   const {
     canvas,
@@ -309,6 +335,7 @@ export function renderWeatherOverlayFrame(params: {
     basemapMode,
     advanceParticles,
     windOptions = DEFAULT_WIND_RENDER_OPTIONS,
+    clipToRoi = true,
   } = params;
 
   const ctx = canvas.getContext('2d');
@@ -370,6 +397,21 @@ export function renderWeatherOverlayFrame(params: {
 
     if (width < 2 || height < 2) continue;
 
+    // Projected regional bounds (from snapshot.bounds)
+    let regMinX = minX;
+    let regMinY = minY;
+    let regWidth = width;
+    let regHeight = height;
+
+    if (snapshot) {
+      const regTl = map.project([snapshot.bounds.west, snapshot.bounds.north]);
+      const regBr = map.project([snapshot.bounds.east, snapshot.bounds.south]);
+      regMinX = Math.min(regTl.x, regBr.x);
+      regMinY = Math.min(regTl.y, regBr.y);
+      regWidth = Math.abs(regBr.x - regTl.x);
+      regHeight = Math.abs(regBr.y - regTl.y);
+    }
+
     // Subtle interior tint so the ROI footprint is always visible even while Open-Meteo loads
     ctx.save();
     ctx.fillStyle =
@@ -381,19 +423,32 @@ export function renderWeatherOverlayFrame(params: {
           ? 'rgba(14, 116, 144, 0.1)'
           : 'rgba(14, 116, 144, 0.04)';
     ctx.fillRect(minX, minY, width, height);
+
+    if (!clipToRoi && snapshot) {
+      ctx.fillStyle =
+        basemapMode === 'dark' ? 'rgba(255, 255, 255, 0.015)' : 'rgba(14, 116, 144, 0.02)';
+      ctx.fillRect(regMinX, regMinY, regWidth, regHeight);
+    }
     ctx.restore();
 
     if (snapshot && activeLayers.length > 0 && width > 4 && height > 4) {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(minX, minY, width, height);
+      if (clipToRoi) {
+        // Tactical mask: clip rendering strictly to the user's tactical ROI
+        ctx.rect(minX, minY, width, height);
+      } else {
+        // Full regional view: clip to the regional buffer footprint
+        ctx.rect(regMinX, regMinY, regWidth, regHeight);
+      }
       ctx.clip();
 
       const scalarCanvas = scalarCanvasMap.get(area.id) ?? null;
       if (scalarCanvas) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(scalarCanvas, minX, minY, width, height);
+        // Render the regional scalar field at its exact geographic coordinate footprint
+        ctx.drawImage(scalarCanvas, regMinX, regMinY, regWidth, regHeight);
       }
 
       if (activeLayers.includes('pressure_visibility')) {
@@ -403,10 +458,7 @@ export function renderWeatherOverlayFrame(params: {
           snapshot,
           hourIndex,
           basemapMode,
-          minX,
-          minY,
-          width,
-          height,
+          targetBounds: clipToRoi ? bounds : snapshot.bounds,
         });
       }
 
@@ -417,6 +469,7 @@ export function renderWeatherOverlayFrame(params: {
           snapshot,
           hourIndex,
           basemapMode,
+          targetBounds: clipToRoi ? bounds : snapshot.bounds,
         });
       }
 
@@ -424,14 +477,18 @@ export function renderWeatherOverlayFrame(params: {
         if (reducedMotion) {
           ctx.strokeStyle = basemapMode === 'dark' ? '#f2f2f2' : '#171717';
           ctx.lineWidth = windOptions.lineWidthPx;
+          const targetMinX = clipToRoi ? minX : regMinX;
+          const targetMinY = clipToRoi ? minY : regMinY;
+          const targetW = clipToRoi ? width : regWidth;
+          const targetH = clipToRoi ? height : regHeight;
           const spacingPx = 52;
-          const colsScreen = Math.max(2, Math.floor(width / spacingPx));
-          const rowsScreen = Math.max(2, Math.floor(height / spacingPx));
+          const colsScreen = Math.max(2, Math.floor(targetW / spacingPx));
+          const rowsScreen = Math.max(2, Math.floor(targetH / spacingPx));
 
           for (let r = 0; r < rowsScreen; r++) {
-            const sy = minY + ((r + 0.5) / rowsScreen) * height;
+            const sy = targetMinY + ((r + 0.5) / rowsScreen) * targetH;
             for (let c = 0; c < colsScreen; c++) {
-              const sx = minX + ((c + 0.5) / colsScreen) * width;
+              const sx = targetMinX + ((c + 0.5) / colsScreen) * targetW;
               const geo = map.unproject([sx, sy]);
               const sample = sampleWeatherGridAt(snapshot, hourIndex, geo.lat, geo.lng);
               if (!sample) continue;
@@ -446,14 +503,28 @@ export function renderWeatherOverlayFrame(params: {
             }
           }
         } else {
-          const lonSpan = Math.max(1e-6, bounds.east - bounds.west);
-          const latSpan = Math.max(1e-6, bounds.north - bounds.south);
-          const degPerPxLon = lonSpan / Math.max(1, width);
-          const degPerPxLat = latSpan / Math.max(1, height);
+          // Simulation bounds: tactical bounds with 25% margin (clamped to regional bounds) so particles flow across boundary
+          const padLon = clipToRoi ? Math.max(0.015, (bounds.east - bounds.west) * 0.25) : 0;
+          const padLat = clipToRoi ? Math.max(0.015, (bounds.north - bounds.south) * 0.25) : 0;
+          const simBounds: OverlayBoundingBox = clipToRoi
+            ? {
+                west: Math.max(snapshot.bounds.west, bounds.west - padLon),
+                east: Math.min(snapshot.bounds.east, bounds.east + padLon),
+                south: Math.max(snapshot.bounds.south, bounds.south - padLat),
+                north: Math.min(snapshot.bounds.north, bounds.north + padLat),
+              }
+            : snapshot.bounds;
+
+          const activeAreaW = clipToRoi ? width : regWidth;
+          const activeAreaH = clipToRoi ? height : regHeight;
+          const simSpanLon = Math.max(1e-6, simBounds.east - simBounds.west);
+          const simSpanLat = Math.max(1e-6, simBounds.north - simBounds.south);
+          const degPerPxLon = simSpanLon / Math.max(1, activeAreaW * (clipToRoi ? 1.5 : 1.0));
+          const degPerPxLat = simSpanLat / Math.max(1, activeAreaH * (clipToRoi ? 1.5 : 1.0));
 
           const minCap = Math.min(windOptions.minParticles, windOptions.maxParticles);
           const maxCap = Math.max(windOptions.minParticles, windOptions.maxParticles);
-          const screenUnits = (width * height) / 10000;
+          const screenUnits = (activeAreaW * activeAreaH) / 10000;
           const targetCount =
             windOptions.densityMode === 'fixed'
               ? windOptions.fixedParticleCount
@@ -467,7 +538,7 @@ export function renderWeatherOverlayFrame(params: {
           let areaParticles = particles.filter((p) => p.areaId === area.id);
           if (areaParticles.length < targetCount) {
             const needed = targetCount - areaParticles.length;
-            const spawned = createWindParticles(bounds, area.id, needed);
+            const spawned = createWindParticles(simBounds, area.id, needed);
             particles.push(...spawned);
             areaParticles = areaParticles.concat(spawned);
           } else if (areaParticles.length > targetCount) {
@@ -493,10 +564,10 @@ export function renderWeatherOverlayFrame(params: {
                 const nextLat = p.lat + -Math.cos(dirRad) * stepPx * degPerPxLat;
 
                 if (
-                  nextLon < bounds.west ||
-                  nextLon > bounds.east ||
-                  nextLat < bounds.south ||
-                  nextLat > bounds.north
+                  nextLon < simBounds.west ||
+                  nextLon > simBounds.east ||
+                  nextLat < simBounds.south ||
+                  nextLat > simBounds.north
                 ) {
                   p.age = p.maxAge;
                 } else {
@@ -509,8 +580,8 @@ export function renderWeatherOverlayFrame(params: {
                   p.age += 1;
                 }
               } else {
-                p.lon = bounds.west + Math.random() * lonSpan;
-                p.lat = bounds.south + Math.random() * latSpan;
+                p.lon = simBounds.west + Math.random() * simSpanLon;
+                p.lat = simBounds.south + Math.random() * simSpanLat;
                 p.age = 0;
                 p.trail = [{ lon: p.lon, lat: p.lat }];
               }
@@ -540,6 +611,17 @@ export function renderWeatherOverlayFrame(params: {
         }
       }
 
+      ctx.restore();
+    }
+
+    // When full regional view is enabled, draw faint outline for regional buffer
+    if (!clipToRoi && snapshot) {
+      ctx.save();
+      ctx.strokeStyle =
+        basemapMode === 'dark' ? 'rgba(237, 237, 237, 0.35)' : 'rgba(23, 23, 23, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(regMinX, regMinY, regWidth, regHeight);
       ctx.restore();
     }
 

@@ -1,5 +1,12 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.11.0] - 2026-12-03
+### Dodano i zmieniono
+- **Regionalny bufor synoptyczny i taktyczna maska widokowa (Regional Background Field + Tactical Mask Clipping):** wdrożono architekturę, w której numeryczne dane pogodowe Open-Meteo pobierane są dla szerokiego, spójnego rejonu operacyjnego wokół narysowanego obszaru, a sam narysowany prostokąt stanowi wektorową maskę przycinającą płótno (`ctx.clip()`). Eliminuje to wszelkie zniekształcenia skali, sztuczne rozciąganie komórek i umożliwia płynne wnikanie smug wiatru przez granice strefy.
+- **Wybór rozmiaru bufora regionalnego w panelu:** pod suwakiem prognozy czasu dodano kasetę z czterema promieniami bufora do wyboru (`40 km` taktyczny, `80 km` operacyjny/zalecany, `160 km` rejonowy, `250 km` teatr działań) z natychmiastowym przeliczeniem i pobraniem siatki synoptycznej.
+- **Przełącznik maski taktycznej (`clipToRoi`):** użytkownik może jednym kliknięciem przełączać między precyzyjnym wycięciem do narysowanego obszaru (tryb taktyczny) a pełnym podglądem regionalnego tła synoptycznego z zaznaczonym obrysem obszaru odpowiedzialności.
+- **Korekta orientacji siatki skalarnej:** odwrócono mapowanie osi pionowej w interpolacji skalarnej, zapewniając idealne pokrycie kierunku północ-południe z układem współrzędnych mapy.
+
 ## [0.10.7] - 2026-12-03
 ### Dodano i naprawiono
 - **Minimalny rozmiar fizyczny obszaru pogodowego (`MIN_WEATHER_ROI_SPAN_DEG` = 0.15° ~15 km):** wprowadzono minimalny dopuszczalny zasięg geograficzny obszarów pogody, uniemożliwiający sztuczne próbkowanie i rozciąganie pojedynczej komórki numerycznego modelu pogody (NWP: ICON-EU ~7 km, ECMWF ~9–25 km) na mikroobszary, co eliminowało różnice wartości i tworzyło iluzję jednolicie zalanych basenów.

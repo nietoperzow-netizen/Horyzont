@@ -88,6 +88,8 @@ export interface WindRenderOptions {
   minAlpha: number;
 }
 
+export type RegionalBufferKm = 40 | 80 | 160 | 250;
+
 export interface OverlayCacheState {
   version: 2;
   areas: WeatherAreaROI[];
@@ -96,4 +98,7 @@ export interface OverlayCacheState {
   hourIndex: number;
   activeLayers: WeatherLayerId[];
   windOptions?: WindRenderOptions;
+  regionalBufferKm?: number;
+  clipToRoi?: boolean;
 }
+

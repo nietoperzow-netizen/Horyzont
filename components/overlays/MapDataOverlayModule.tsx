@@ -33,12 +33,15 @@ import type {
   MapContextOverlayProvider,
 } from '@/lib/map/contextMenuTypes';
 import {
+  calculateRegionalBounds,
+  DEFAULT_REGIONAL_BUFFER_KM,
   fetchOpenMeteoGrid,
   formatCompassBearing,
   getNearestLocationName,
   isPointInsideBox,
   MIN_WEATHER_ROI_SPAN_DEG,
   normalizeBoundingBox,
+  REGIONAL_BUFFER_OPTIONS,
   sampleWeatherGridAt,
 } from '@/lib/overlays/openMeteoAdapter';
 import {
@@ -130,6 +133,8 @@ export function MapDataOverlayModule({
   }));
   const [windOptionsModalOpen, setWindOptionsModalOpen] = useState(false);
   const [hourIndex, setHourIndex] = useState(0);
+  const [regionalBufferKm, setRegionalBufferKm] = useState<number>(DEFAULT_REGIONAL_BUFFER_KM);
+  const [clipToRoi, setClipToRoi] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inspectedCoords, setInspectedCoords] = useState<{
@@ -169,6 +174,8 @@ export function MapDataOverlayModule({
   const suppressRef = useRef(suppressInteractions);
   const drawModeRef = useRef(drawMode);
   const windOptionsRef = useRef(windOptions);
+  const regionalBufferKmRef = useRef(regionalBufferKm);
+  const clipToRoiRef = useRef(clipToRoi);
 
   useEffect(() => {
     areasRef.current = areas;
@@ -181,6 +188,8 @@ export function MapDataOverlayModule({
     suppressRef.current = suppressInteractions;
     drawModeRef.current = drawMode;
     windOptionsRef.current = windOptions;
+    regionalBufferKmRef.current = regionalBufferKm;
+    clipToRoiRef.current = clipToRoi;
   }, [
     areas,
     activeAreaId,
@@ -192,6 +201,8 @@ export function MapDataOverlayModule({
     suppressInteractions,
     drawMode,
     windOptions,
+    regionalBufferKm,
+    clipToRoi,
   ]);
 
   // Hydrate isolated cache on mount safely without clobbering stored areas
@@ -205,6 +216,12 @@ export function MapDataOverlayModule({
       setActiveLayers(cached.activeLayers);
       if (cached.windOptions) {
         setWindOptions(cached.windOptions);
+      }
+      if (cached.regionalBufferKm) {
+        setRegionalBufferKm(cached.regionalBufferKm);
+      }
+      if (typeof cached.clipToRoi === 'boolean') {
+        setClipToRoi(cached.clipToRoi);
       }
 
       if (cached.areas && cached.areas.length > 0) {
@@ -249,8 +266,19 @@ export function MapDataOverlayModule({
       hourIndex,
       activeLayers,
       windOptions,
+      regionalBufferKm,
+      clipToRoi,
     });
-  }, [areas, activeAreaId, globalWeatherActive, hourIndex, activeLayers, windOptions]);
+  }, [
+    areas,
+    activeAreaId,
+    globalWeatherActive,
+    hourIndex,
+    activeLayers,
+    windOptions,
+    regionalBufferKm,
+    clipToRoi,
+  ]);
 
   // Close palette / rename / edit / draw on Escape
   useEffect(() => {
@@ -289,9 +317,9 @@ export function MapDataOverlayModule({
     return editingAreaId ? areas.find((a) => a.id === editingAreaId) ?? null : null;
   }, [areas, editingAreaId]);
 
-  // Fetch Open-Meteo grid for specified ROI
+  // Fetch Open-Meteo grid for specified ROI with regional buffer
   const loadWeatherForArea = useCallback(
-    async (areaId: string, targetBounds: OverlayBoundingBox) => {
+    async (areaId: string, areaBounds: OverlayBoundingBox, bufferOverrideKm?: number) => {
       if (isOffgrid) return;
       fetchAbortRef.current?.abort();
       const controller = new AbortController();
@@ -300,7 +328,9 @@ export function MapDataOverlayModule({
       setIsLoading(true);
       setErrorMsg(null);
       try {
-        const nextSnapshot = await fetchOpenMeteoGrid(targetBounds, controller.signal);
+        const effBuffer = bufferOverrideKm ?? regionalBufferKmRef.current;
+        const regionalBounds = calculateRegionalBounds(areaBounds, effBuffer);
+        const nextSnapshot = await fetchOpenMeteoGrid(regionalBounds, controller.signal);
         if (!controller.signal.aborted) {
           setAreas((prev) =>
             prev.map((a) =>
@@ -315,7 +345,7 @@ export function MapDataOverlayModule({
           );
           particlesRef.current = [
             ...particlesRef.current.filter((p) => p.areaId !== areaId),
-            ...createWindParticles(targetBounds, areaId),
+            ...createWindParticles(regionalBounds, areaId),
           ];
         }
       } catch (err) {
@@ -328,6 +358,17 @@ export function MapDataOverlayModule({
       }
     },
     [isOffgrid, t]
+  );
+
+  const handleSelectRegionalBuffer = useCallback(
+    (newKm: number) => {
+      setRegionalBufferKm(newKm);
+      regionalBufferKmRef.current = newKm;
+      if (activeArea) {
+        loadWeatherForArea(activeArea.id, activeArea.bounds, newKm);
+      }
+    },
+    [activeArea, loadWeatherForArea]
   );
 
   // Offscreen scalar bitmaps per area
@@ -426,6 +467,7 @@ export function MapDataOverlayModule({
         basemapMode: basemapModeRef.current,
         advanceParticles,
         windOptions: windOptionsRef.current,
+        clipToRoi: clipToRoiRef.current,
       });
     };
 
@@ -535,6 +577,7 @@ export function MapDataOverlayModule({
     basemapMode,
     reducedMotion,
     windOptions,
+    clipToRoi,
     updateHandlePositions,
   ]);
 
@@ -1767,6 +1810,51 @@ export function MapDataOverlayModule({
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Regional Buffer & Tactical Mask Section */}
+            {activeArea?.snapshot && (
+              <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="text-[var(--text-muted)]">
+                    {t('overlays.regionalBufferTitle')}
+                  </span>
+                  <span className="text-[var(--text-primary)] font-medium tabular-nums">
+                    ±{regionalBufferKm} km
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1">
+                  {REGIONAL_BUFFER_OPTIONS.map((opt) => {
+                    const isSelected = regionalBufferKm === opt.km;
+                    return (
+                      <button
+                        key={opt.km}
+                        type="button"
+                        onClick={() => handleSelectRegionalBuffer(opt.km)}
+                        title={locale === 'pl' ? opt.descPl : opt.descEn}
+                        className={`min-h-[44px] md:min-h-[32px] px-2 py-1.5 rounded-[6px] border text-xs font-mono font-medium transition-colors cursor-pointer flex flex-col items-center justify-center ${
+                          isSelected
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)] shadow-xs'
+                            : 'bg-[var(--canvas-bg)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span>{opt.km} km</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <label className="flex items-center gap-2 pt-1 text-[11px] font-mono text-[var(--text-secondary)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={clipToRoi}
+                    onChange={(e) => setClipToRoi(e.target.checked)}
+                    className="w-4 h-4 rounded-[4px] border-[var(--border-subtle)] accent-[var(--accent-primary)] cursor-pointer"
+                  />
+                  <span>{t('overlays.clipToRoiLabel')}</span>
+                </label>
               </div>
             )}
 

@@ -56,6 +56,8 @@ export function createEmptyOverlayCache(): OverlayCacheState {
     hourIndex: 0,
     activeLayers: [...DEFAULT_WEATHER_LAYERS],
     windOptions: { ...DEFAULT_WIND_RENDER_OPTIONS },
+    regionalBufferKm: 80,
+    clipToRoi: true,
   };
 }
 
@@ -87,6 +89,8 @@ export function loadOverlayCache(): OverlayCacheState {
             hourIndex: v1Parsed.hourIndex ?? 0,
             activeLayers: v1Parsed.activeLayers ?? [...DEFAULT_WEATHER_LAYERS],
             windOptions: { ...DEFAULT_WIND_RENDER_OPTIONS },
+            regionalBufferKm: 80,
+            clipToRoi: true,
           };
         }
       }
@@ -107,6 +111,11 @@ export function loadOverlayCache(): OverlayCacheState {
           ? parsed.activeLayers
           : [...DEFAULT_WEATHER_LAYERS],
       windOptions: normalizeWindOptions(parsed.windOptions),
+      regionalBufferKm:
+        typeof parsed.regionalBufferKm === 'number' && parsed.regionalBufferKm > 0
+          ? parsed.regionalBufferKm
+          : 80,
+      clipToRoi: parsed.clipToRoi !== false,
     };
   } catch {
     return createEmptyOverlayCache();
@@ -132,6 +141,8 @@ export function clearOverlayCacheSnapshot(): OverlayCacheState {
     hourIndex: 0,
     activeLayers: [...DEFAULT_WEATHER_LAYERS],
     windOptions: existing.windOptions ?? { ...DEFAULT_WIND_RENDER_OPTIONS },
+    regionalBufferKm: existing.regionalBufferKm ?? 80,
+    clipToRoi: existing.clipToRoi !== false,
   };
   saveOverlayCache(next);
   return next;

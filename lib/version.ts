@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.10.7';
+export const APP_VERSION = '0.11.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.11.0',
+    date: '2026-12-03',
+    summaryPl:
+      'Wdrożono architekturę regionalnego bufora synoptycznego z taktyczną maską widokową (Regional Background Field + Tactical Mask ROI Clipping): dane pogodowe są pobierane dla szerokiego rejonu wokół obszaru, a narysowane granice działają jako maska przycinająca render (ctx.clip). W panelu pogodowych warstw mapy dodano selektor rozmiaru bufora (40 km, 80 km, 160 km, 250 km) oraz przełącznik maskowania taktycznego.',
+    summaryEn:
+      'Implemented regional synoptic background buffer architecture with tactical mask clipping (Regional Background Field + Tactical Mask ROI Clipping): weather is sampled across a wide regional footprint, while user-drawn boundaries act as a canvas clipping mask (ctx.clip). Added regional buffer size selector (40 km, 80 km, 160 km, 250 km) and tactical mask toggle under the forecast timeline slider.',
+  },
   {
     version: '0.10.7',
     date: '2026-12-03',

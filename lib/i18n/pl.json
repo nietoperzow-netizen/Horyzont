@@ -480,7 +480,10 @@
     "windLineWidthLabel": "Grubość kreski (px)",
     "windMinAlphaLabel": "Minimalne krycie smug",
     "windResetDefaultsBtn": "Przywróć domyślne",
-    "windApplyOptionsBtn": "Zastosuj ustawienia"
+    "windApplyOptionsBtn": "Zastosuj ustawienia",
+    "regionalBufferTitle": "Bufor regionalny",
+    "regionalBufferDesc": "Pobiera stałe tło synoptyczne dla wybranego promienia. Narysowany obszar stanowi precyzyjną maskę widokową.",
+    "clipToRoiLabel": "Maska taktyczna (przytnij do narysowanego obszaru)"
   },
   "contextMenu": {
     "ariaLabel": "Menu kontekstowe mapy",

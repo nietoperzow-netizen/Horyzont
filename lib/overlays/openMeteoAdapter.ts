@@ -11,6 +11,49 @@ export const MIN_WEATHER_ROI_SPAN_DEG = 0.15;
 const MIN_SPAN_DEG = MIN_WEATHER_ROI_SPAN_DEG;
 const MAX_FORECAST_HOURS = 48;
 
+export const DEFAULT_REGIONAL_BUFFER_KM = 80;
+
+export interface RegionalBufferOption {
+  km: number;
+  labelPl: string;
+  labelEn: string;
+  descPl: string;
+  descEn: string;
+}
+
+export const REGIONAL_BUFFER_OPTIONS: RegionalBufferOption[] = [
+  { km: 40, labelPl: '40 km', labelEn: '40 km', descPl: 'Taktyczny (lokalny sektor)', descEn: 'Tactical (local sector)' },
+  { km: 80, labelPl: '80 km', labelEn: '80 km', descPl: 'Operacyjny (zalecany)', descEn: 'Operational (recommended)' },
+  { km: 160, labelPl: '160 km', labelEn: '160 km', descPl: 'Rejonowy (szeroki front)', descEn: 'Sector (wide front)' },
+  { km: 250, labelPl: '250 km', labelEn: '250 km', descPl: 'Strategiczny (teatr działań)', descEn: 'Strategic (theater)' },
+];
+
+export function calculateRegionalBounds(
+  bounds: OverlayBoundingBox,
+  bufferKm: number = DEFAULT_REGIONAL_BUFFER_KM
+): OverlayBoundingBox {
+  const centerLat = (bounds.south + bounds.north) / 2;
+  const centerLon = (bounds.west + bounds.east) / 2;
+
+  // 1 degree latitude ≈ 111.13 km
+  const latPadDeg = Math.max(0.12, bufferKm / 111.13);
+  // 1 degree longitude at latitude phi ≈ 111.13 * cos(lat) km
+  const cosLat = Math.cos((centerLat * Math.PI) / 180);
+  const lonPadDeg = Math.max(0.12, bufferKm / (111.13 * Math.max(0.2, Math.abs(cosLat))));
+
+  const south = Math.max(-85, Math.min(bounds.south, centerLat - latPadDeg));
+  const north = Math.min(85, Math.max(bounds.north, centerLat + latPadDeg));
+  const west = Math.max(-179.9, Math.min(bounds.west, centerLon - lonPadDeg));
+  const east = Math.min(179.9, Math.max(bounds.east, centerLon + lonPadDeg));
+
+  return {
+    west: Number(west.toFixed(4)),
+    south: Number(south.toFixed(4)),
+    east: Number(east.toFixed(4)),
+    north: Number(north.toFixed(4)),
+  };
+}
+
 export function normalizeBoundingBox(
   a: { lat: number; lon: number },
   b: { lat: number; lon: number }
@@ -101,8 +144,8 @@ export async function fetchOpenMeteoGrid(
 ): Promise<WeatherGridSnapshot> {
   const lonSpan = Math.abs(bounds.east - bounds.west);
   const latSpan = Math.abs(bounds.north - bounds.south);
-  const rows = latSpan > 1.5 ? 7 : 6;
-  const cols = lonSpan > 2.0 ? 7 : 6;
+  const rows = latSpan > 2.0 ? 8 : latSpan > 1.0 ? 7 : 6;
+  const cols = lonSpan > 2.5 ? 8 : lonSpan > 1.5 ? 7 : 6;
 
   const { latitudes, longitudes } = buildUniformAxes(bounds, rows, cols);
 
