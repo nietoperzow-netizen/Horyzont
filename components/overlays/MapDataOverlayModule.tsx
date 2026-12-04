@@ -37,6 +37,7 @@ import {
   formatCompassBearing,
   getNearestLocationName,
   isPointInsideBox,
+  MIN_WEATHER_ROI_SPAN_DEG,
   normalizeBoundingBox,
   sampleWeatherGridAt,
 } from '@/lib/overlays/openMeteoAdapter';
@@ -82,7 +83,7 @@ type DrawMode =
   | 'drawing_second_point'
   | 'drawing_preview';
 
-const MIN_CORNER_SPAN_DEG = 0.015;
+const MIN_CORNER_SPAN_DEG = MIN_WEATHER_ROI_SPAN_DEG;
 
 function getLayerIcon(layerId: WeatherLayerId) {
   switch (layerId) {

@@ -6,7 +6,9 @@ import type {
 } from './types';
 
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
-const MIN_SPAN_DEG = 0.01;
+// Minimum spatial span ~15 km (0.15 deg) to prevent sub-cell artificial oversampling of single NWP cells
+export const MIN_WEATHER_ROI_SPAN_DEG = 0.15;
+const MIN_SPAN_DEG = MIN_WEATHER_ROI_SPAN_DEG;
 const MAX_FORECAST_HOURS = 48;
 
 export function normalizeBoundingBox(

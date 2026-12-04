@@ -1,5 +1,12 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.10.7] - 2026-12-03
+### Dodano i naprawiono
+- **Minimalny rozmiar fizyczny obszaru pogodowego (`MIN_WEATHER_ROI_SPAN_DEG` = 0.15° ~15 km):** wprowadzono minimalny dopuszczalny zasięg geograficzny obszarów pogody, uniemożliwiający sztuczne próbkowanie i rozciąganie pojedynczej komórki numerycznego modelu pogody (NWP: ICON-EU ~7 km, ECMWF ~9–25 km) na mikroobszary, co eliminowało różnice wartości i tworzyło iluzję jednolicie zalanych basenów.
+- **Radarowa kalibracja warstwy opadów (brak tła poniżej 0.15 mm/h):** dostosowano progi detekcji i rampę barwną deszczu do standardów radarów meteorologicznych (IMGW/DWD) — śladowa wilgotność i mżawki poniżej 0.15 mm/h pozostają przezroczyste, a kolorowanie narasta stopniowo z deszczem lekkim, umiarkowanym i ulewą.
+- **Płynne wygaszanie krawędzi rastra (edge feathering 8%):** dodano radialny/brzegowy spadek krycia na zewnętrznych 8% obszaru dla warstw skalarnych (deszcz, zachmurzenie, temperatura), dzięki czemu dane płynnie wtapiają się w mapę i nie tworzą ostrych, prostokątnych odcięć płótna.
+- **Kompendium wiedzy w dokumentacji:** sporządzono wyczerpujący dokument techniczny (`docs/rozdzielczosc-modeli-pogodowych-i-renderowanie-raster.md` oraz powiązany artefakt) wyjaśniający fizykę modeli NWP, różnicę między interpolacją a rozdzielczością fizyczną oraz zasady doboru rozmiarów ROI.
+
 ## [0.10.6] - 2026-12-03
 ### Zmieniono
 - **Zintegrowany przycisk opcji wiatru z ikoną koła zębatego:** przeniesiono przycisk „Opcje” z ikoną koła zębatego (`Settings`) bezpośrednio do wnętrza kontenera włączającego podgląd wiatru w palecie warstw pogody, eliminując zbędny podział na osobne przyciski i zachowując niezależną akcję wywołania modalu (`e.stopPropagation()`).

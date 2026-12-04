@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.10.6';
+export const APP_VERSION = '0.10.7';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.10.7',
+    date: '2026-12-03',
+    summaryPl:
+      'Wprowadzono fizyczny minimalny wymiar obszaru pogody (~15 km / 0.15°) zapobiegający sztucznemu przeskalowaniu pojedynczych komórek modeli NWP (ICON/ECMWF), skalibrowano próg detekcji deszczu zgodnie ze standardem radarowym (brak tła poniżej 0.15 mm/h) oraz dodano płynne wygaszanie krawędzi (feathering 8%) likwidujące ostre prostokątne odcięcia rastrów.',
+    summaryEn:
+      'Enforced minimum physical weather ROI span (~15 km / 0.15 deg) preventing artificial sub-cell oversampling of NWP model cells (ICON/ECMWF), calibrated radar precipitation cutoff (<0.15 mm/h transparent), and applied smooth 8% boundary feathering to eliminate harsh rectangular raster clipping.',
+  },
   {
     version: '0.10.6',
     date: '2026-12-03',

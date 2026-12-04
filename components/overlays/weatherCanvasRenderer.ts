@@ -70,11 +70,12 @@ function sampleColorRamp(
 
 const PRECIP_STOPS: Array<{ at: number; rgba: [number, number, number, number] }> = [
   { at: 0, rgba: [56, 189, 248, 0] },
-  { at: 0.08, rgba: [56, 189, 248, 55] },
-  { at: 0.5, rgba: [14, 165, 233, 135] },
-  { at: 2.0, rgba: [34, 197, 94, 160] },
-  { at: 5.0, rgba: [234, 179, 8, 185] },
-  { at: 10.0, rgba: [239, 68, 68, 205] },
+  { at: 0.15, rgba: [56, 189, 248, 0] },
+  { at: 0.4, rgba: [56, 189, 248, 65] },
+  { at: 1.0, rgba: [14, 165, 233, 115] },
+  { at: 2.5, rgba: [34, 197, 94, 155] },
+  { at: 6.0, rgba: [234, 179, 8, 180] },
+  { at: 12.0, rgba: [239, 68, 68, 210] },
 ];
 
 const TEMP_STOPS: Array<{ at: number; rgba: [number, number, number, number] }> = [
@@ -171,13 +172,22 @@ export function buildScalarFieldCanvas(params: {
         a = Math.min(215, Math.max(a, cloudAlpha));
       }
 
-      if (activeLayers.includes('precipitation') && sample.precipitationMm > 0.04) {
+      if (activeLayers.includes('precipitation') && sample.precipitationMm > 0.14) {
         const pc = sampleColorRamp(PRECIP_STOPS, sample.precipitationMm);
         const blend = pc[3] / 255;
         r = Math.round(r * (1 - blend) + pc[0] * blend);
         g = Math.round(g * (1 - blend) + pc[1] * blend);
         b = Math.round(b * (1 - blend) + pc[2] * blend);
         a = Math.min(220, Math.max(a, pc[3]));
+      }
+
+      // Smooth edge feathering across outer 8% to eliminate harsh rectangular clipping boundaries
+      if (a > 0) {
+        const borderDistX = Math.min(px, w - 1 - px) / (w - 1);
+        const borderDistY = Math.min(py, h - 1 - py) / (h - 1);
+        const minBorderDist = Math.min(borderDistX, borderDistY);
+        const edgeFactor = Math.min(1, Math.max(0, minBorderDist / 0.08));
+        a = Math.round(a * edgeFactor);
       }
 
       const offset = (py * w + px) * 4;
