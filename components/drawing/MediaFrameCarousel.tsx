@@ -194,7 +194,7 @@ export function MediaFrameCarousel({
           } else {
             goPrev();
           }
-        } else if (!s.moved && !frame.obj.locked) {
+        } else if (!s.moved && !frame.obj.locked && isEditingLayer) {
           onSelectObject(frame.obj);
         }
       }}

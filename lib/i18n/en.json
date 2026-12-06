@@ -251,6 +251,7 @@
     "showFeature": "Show element on map",
     "focusFeature": "Center & select element",
     "deleteFeature": "Delete element",
+    "editFeature": "Edit element",
     "objectLockedLabel": "Locked",
     "objectLockedNotice": "This element is locked against editing and moving. Unlock it in the Layer Manager.",
     "lockFeatureBtn": "Lock element against edits",

@@ -273,6 +273,19 @@ export function FloatingLayerManager({
 
   // Pointer vertical drag-and-drop reordering state
   const [dragReorder, setDragReorder] = useState<DragReorderState | null>(null);
+  const [objectContextMenu, setObjectContextMenu] = useState<{
+    obj: MapObject;
+    layer: VectorLayer;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!objectContextMenu) return;
+    const handleWindowClick = () => setObjectContextMenu(null);
+    window.addEventListener('click', handleWindowClick);
+    return () => window.removeEventListener('click', handleWindowClick);
+  }, [objectContextMenu]);
   const dragReorderRef = useRef<DragReorderState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -693,6 +706,14 @@ export function FloatingLayerManager({
           data-layer-drop-layer={obj.layerId}
           data-layer-drop-kind="object"
           data-layer-drop-id={obj.id}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const parentLayer = layers.find((l) => l.id === obj.layerId) ?? layers[0];
+            if (parentLayer) {
+              setObjectContextMenu({ obj, layer: parentLayer, x: e.clientX, y: e.clientY });
+            }
+          }}
           className={`flex items-center gap-1 rounded-[6px] px-1 py-0.5 transition-colors ${dropBorderClass} ${
             isMultiSelected
               ? 'bg-[var(--accent-cyan)]/15 ring-1 ring-[var(--accent-cyan)]'
@@ -1638,6 +1659,50 @@ export function FloatingLayerManager({
           </div>
         )}
       </div>
+
+      {objectContextMenu && (
+        <div
+          role="menu"
+          className="fixed z-[85] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] py-1 min-w-[170px]"
+          style={{
+            left: `${Math.min(objectContextMenu.x, window.innerWidth - 190)}px`,
+            top: `${Math.min(objectContextMenu.y, window.innerHeight - 110)}px`,
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {getLayerEditPermission(
+            objectContextMenu.layer,
+            operatorIdentity.uid,
+            workspaceMode
+          ).editable && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onStartEditLayer(objectContextMenu.layer.id);
+                onSelectAndFocusFeature(objectContextMenu.obj);
+                setObjectContextMenu(null);
+              }}
+              className="w-full px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>{t('layers.editFeature')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onSelectAndFocusFeature(objectContextMenu.obj);
+              setObjectContextMenu(null);
+            }}
+            className="w-full px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <span>{t('layers.focusFeature')}</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

@@ -1892,7 +1892,13 @@ export function MapDrawingModule({
                   opacity: isInactive ? 0.35 : 1,
                 }}
                 onPointerDown={(ev) => {
-                  if (suppressInteractions || activeTool !== 'select' || isLockedObj) return;
+                  if (
+                    suppressInteractions ||
+                    activeTool !== 'select' ||
+                    isLockedObj ||
+                    !isEditable
+                  )
+                    return;
                   ev.stopPropagation();
                   onSelectObject(obj);
                   if (!isEditable || !map) return;
@@ -1976,7 +1982,13 @@ export function MapDrawingModule({
                   opacity: isInactive ? 0.4 : 1,
                 }}
                 onPointerDown={(ev) => {
-                  if (suppressInteractions || activeTool !== 'select' || isLockedObj) return;
+                  if (
+                    suppressInteractions ||
+                    activeTool !== 'select' ||
+                    isLockedObj ||
+                    !isEditable
+                  )
+                    return;
                   ev.stopPropagation();
                   onSelectObject(obj);
                   if (!isEditable || !map) return;

@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.18.0';
+export const APP_VERSION = '0.19.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.19.1',
+    date: '2026-12-04',
+    summaryPl:
+      'Wzmocniono blokadę zaznaczania obiektów na mapie dla zatwierdzonych warstw w modułach symboli, adnotacji tekstowych oraz ramek mediów. Kliknięcie lub dotknięcie elementu na mapie nie wywołuje już żadnych aktywacji ani monitów o edycję, gdy warstwa nie jest w aktywnej sesji edycji roboczej.',
+    summaryEn:
+      'Enforced strict layer-edit guarding for map feature selection across point symbols, text annotations, and media frames. Clicking or tapping elements on committed layers no longer triggers selection or edit prompts.',
+  },
+  {
+    version: '0.19.0',
+    date: '2026-12-04',
+    summaryPl:
+      'Ograniczono zaznaczanie i edycję obiektów na mapie wyłącznie do warstw znajdujących się w aktywnej sesji edycji roboczej. Po zatwierdzeniu (commit) warstwy kliknięcie obiektów na mapie nie wywołuje już monitów o edycję, co ułatwia obsługę na ekranach dotykowych w terenie. Dodano również menu kontekstowe pod prawym przyciskiem myszy (PPM) dla elementów na liście Outlinera w Menedżerze Warstw z opcją „Edytuj element”, która automatycznie otwiera sesję edycji warstwy i wskazuje wybrany obiekt.',
+    summaryEn:
+      'Restricted map object selection and editing strictly to layers currently in an active draft edit session. Once a layer is committed, clicking map features no longer triggers edit prompts, streamlining field use on touchscreens. Added a right-click context menu for Outliner items in the Layer Manager with an "Edit element" action that automatically starts layer editing and focuses the selected feature.',
+  },
   {
     version: '0.18.0',
     date: '2026-12-04',

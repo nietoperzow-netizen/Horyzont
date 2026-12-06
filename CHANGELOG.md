@@ -1,5 +1,14 @@
 # Dziennik zmian — Horyzont / Horizon
 
+## [0.19.1] - 2026-12-04
+### Naprawiono
+- **Blokada wyboru obiektów na mapie dla symboli, tekstów i ramek mediów (`MapDrawingModule`, `MediaFrameCarousel`):** usunięto lukę, w której kliknięcie symbolu, napisu lub ramki mediów na zatwierdzonej warstwie mogło wywołać wyór obiektu. Teraz interakcja z elementami na mapie jest całkowicie zablokowana poza aktywną sesją edycji warstwy.
+
+## [0.19.0] - 2026-12-04
+### Zoptymalizowano interakcję i edycję
+- **Zaznaczanie obiektów na mapie tylko podczas aktywnej edycji warstwy (`MapViewport`, `MapDrawingModule`):** zablokowano możliwość zaznaczania i edycji obiektów na mapie dla warstw zatwierdzonych (committed/locked). Kliknięcie obiektów na mapie wywołuje akcję wyboru wyłącznie wtedy, gdy ich warstwa jest w bieżącej sesji edycji roboczej, eliminując niechciane monity na ekranach dotykowych.
+- **Menu kontekstowe PPM w Menedżerze Warstw (`FloatingLayerManager`):** kliknięcie prawym przyciskiem myszy (lub długie przytrzymanie) na dowolny element w Outlinerze warstwy otwiera menu z opcją „Edytuj element”, która błyskawicznie otwiera sesję edycji danej warstwy i wskazuje element na mapie.
+
 ## [0.18.0] - 2026-12-04
 ### Dodano i przebudowano
 - **Dedykowany panel „Biblioteka Symboli” (`SymbolLibraryPanel`):** przeniesiono przeglądarkę symboli do osobnej zakładki paska aktywności (`Shapes`) z rozwijanymi folderami akordeonowymi („Symbole podstawowe” oraz paczki automatycznie tworzone z importowanych plików `.svg`/`.json`), domyślnymi ustawieniami koloru/skalowania i bezpośrednim przeciąganiem symboli na mapę (z podglądem portalu oraz obsługą kliknięcia).

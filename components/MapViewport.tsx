@@ -708,7 +708,11 @@ export function MapViewport({
         if (hit.length > 0) {
           const objId = hit[0].properties?.id;
           const found = objectsRef.current.find((o) => o.id === objId);
-          if (found && !found.locked) {
+          if (
+            found &&
+            !found.locked &&
+            found.layerId === editingLayerIdRef.current
+          ) {
             callbacksRef.current.onSelectObject(found);
             return;
           }
@@ -719,7 +723,11 @@ export function MapViewport({
           e.point.x,
           e.point.y
         );
-        if (drawnHit) {
+        if (
+          drawnHit &&
+          !drawnHit.locked &&
+          drawnHit.layerId === editingLayerIdRef.current
+        ) {
           callbacksRef.current.onSelectObject(drawnHit);
           return;
         }

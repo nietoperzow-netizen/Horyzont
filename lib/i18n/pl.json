@@ -251,6 +251,7 @@
     "showFeature": "Pokaż element na mapie",
     "focusFeature": "Centruj i wybierz element",
     "deleteFeature": "Usuń element",
+    "editFeature": "Edytuj element",
     "objectLockedLabel": "Zablokowany",
     "objectLockedNotice": "Ten element jest zablokowany kłódką przed edycją i przesunięciem. Odblokuj go w Menedżerze Warstw.",
     "lockFeatureBtn": "Zablokuj element przed zmianami",
