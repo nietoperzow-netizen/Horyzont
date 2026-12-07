@@ -654,5 +654,35 @@
     "title": "Module error",
     "description": "This module encountered an unexpected error. The map and other tools continue working normally.",
     "retryBtn": "Retry module"
+  },
+  "gpsServer": {
+    "panelTitle": "GPS Server / Traccar Webhook",
+    "enableLabel": "Traccar telemetry receiver",
+    "statusConnected": "Webhook active (listening)",
+    "statusConnecting": "Connecting to webhook...",
+    "statusDisconnected": "Disabled / offline",
+    "statusError": "Telemetry read error",
+    "refreshBtn": "Refresh",
+    "refreshTitle": "Refresh telemetry now",
+    "storageLabel": "Position store",
+    "storageRedis": "Upstash Redis",
+    "storageMemory": "Local memory (RAM)",
+    "storageUnknown": "Checking...",
+    "keyPrefixLabel": "Key",
+    "lastSyncLabel": "Last sync",
+    "pollingIntervalLabel": "Background polling interval",
+    "forwardUrlLabel": "Traccar forward.url template",
+    "forwardUrlHint": "Devices whose uniqueId ends with _Horyzont_Track are accepted automatically. Battery level is parsed from attrs/attributes JSON.",
+    "devicesHeading": "Active trackers",
+    "emptyTitle": "Waiting for first Traccar positions",
+    "emptyHint": "Send a position from any *_Horyzont_Track device — the tracker will appear automatically on the map and in this list.",
+    "courseLabel": "hdg",
+    "altitudeUnit": "m ASL",
+    "centerOnTracker": "Center map on tracker",
+    "removeTracker": "Remove tracker from list and store",
+    "closeInspector": "Close tracker preview",
+    "statusFresh": "Live",
+    "statusStale": "Stale (>5 min)"
   }
 }
+

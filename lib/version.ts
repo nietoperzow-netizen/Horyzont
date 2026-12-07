@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.27.3';
+export const APP_VERSION = '0.28.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.28.0',
+    date: '2026-12-07',
+    summaryPl:
+      'Wdrożono współdzieloną persystencję telemetrii Traccar w Upstash Redis (obsługa STORAGE_KV_REST_API_* / UPSTASH_REDIS_REST_* z pełną izolacją klucza Hash horyzont:alpha:traccar:positions i awaryjnym powrotem do RAM), usunięto placeholdery patrol1/pojazd2 na rzecz automatycznego tworzenia trackerów z webhooka, przeniesiono ciągły polling w tle do GpsServerMapLayer (z force-dynamic / no-store), dodano znaczniki mapowe z kursem i etykietą oraz kartę podglądu, pełne tłumaczenia PL/EN panelu GPS i notatkę techniczną o tymczasowym x-vercel-protection-bypass na preview.',
+    summaryEn:
+      'Implemented shared Upstash Redis telemetry persistence for Traccar webhooks (auto-detecting STORAGE_KV_REST_API_* / UPSTASH_REDIS_REST_* with isolated Hash namespace horyzont:alpha:traccar:positions and local RAM fallback), removed patrol1/pojazd2 placeholders in favor of automatic tracker creation, moved always-on background polling to GpsServerMapLayer (with force-dynamic / no-store), upgraded map markers with compass heading arrows, readable labels, and touch inspector card, localized GPS panel (PL/EN), and added a preview bypass reminder note.',
+  },
   {
     version: '0.27.3',
     date: '2026-12-06',

@@ -654,5 +654,35 @@
     "title": "Awaria modułu",
     "description": "Moduł napotkał nieoczekiwany błąd. Mapa i pozostałe narzędzia działają normalnie.",
     "retryBtn": "Uruchom ponownie"
+  },
+  "gpsServer": {
+    "panelTitle": "Serwer GPS / Webhook Traccar",
+    "enableLabel": "Odbiór telemetrii Traccar",
+    "statusConnected": "Webhook aktywny (nasłuch)",
+    "statusConnecting": "Łączenie z webhookiem...",
+    "statusDisconnected": "Wyłączony / offline",
+    "statusError": "Błąd odczytu telemetrii",
+    "refreshBtn": "Odśwież",
+    "refreshTitle": "Odśwież telemetrię teraz",
+    "storageLabel": "Magazyn pozycji",
+    "storageRedis": "Upstash Redis",
+    "storageMemory": "Pamięć lokalna (RAM)",
+    "storageUnknown": "Sprawdzanie...",
+    "keyPrefixLabel": "Klucz",
+    "lastSyncLabel": "Ostatni odczyt",
+    "pollingIntervalLabel": "Interwał odświeżania w tle",
+    "forwardUrlLabel": "Wzorzec URL w Traccar (forward.url)",
+    "forwardUrlHint": "Akceptowane są urządzenia z identyfikatorem zakończonym na _Horyzont_Track. Bateria jest automatycznie odczytywana z pola attrs/attributes.",
+    "devicesHeading": "Aktywne trackery",
+    "emptyTitle": "Oczekiwanie na pierwsze pozycje z Traccara",
+    "emptyHint": "Wyślij pozycję dla dowolnego urządzenia *_Horyzont_Track — tracker utworzy się automatycznie na mapie i na liście.",
+    "courseLabel": "kurs",
+    "altitudeUnit": "m n.p.m.",
+    "centerOnTracker": "Wycentruj mapę na trackerze",
+    "removeTracker": "Usuń tracker z listy i magazynu",
+    "closeInspector": "Zamknij podgląd trackera",
+    "statusFresh": "Aktualny",
+    "statusStale": "Starszy odczyt (>5 min)"
   }
 }
+
