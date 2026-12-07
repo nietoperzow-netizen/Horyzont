@@ -8,12 +8,13 @@ Niniejszy dokument opisuje strukturę katalogów oraz koncepcję rozszerzeń opa
 
 Po zakończeniu etapów refaktoryzacji modularnej, projekt posiada czytelny podział na warstwy rdzenia, stanów, usług synchronizacji oraz izolowanych podsystemów funkcjonalnych:
 
-- `/app/` — Główny router Next.js 15 (App Router), `layout.tsx`, `globals.css` oraz punkty wejścia API.
+- `/app/` — Główny router Next.js 15 (App Router), `layout.tsx`, `globals.css` oraz punkty wejścia API (w tym `/app/api/traccar-webhook/[uniqueId]/route.ts` dla webhooka Traccar).
 - `/components/` — Wspólne komponenty interfejsu użytkownika (`ActivityRail`, `WorkspaceShell`, okna modalne, palety) niezwiązane z logiką konkretnego modułu biznesowego.
 - `/lib/` — Usługi rdzenne, stan globalny oraz logika pomocnicza:
   - `/lib/store/appStore.ts` — Lekki centralny stan aplikacji (tryby operacji, tożsamość, aktywna warstwa).
   - `/lib/sync/` — Ujednolicona fasada `syncService` (IndexedDB, folder lokalny, ZIP, Google Drive).
   - `/lib/plugins/pluginRegistry.ts` — Centralny rejestr i kontrakt wtyczek (`HorizonPlugin`).
+  - `/lib/telemetry/traccarCache.ts` — Uniwersalny parser telemetrii Traccar (obsługa stringów numerycznych, JSON w `attrs`, epoch ms w `time`).
   - `/lib/config/`, `/lib/crypto/`, `/lib/i18n/`, `/lib/map/`, `/lib/symbols/` — Konfiguracje, kryptografia, i18n, geodezja i biblioteka symboli.
 - `/modules/` — Samowystarczalne katalogi domenowe:
   - `/modules/drawing/` — Moduł rysowania wektorowego i edycji obiektów z `useDrawingStore`.
@@ -47,12 +48,14 @@ W systemie zarejestrowane są obecnie dwa w pełni odizolowane pluginy:
   - `ChatPanel.tsx` — Interfejs boczny (rejestrujący się w lewym pasku aktywności jako panel `chat`), oferujący przełączanie kanałów, pole wprowadzania wiadomości oraz przycisk „Dołącz współrzędne GPS” (pozwalający jednym kliknięciem przypisać aktualną pozycję kursora lub zaznaczonego obiektu do wiadomości).
   - `index.ts` — Rejestracja w `pluginRegistry.register(chatPlugin)` z zachowaniem pełnej izolacji od reszty modułów rysowania i mapy.
 
-### B. Plugin Serwera GPS / Telemetrii (`modules/gpsServer/`)
-- **Cel**: Uniwersalna integracja z zewnętrznym serwerem śledzenia GPS/telemetrii (np. Traccar, OMA, własne API REST) na mapie operacyjnej.
+### B. Plugin Serwera GPS / Telemetrii (`modules/gpsServer/` + `/app/api/traccar-webhook/`)
+- **Cel**: Uniwersalna integracja z zewnętrznym serwerem śledzenia GPS/telemetrii (np. Traccar Forwarder, OMA, własne API REST) na mapie operacyjnej.
 - **Architektura**:
-  - `gpsServerStore.ts` — Stan zarządzający konfiguracją serwera (URL, token autoryzacyjny, interwał odpytywania), stanem połączenia (online/offline) oraz listą pozycji urządzeń i floty.
-  - `GpsServerPanel.tsx` — Panel boczny z pełną konfiguracją połączenia, testem łączności, suwakiem pollingu oraz podglądem aktywnych trackerów i poziomu ich baterii.
-  - `GpsServerMapLayer.tsx` — Niezależna warstwa nakładki mapowej (`MapOverlayComponent`), renderująca pozycje obiektów GPS bezpośrednio na silniku MapLibre GL JS bez obciążania głównych warstw `.geojson`.
+  - `/app/api/traccar-webhook/[uniqueId]/route.ts` — Server-side endpoint obsługujący zapytania webhook z Traccara z weryfikacją sufiksu `_Horyzont_Track`.
+  - `/lib/telemetry/traccarCache.ts` — Parser telemetrii dopasowany do logów Vercel (konwersja typów string do number, parsowanie JSON w `attrs`, epoch ms w `time`).
+  - `gpsServerStore.ts` — Stan zarządzający konfiguracją serwera, interwałem odpytywania, stanem połączenia oraz listą pozycji urządzeń i floty.
+  - `GpsServerPanel.tsx` — Panel boczny z adresem webhooka, konfiguracją interwału pollingu oraz podglądem aktywnych trackerów.
+  - `GpsServerMapLayer.tsx` — Niezależna warstwa nakładki mapowej (`MapOverlayComponent`), renderująca pozycje obiektów GPS bezpośrednio na silniku MapLibre GL JS.
   - `index.ts` — Rejestracja w `pluginRegistry.register(gpsServerPlugin)`.
 
 ---
