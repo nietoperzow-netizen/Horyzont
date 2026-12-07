@@ -9,7 +9,9 @@ export interface GpsDevicePosition {
   bearing?: number | null;
   altitudeM?: number | null;
   accuracyM?: number | null;
-  batteryPct: number;
+  batteryPct?: number | null;
+  protocol?: string | null;
+  valid?: boolean | null;
   updatedAt: string;
   rawParams?: Record<string, string>;
 }

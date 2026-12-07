@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.27.1';
+export const APP_VERSION = '0.27.3';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.27.3',
+    date: '2026-12-06',
+    summaryPl:
+      'Dostosowano parser telemetrii do rzeczywistych logów Vercel z Traccara: konwersja stringów numerycznych przez parseFloat, parsowanie obiektu JSON w atrybutach (attrs) dla batteryLevel, obsługa znacznika czasu w milisekundach (time), parsowanie stringów boolean (valid) oraz pomijanie nagłówka x-vercel-protection-bypass.',
+    summaryEn:
+      'Adapted telemetry parser to actual Vercel logs from Traccar: numeric string conversion via parseFloat, JSON parsing in attributes (attrs) for batteryLevel, millisecond epoch timestamp handling (time), boolean string parsing (valid), and ignoring x-vercel-protection-bypass header.',
+  },
+  {
+    version: '0.27.2',
+    date: '2026-12-06',
+    summaryPl:
+      'Ścisłe dostosowanie parsera do zmiennych Traccar PositionForwarderUrl.java ({latitude}, {longitude}, {speed}, {course}, {accuracy}, {altitude}, {fixTime}, {name}, {protocol}, {valid}) z obsługą ekstrakcji poziomu baterii z serializowanego obiektu JSON {attributes}.',
+    summaryEn:
+      'Strict alignment of telemetry parser with Traccar PositionForwarderUrl.java variables ({latitude}, {longitude}, {speed}, {course}, {accuracy}, {altitude}, {fixTime}, {name}, {protocol}, {valid}) and battery extraction from serialized JSON {attributes}.',
+  },
   {
     version: '0.27.1',
     date: '2026-12-06',

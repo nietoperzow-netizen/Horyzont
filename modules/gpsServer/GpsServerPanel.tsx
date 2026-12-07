@@ -89,13 +89,13 @@ export function GpsServerPanel() {
         <div className="space-y-2.5">
           <div>
             <label className="block text-[11px] font-mono text-[var(--text-secondary)] mb-1">
-              Docelowy URL Webhooka (forward w Traccar):
+              Docelowy wzorzec URL w Traccar (forward.url):
             </label>
-            <div className="p-2 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] font-mono text-[11px] text-[var(--accent-primary-fg-text,#171717)] dark:text-[#f2f2f2] break-all select-all">
-              https://horyzont-alpha.vercel.app/api/traccar-webhook/{'{uniqueId}'}
+            <div className="p-2 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] font-mono text-[10px] text-[var(--accent-primary-fg-text,#171717)] dark:text-[#f2f2f2] break-all select-all leading-relaxed">
+              https://horyzont-alpha.vercel.app/api/traccar-webhook/{'{uniqueId}'}?lat={'{latitude}'}&lon={'{longitude}'}&speed={'{speed}'}&course={'{course}'}&altitude={'{altitude}'}&accuracy={'{accuracy}'}&fixTime={'{fixTime}'}&name={'{name}'}&attributes={'{attributes}'}
             </div>
             <p className="text-[10px] text-[var(--text-muted)] pt-1 leading-relaxed">
-              Traccar przesyła dane parametrami GET (np. <code className="font-mono text-[10px]">?lat=...&lon=...</code>). Identyfikator trackera musi kończyć się sufiksem: <strong className="font-mono text-[var(--text-primary)]">_Horyzont_Track</strong>.
+              Obsługiwane zmienne z <code className="font-mono text-[10px]">PositionForwarderUrl</code>: <strong className="font-mono text-[var(--text-primary)]">{'{latitude}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{longitude}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{speed}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{course}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{altitude}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{accuracy}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{fixTime}'}</strong>, <strong className="font-mono text-[var(--text-primary)]">{'{name}'}</strong> oraz <strong className="font-mono text-[var(--text-primary)]">{'{attributes}'}</strong> (z którego automatycznie wyciągany jest stan baterii <code className="font-mono text-[9px]">batteryLevel</code>).
             </p>
           </div>
 
@@ -138,14 +138,17 @@ export function GpsServerPanel() {
                   <span>
                     {d.lat.toFixed(4)}, {d.lon.toFixed(4)}
                   </span>
-                  <span className="flex items-center gap-1 text-[var(--status-clear)]">
-                    <Battery className="w-3.5 h-3.5" /> {d.batteryPct}%
-                  </span>
+                  {typeof d.batteryPct === 'number' && (
+                    <span className="flex items-center gap-1 text-[var(--status-clear)]">
+                      <Battery className="w-3.5 h-3.5" /> {d.batteryPct}%
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center justify-between font-mono text-[9px] text-[var(--text-muted)] pt-0.5">
                   <div className="flex items-center gap-2">
                     {typeof d.altitudeM === 'number' && <span>{d.altitudeM} m n.p.m.</span>}
                     {typeof d.bearing === 'number' && <span>kurs {d.bearing}°</span>}
+                    {d.protocol && <span className="opacity-75">[{d.protocol}]</span>}
                   </div>
                   <span>{d.updatedAt.slice(11, 19)}</span>
                 </div>
