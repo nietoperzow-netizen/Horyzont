@@ -43,13 +43,15 @@
     "identitySingleUseHint": "You can set Callsign and User ID only once before creating or editing your first layer."
   },
   "tabs": {
-    "visibility": "Visibility",
+    "visibility": "Observation & Visibility",
     "symbols": "Symbol Library",
     "drawing": "Drawing & Symbols",
     "objects": "Objects",
     "reports": "Reports",
     "syncData": "Queue & Data",
-    "workspace": "Workspace Tree"
+    "workspace": "Workspace Tree",
+    "chat": "Tactical Chat",
+    "gpsServer": "GPS Server / Telemetry"
   },
   "rail": {
     "ariaLabel": "Workspace panels and map functions rail",
@@ -86,6 +88,7 @@
   },
   "visibility": {
     "sectionTitle": "Viewshed & Line-of-Sight Analysis",
+    "viewshedGroupTitle": "Viewshed Coverage Analysis",
     "observerSource": "Observation point",
     "customPoint": "Custom map point",
     "observerCoords": "Observer coordinates",
@@ -107,6 +110,7 @@
     "computeViewshed": "Compute viewshed",
     "computing": "Computing...",
     "clearAnalysis": "Clear overlays",
+    "clearViewshed": "Clear viewshed overlay",
     "resultArea": "Visible coverage",
     "resultDuration": "Compute time",
     "resultRayCount": "Rays",
@@ -119,6 +123,11 @@
     "deficit": "Obstruction excess",
     "terrainLine": "Terrain",
     "sightLine": "Line of sight"
+  },
+  "los": {
+    "sectionTitle": "Line of Sight (LoS) & Terrain Profile",
+    "clearLos": "Clear LoS overlay",
+    "openProfileTray": "Show terrain profile chart"
   },
   "objects": {
     "sectionTitle": "Observation Posts & Map Objects",
@@ -332,7 +341,11 @@
     "hqRosterHintPlaceholder": "Optional callsign hint",
     "hqRosterAddBtn": "Add hash",
     "hqRosterEmpty": "No predefined assignments. Operators will pick their team manually upon joining.",
-    "hqRosterRemove": "Remove entry"
+    "hqRosterRemove": "Remove entry",
+    "importJsonBtn": "Import state (.json)",
+    "importJsonSuccess": "JSON bundle imported.",
+    "importJsonError": "Invalid JSON bundle format.",
+    "resetScenarioBtn": "Reset sample scenario"
   },
   "status": {
     "synced_hub": "Synced with Hub",
@@ -384,7 +397,8 @@
     "interval5m": "5 min",
     "interval10m": "10 min",
     "autoSyncLayerDone": "Layer synchronized to Google Drive",
-    "pullSyncResult": "Pulled operation updates"
+    "pullSyncResult": "Pulled operation updates",
+    "offlineError": "Network unavailable (Offgrid mode) — changes saved locally."
   },
   "modes": {
     "modalTitle": "Workspace Mode & Operation",
@@ -635,5 +649,10 @@
     "unlockPromptDraw": "All layers are currently locked. Choose a layer to unlock and activate the selected tool.",
     "unlockAndUseBtn": "Unlock",
     "noEditableLayersHint": "No editable layers belonging to you yet. Create your own team layer."
+  },
+  "errorBoundary": {
+    "title": "Module error",
+    "description": "This module encountered an unexpected error. The map and other tools continue working normally.",
+    "retryBtn": "Retry module"
   }
 }

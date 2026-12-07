@@ -2,7 +2,6 @@ import { APP_BRAND } from '@/lib/config/appBrand';
 import type { FontPresetId } from '@/lib/config/typography';
 import type { UiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { serializeLayerGeoJson } from '@/lib/formats/geojsonLayer';
-import { generateOperationalMarkdown } from '@/lib/formats/markdownGenerator';
 import {
   FIXED_LAYER_FILENAME_SCHEMA,
   getLayerEditPermission,
@@ -17,7 +16,6 @@ import type {
   AppStateBundle,
   Locale,
   VectorLayer,
-  ViewshedResult,
 } from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
 
@@ -28,9 +26,7 @@ export type WorkspaceFileRole =
   | 'schema'
   | 'gis'
   | 'operation'
-  | 'layer'
-  | 'note'
-  | 'outbox';
+  | 'layer';
 
 export type WorkspaceFileSyncStatus = 'draft' | 'modified' | 'synced' | 'local';
 
@@ -59,7 +55,6 @@ export interface BuildVirtualWorkspaceParams {
   theme: ThemeMode;
   fontPreset: FontPresetId;
   locale: Locale;
-  viewshedResult: ViewshedResult | null;
   connectedFolderName: string | null;
   lastDiskSyncAt: string | null;
   editingLayerId: string | null;
@@ -111,7 +106,6 @@ export function buildVirtualWorkspaceTree({
   theme,
   fontPreset,
   locale,
-  viewshedResult,
   connectedFolderName,
   lastDiskSyncAt,
   editingLayerId,
@@ -392,31 +386,6 @@ export function buildVirtualWorkspaceTree({
     };
   });
 
-  const operationalSummaryMd = generateOperationalMarkdown(
-    bundle,
-    viewshedResult,
-    locale,
-    bundle.exportedAt
-  );
-
-  const outboxChildren: VirtualWorkspaceNode[] =
-    bundle.outbox.length > 0
-      ? [
-          {
-            id: 'file-outbox-queue',
-            name: 'pending-outbox.json',
-            path: `${operationPrefix}outbox/pending-outbox.json`,
-            kind: 'file',
-            readonly: true,
-            role: 'outbox',
-            syncStatus: 'local',
-            mimeType: 'application/json',
-            metaLabel: `${bundle.outbox.length}`,
-            content: JSON.stringify(bundle.outbox, null, 2),
-          },
-        ]
-      : [];
-
   return {
     id: 'root-horizon',
     name: `${rootPrefix}/`,
@@ -548,26 +517,6 @@ export function buildVirtualWorkspaceTree({
                 children: layerFolderNodes,
               },
               {
-                id: 'dir-notes',
-                name: 'notes/',
-                path: `${operationPrefix}notes/`,
-                kind: 'folder',
-                readonly: true,
-                metaLabel: '1 .md',
-                children: [
-                  {
-                    id: 'file-operational-summary',
-                    name: 'operational-summary.md',
-                    path: `${operationPrefix}notes/operational-summary.md`,
-                    kind: 'file',
-                    readonly: true,
-                    role: 'note',
-                    mimeType: 'text/markdown',
-                    content: operationalSummaryMd,
-                  },
-                ],
-              },
-              {
                 id: 'dir-media',
                 name: 'media/',
                 path: `${operationPrefix}media/`,
@@ -575,15 +524,6 @@ export function buildVirtualWorkspaceTree({
                 readonly: false,
                 metaLabel: `${mediaFolderNodes.length}`,
                 children: mediaFolderNodes,
-              },
-              {
-                id: 'dir-outbox',
-                name: 'outbox/',
-                path: `${operationPrefix}outbox/`,
-                kind: 'folder',
-                readonly: true,
-                isEmpty: outboxChildren.length === 0,
-                children: outboxChildren,
               },
             ],
           },

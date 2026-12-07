@@ -1,10 +1,4 @@
-export type SidebarPanelId =
-  | 'visibility'
-  | 'symbols'
-  | 'objects'
-  | 'reports'
-  | 'sync'
-  | 'workspace';
+export type SidebarPanelId = 'visibility' | 'symbols' | 'workspace' | 'chat' | 'gpsServer';
 
 export type WorkspaceSlotId = 'left_rail' | 'right_rail' | 'bottom_tray' | 'main_stage';
 
@@ -33,28 +27,22 @@ export const PANEL_REGISTRY: PanelRegistryEntry[] = [
     titleI18nKey: 'tabs.symbols',
   },
   {
-    id: 'objects',
-    defaultSlot: 'left_rail',
-    order: 3,
-    titleI18nKey: 'tabs.objects',
-  },
-  {
-    id: 'reports',
-    defaultSlot: 'left_rail',
-    order: 4,
-    titleI18nKey: 'tabs.reports',
-  },
-  {
-    id: 'sync',
-    defaultSlot: 'left_rail',
-    order: 5,
-    titleI18nKey: 'tabs.syncData',
-  },
-  {
     id: 'workspace',
     defaultSlot: 'left_rail',
-    order: 6,
+    order: 3,
     titleI18nKey: 'tabs.workspace',
+  },
+  {
+    id: 'chat',
+    defaultSlot: 'left_rail',
+    order: 4,
+    titleI18nKey: 'tabs.chat',
+  },
+  {
+    id: 'gpsServer',
+    defaultSlot: 'left_rail',
+    order: 5,
+    titleI18nKey: 'tabs.gpsServer',
   },
   {
     id: 'map_stage',

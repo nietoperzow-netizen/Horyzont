@@ -5,9 +5,105 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.19.1';
+export const APP_VERSION = '0.27.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.27.1',
+    date: '2026-12-06',
+    summaryPl:
+      'Wdrożono uniwersalny parser telemetrii Traccar (dowolna długość i kombinacja parametrów: współrzędne lat/lon/latitude/longitude, prędkość knots/kmh, kurs bearing/course/heading, wysokość, dokładność, bateria i znaczniki czasu w epoch/ISO) z bezpiecznymi wartościami domyślnymi.',
+    summaryEn:
+      'Implemented universal Traccar telemetry parser (handling arbitrary parameter combinations: lat/lon/latitude/longitude, speed knots/kmh, bearing/course/heading, altitude, accuracy, battery, and epoch/ISO timestamps) with safe fallbacks.',
+  },
+  {
+    version: '0.27.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Wdrożono serwerowy endpoint webhooka dla Traccara (app/api/traccar-webhook/[uniqueId]/route.ts) z filtrem identyfikatorów _Horyzont_Track, buforowaniem odebranych pozycji w pamięci serwera oraz ich automatycznym naniesieniem na żywo na mapę w GpsServerMapLayer.',
+    summaryEn:
+      'Implemented Traccar server webhook endpoint (app/api/traccar-webhook/[uniqueId]/route.ts) with _Horyzont_Track device filter, in-memory telemetry caching, and live map layer visualization in GpsServerMapLayer.',
+  },
+  {
+    version: '0.26.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Uogólniono moduł telemetrii z traccar na uniwersalny plugin serwera GPS (modules/gpsServer/), dodano dedykowany panel boczny z opcjami połączenia, testem łączności, regulacją interwału odpytywania oraz listą urządzeń i poziomem baterii, a także w pełni uogólniono renderowanie paneli wtyczek w WorkspaceShell.',
+    summaryEn:
+      'Generalized telemetry module from traccar to universal GPS server plugin (modules/gpsServer/), added dedicated sidebar panel with connection settings, connectivity test, polling interval slider, active trackers list with battery levels, and generalized plugin panel rendering in WorkspaceShell.',
+  },
+  {
+    version: '0.25.3',
+    date: '2026-12-06',
+    summaryPl:
+      'Zreorganizowano kolejność przycisków na ActivityRail: przycisk managera warstw (Eye) powrócił na samą górę nad pasek rysowania, a grupa obserwacji i widoczności wraz z narzędziami wskazania została przeniesiona poniżej grupy chatu.',
+    summaryEn:
+      'Reordered buttons on ActivityRail: layer manager button (Eye) moved back to the top above the drawing bar, and observation/visibility tools group moved below the chat group.',
+  },
+  {
+    version: '0.25.2',
+    date: '2026-12-06',
+    summaryPl:
+      'Przeniesiono przycisk widoczności (Eye) do dolnej grupy paska aktywacji oraz wydzielono ikonę drzewa folderów (Workspace) i chatu do dedykowanych grup w ActivityRail.',
+    summaryEn:
+      'Moved visibility toggle (Eye) to the bottom group of the activity rail and isolated workspace folder tree and chat icons into dedicated groups in ActivityRail.',
+  },
+  {
+    version: '0.25.1',
+    date: '2026-12-06',
+    summaryPl:
+      'Naprawiono aktywację i renderowanie panelu chatu taktycznego w lewym pasku aktywności (ActivityRail) poprzez rozszerzenie typu SidebarPanelId, dodanie \'chat\' do VALID_TABS oraz zmapowanie paneli z pełnego rejestru slotu.',
+    summaryEn:
+      'Fixed tactical chat panel activation and rendering in the activity rail (ActivityRail) by extending SidebarPanelId, adding \'chat\' to VALID_TABS, and mapping panels from the full slot registry.',
+  },
+  {
+    version: '0.25.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Utworzono kompleksową dokumentację architektoniczną wtyczek i modułów (docs/architektura-pluginow-i-modulow.md) ze szczegółowym opisem struktury folderów oraz niezależnych pluginów czatu taktycznego (modules/chat/) i telemetrii Traccar (modules/traccar/).',
+    summaryEn:
+      'Created comprehensive architecture documentation for modules and plugins (docs/architektura-pluginow-i-modulow.md) detailing folder structure and the isolated tactical chat (modules/chat/) and Traccar telemetry (modules/traccar/) plugins.',
+  },
+  {
+    version: '0.24.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 5: Wdrożenie architektur pluginowych (pluginRegistry) dla modułów czatu (modules/chat/) oraz telemetrii Traccar (modules/traccar/). Chat działa jako w pełni niezależny, izolowany plugin z własnym store Zustand (chatStore), panelem w lewym pasku i obsługą kanałów oraz lokalizacji GPS. Traccar rejestruje się przez plugin z własną warstwą nakładki mapowej, zachowując całkowitą modularność i niezależność od rdzenia aplikacji.',
+    summaryEn:
+      'Stage 5: Implemented plugin architecture (pluginRegistry) for tactical chat (modules/chat/) and Traccar telemetry (modules/traccar/). Tactical chat operates as a fully independent, isolated plugin with its own Zustand store (chatStore), sidebar panel, channels, and GPS coordinate tagging. Traccar registers via the plugin system with an isolated map overlay layer, maintaining total modularity and core independence.',
+  },
+  {
+    version: '0.23.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 4 refaktoryzacji modularnej: wydzielono ujednoliconą fasadę infrastrukturalną syncService (lib/sync/syncService.ts) skupiającą zapis w przeglądarce (IndexedDB/localStorage), synchronizację z folderem na dysku, eksport ZIP oraz dwukierunkową synchronizację z Google Drive (OAuth, wykrywanie operacji, pull z ochroną szkiców roboczych oraz push ograniczony w trybie Teren do własnych warstw). Wzmocniono odporność offline/offgrid oraz weryfikację odpowiedzi HTTP w googleDriveSyncAdapter.ts, przepięto WorkspaceShell, SyncConfigModal, OperationModeModal i WorkspaceTreePanel na syncService oraz usunięto nieużywane prototypy adapterów (compactRadioAdapter, messageTransportAdapters, simulatedHubAdapter) i martwe porty.',
+    summaryEn:
+      'Modular refactoring Stage 4: extracted unified infrastructure facade syncService (lib/sync/syncService.ts) consolidating browser persistence (IndexedDB/localStorage), local disk folder sync, ZIP export, and bidirectional Google Drive sync (OAuth, operation discovery, draft-safe pull-merge, and Field-mode owner-only layer push). Hardened offgrid/offline guards and HTTP status validation in googleDriveSyncAdapter.ts, rewired WorkspaceShell, SyncConfigModal, OperationModeModal, and WorkspaceTreePanel to syncService, and removed unused prototype adapters (compactRadioAdapter, messageTransportAdapters, simulatedHubAdapter) and dead port interfaces.',
+  },
+  {
+    version: '0.22.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 3 refaktoryzacji modularnej: wydzielono moduły stanowe Rysowania i Biblioteki Symboli (modules/drawing/) oraz Menedżera Warstw / Outlinera (modules/layers/) z własnymi magazynami Zustand (useDrawingStore, useLayersStore), wspólnym renderem glifów w ui/SymbolGlyph.tsx oraz rejestracją akcji menu kontekstowego (drawing-baseline, object-hit) i skrótu Delete/Backspace wewnątrz modułu rysowania. Rozszerzono appStore o wspólny stan operacji i mostek poleceń workspaceCommands z synchronicznymi referencjami sesji roboczej, redukując props-drilling w WorkspaceShell przy zachowaniu 100% logiki HQ/Teren, blokad obiektów, grup, Z-order i karuzeli mediów.',
+    summaryEn:
+      'Modular refactoring Stage 3: extracted stateful Drawing & Symbol Library (modules/drawing/) and Layer Manager / Outliner (modules/layers/) modules with dedicated Zustand stores (useDrawingStore, useLayersStore), shared glyph renderer in ui/SymbolGlyph.tsx, and self-contained context menu registration (drawing-baseline, object-hit) plus Delete/Backspace shortcut inside the drawing module. Expanded appStore with shared operation state and the workspaceCommands bridge backed by synchronous draft session refs, eliminating props-drilling in WorkspaceShell while preserving 100% of HQ/Field permissions, object locks, groups, Z-order, and media frame carousel logic.',
+  },
+  {
+    version: '0.21.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 2 refaktoryzacji modularnej: wydzielono niezależne, bezstanowe moduły obliczeniowo-warstwowe do katalogu modules/ (modules/weather, modules/visibility, modules/los), komunikujące się wyłącznie przez CustomEvent, appStore oraz contextMenuRegistry. Połączono widoki sterowania Widocznością i LoS w jednym panelu narzędziowym (ObservationToolsPanel), odchudzono lewy pasek ActivityRail oraz usunięto wycofane panele (Kolejka/Dane, Meldunki, Obiekty), raport .md i symulowane kolejki Hub/LoRa. Przeniesiono import .json oraz reset scenariusza do Drzewa Przestrzeni przy zachowaniu uprawnień HQ/Teren i logiki profilu z roster.json.',
+    summaryEn:
+      'Modular refactoring Stage 2: extracted independent ephemeral modules into root modules/ (modules/weather, modules/visibility, modules/los) communicating solely via CustomEvent, appStore, and contextMenuRegistry. Hosted Visibility and LoS controls together in ObservationToolsPanel, streamlined ActivityRail, removed retired panels (Queue/Data, Reports, Objects), .md report generation, and simulated Hub/LoRa queues. Moved .json import and scenario reset to WorkspaceTreePanel while preserving HQ/Field permissions and roster.json identity logic.',
+  },
+  {
+    version: '0.20.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 1 refaktoryzacji modularnej: dodano lekki współdzielony store Zustand (appStore), centralny rejestr menu kontekstowego mapy (contextMenuRegistry) oraz komponent izolacji błędów (ErrorBoundary). Podłączono rejestr bezpośrednio do MapViewport i opakowano moduły w ErrorBoundary bez zmiany bieżącego wyglądu i zachowania aplikacji.',
+    summaryEn:
+      'Modular refactoring Stage 1: added shared Zustand store (appStore), central map context menu registry (contextMenuRegistry), and ErrorBoundary isolation component. Wired the registry directly into MapViewport and wrapped active modules in ErrorBoundary without altering existing UI behavior.',
+  },
   {
     version: '0.19.1',
     date: '2026-12-04',

@@ -3,33 +3,31 @@
 import React from 'react';
 import {
   Crosshair,
-  Database,
   Eye,
   FolderTree,
   LocateFixed,
   Map as MapIcon,
-  MapPin,
-  MapPinPlus,
   MessageSquare,
   Mountain,
   PanelLeftClose,
   PanelLeftOpen,
   PenTool,
   Radar,
+  Radio,
   ScanEye,
   Shapes,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import type { MapPickMode } from './MapViewport';
 import type { PanelRegistryEntry, SidebarPanelId } from './panels/panelRegistry';
 
-const PANEL_ICONS: Record<SidebarPanelId, React.ComponentType<{ className?: string }>> = {
+const PANEL_ICONS: Record<SidebarPanelId | 'chat' | 'gpsServer', React.ComponentType<{ className?: string }>> = {
   visibility: ScanEye,
   symbols: Shapes,
-  objects: MapPin,
-  reports: MessageSquare,
-  sync: Database,
   workspace: FolderTree,
+  chat: MessageSquare,
+  gpsServer: Radio,
 };
 
 interface ActivityRailProps {
@@ -81,8 +79,9 @@ export function ActivityRail({
       className="w-14 md:w-12 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--canvas-bg)] py-2 flex flex-col items-center justify-between gap-2 select-none overflow-y-auto"
     >
       {/* Top Group: Floating Layer Manager (Eye) + Workspace Drawer Panels + Map Tools */}
+      {/* Top Group: Layer Manager (Eye) + Drawing Tool + Symbols Panel + Workspace + Chat + Map Tools & Visibility Group */}
       <div className="flex flex-col items-center gap-1.5 w-full px-1">
-        {/* Independent Floating Layer Manager Trigger */}
+        {/* Independent Floating Layer Manager Trigger (Eye) at very top */}
         <button
           type="button"
           onClick={onToggleLayerManager}
@@ -98,7 +97,7 @@ export function ActivityRail({
           <Eye className="w-4 h-4" />
         </button>
 
-        {/* Independent Bottom Drawing Bar Toggle (no sidebar drawer) */}
+        {/* Independent Bottom Drawing Bar Toggle */}
         <button
           type="button"
           onClick={onToggleDrawingBar}
@@ -119,38 +118,171 @@ export function ActivityRail({
           aria-hidden="true"
         />
 
-        {/* Workspace Panel Switchers */}
-        {panels.map((entry) => {
-          const panelId = entry.id as SidebarPanelId;
-          const Icon = PANEL_ICONS[panelId];
-          const isActive = drawerOpen && activePanel === panelId;
-          const label = t(entry.titleI18nKey);
+        {/* Standard Panel Switcher (Symbols) */}
+        {panels
+          .filter((p) => p.id === 'symbols')
+          .map((entry) => {
+            const panelId = entry.id;
+            const Icon = PANEL_ICONS[panelId as SidebarPanelId | 'chat'];
+            if (!Icon) return null;
+            const isActive = drawerOpen && activePanel === panelId;
+            const label = t(entry.titleI18nKey);
 
-          return (
-            <button
-              key={panelId}
-              type="button"
-              onClick={() => onSelectPanel(panelId)}
-              title={label}
-              aria-label={label}
-              aria-pressed={isActive}
-              className={`${iconBtnBase} ${
-                isActive
-                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                  : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={panelId}
+                type="button"
+                onClick={() => onSelectPanel(panelId as SidebarPanelId)}
+                title={label}
+                aria-label={label}
+                aria-pressed={isActive}
+                className={`${iconBtnBase} ${
+                  isActive
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                    : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            );
+          })}
+
+        {/* Dedicated Group: Workspace (FolderTree) */}
+        {panels
+          .filter((p) => p.id === 'workspace')
+          .map((entry) => {
+            const panelId = entry.id;
+            const Icon = PANEL_ICONS[panelId as SidebarPanelId | 'chat'];
+            if (!Icon) return null;
+            const isActive = drawerOpen && activePanel === panelId;
+            const label = t(entry.titleI18nKey);
+
+            return (
+              <React.Fragment key={panelId}>
+                <div
+                  className="w-6 h-px bg-[var(--border-subtle)] my-1"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  onClick={() => onSelectPanel(panelId as SidebarPanelId)}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={isActive}
+                  className={`${iconBtnBase} ${
+                    isActive
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              </React.Fragment>
+            );
+          })}
+
+        {/* Dedicated Group: Chat */}
+        {panels
+          .filter((p) => p.id === 'chat')
+          .map((entry) => {
+            const panelId = entry.id;
+            const Icon = PANEL_ICONS[panelId as SidebarPanelId | 'chat' | 'gpsServer'];
+            if (!Icon) return null;
+            const isActive = drawerOpen && activePanel === panelId;
+            const label = t(entry.titleI18nKey);
+
+            return (
+              <React.Fragment key={panelId}>
+                <div
+                  className="w-6 h-px bg-[var(--border-subtle)] my-1"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  onClick={() => onSelectPanel(panelId as SidebarPanelId)}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={isActive}
+                  className={`${iconBtnBase} ${
+                    isActive
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              </React.Fragment>
+            );
+          })}
+
+        {/* Dedicated Group: GPS Server */}
+        {panels
+          .filter((p) => p.id === 'gpsServer')
+          .map((entry) => {
+            const panelId = entry.id;
+            const Icon = PANEL_ICONS[panelId as SidebarPanelId | 'chat' | 'gpsServer'];
+            if (!Icon) return null;
+            const isActive = drawerOpen && activePanel === panelId;
+            const label = t(entry.titleI18nKey);
+
+            return (
+              <React.Fragment key={panelId}>
+                <div
+                  className="w-6 h-px bg-[var(--border-subtle)] my-1"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  onClick={() => onSelectPanel(panelId as SidebarPanelId)}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={isActive}
+                  className={`${iconBtnBase} ${
+                    isActive
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                      : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              </React.Fragment>
+            );
+          })}
 
         <div
           className="w-6 h-px bg-[var(--border-subtle)] my-1"
           aria-hidden="true"
         />
 
-        {/* Map Interactive Functions */}
+        {/* Map & Observation Group (Visibility panel + Observer pick + Target pick + Basemap + Center + Los Tray) */}
+        {panels
+          .filter((p) => p.id === 'visibility')
+          .map((entry) => {
+            const panelId = entry.id;
+            const Icon = PANEL_ICONS[panelId as SidebarPanelId | 'chat'];
+            if (!Icon) return null;
+            const isActive = drawerOpen && activePanel === panelId;
+            const label = t(entry.titleI18nKey);
+
+            return (
+              <button
+                key={panelId}
+                type="button"
+                onClick={() => onSelectPanel(panelId as SidebarPanelId)}
+                title={label}
+                aria-label={label}
+                aria-pressed={isActive}
+                className={`${iconBtnBase} ${
+                  isActive
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                    : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            );
+          })}
+
         <button
           type="button"
           onClick={() =>
@@ -185,29 +317,11 @@ export function ActivityRail({
           <Crosshair className="w-4 h-4" />
         </button>
 
-        <button
-          type="button"
-          onClick={() =>
-            onChangePickMode(pickMode === 'pick_object' ? 'idle' : 'pick_object')
-          }
-          title={t('map.addObjectOnMapBtn')}
-          aria-label={t('map.addObjectOnMapBtn')}
-          aria-pressed={pickMode === 'pick_object'}
-          className={`${iconBtnBase} ${
-            pickMode === 'pick_object'
-              ? 'bg-[var(--status-clear)] border-[var(--status-clear)] text-[var(--accent-primary-fg)]'
-              : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
-          }`}
-        >
-          <MapPinPlus className="w-4 h-4" />
-        </button>
-
         <div
           className="w-6 h-px bg-[var(--border-subtle)] my-1"
           aria-hidden="true"
         />
 
-        {/* Map View Toggles */}
         <button
           type="button"
           onClick={onToggleBasemap}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -18,12 +18,14 @@ import {
   FolderOpen,
   Lock,
   RefreshCw,
+  RotateCcw,
   Save,
+  Upload,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { triggerTextDownload } from '@/lib/formats/jsonBundle';
-import { exportWorkspaceZip } from '@/lib/adapters/zipExportAdapter';
+import { syncService } from '@/lib/sync';
 import type { WorkspaceMode } from '@/lib/types/domain';
 import type { VirtualWorkspaceNode } from '@/lib/workspace/virtualWorkspace';
 import { PanelFrame } from './panels/PanelFrame';
@@ -39,6 +41,8 @@ interface WorkspaceTreePanelProps {
   onSaveToDisk: () => Promise<{ ok: boolean; count?: number }>;
   onLoadLayersFromDisk: () => Promise<{ ok: boolean; count: number }>;
   onOpenHqConfig: () => void;
+  onImportJson?: (raw: string) => { ok: boolean };
+  onResetDemo?: () => void;
   onClosePanel?: () => void;
 }
 
@@ -67,6 +71,8 @@ export function WorkspaceTreePanel({
   onSaveToDisk,
   onLoadLayersFromDisk,
   onOpenHqConfig,
+  onImportJson,
+  onResetDemo,
   onClosePanel,
 }: WorkspaceTreePanelProps) {
   const { t } = useI18n();
@@ -80,11 +86,28 @@ export function WorkspaceTreePanel({
   } | null>(null);
   const [isSyncingDisk, setIsSyncingDisk] = useState(false);
   const [isExportingZip, setIsExportingZip] = useState(false);
+  const importJsonInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onImportJson) return;
+    try {
+      const text = await file.text();
+      const res = onImportJson(text);
+      setDiskNotice({
+        kind: res.ok ? 'success' : 'error',
+        text: res.ok ? t('workspace.importJsonSuccess') : t('workspace.importJsonError'),
+      });
+    } catch {
+      setDiskNotice({ kind: 'error', text: t('workspace.importJsonError') });
+    }
+  };
 
   const handleDownloadZip = async () => {
     setIsExportingZip(true);
     try {
-      await exportWorkspaceZip(rootNode, operationId);
+      await syncService.zip.exportWorkspace(rootNode, operationId);
       setDiskNotice({
         kind: 'success',
         text: t('workspace.downloadZipSuccess'),
@@ -469,6 +492,37 @@ export function WorkspaceTreePanel({
                   </>
                 )}
               </>
+            )}
+
+            {onImportJson && (
+              <>
+                <input
+                  ref={importJsonInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportJsonFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => importJsonInputRef.current?.click()}
+                  className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{t('workspace.importJsonBtn')}</span>
+                </button>
+              </>
+            )}
+
+            {onResetDemo && (
+              <button
+                type="button"
+                onClick={onResetDemo}
+                className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t('workspace.resetScenarioBtn')}</span>
+              </button>
             )}
           </div>
 

@@ -93,6 +93,10 @@ export function isGoogleDriveConfigured(): boolean {
   return Boolean(getGoogleClientId());
 }
 
+export function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export function getCachedGoogleUser(): { token: string | null; email: string | null } {
   return {
     token: cachedAccessToken,
@@ -132,6 +136,9 @@ export async function fetchDriveFolderName(folderId: string): Promise<string | n
   const token = cachedAccessToken;
   if (!token || token === 'simulated-token-local') {
     return `Folder (${cleanId.slice(0, 10)}...)`;
+  }
+  if (isBrowserOffline()) {
+    return null;
   }
 
   try {
@@ -435,7 +442,7 @@ async function uploadFileToFolder(
 
   if (existingFileId) {
     // Update existing file content
-    await fetch(
+    const patchRes = await fetch(
       `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media`,
       {
         method: 'PATCH',
@@ -446,6 +453,9 @@ async function uploadFileToFolder(
         body: content,
       }
     );
+    if (!patchRes.ok) {
+      throw new Error(`Google Drive upload failed (${patchRes.status}): ${fileName}`);
+    }
   } else {
     // Create new file with multipart body
     const boundary = '-------horizon_drive_upload_boundary';
@@ -464,7 +474,7 @@ async function uploadFileToFolder(
       `${content}\r\n` +
       `--${boundary}--`;
 
-    await fetch(
+    const postRes = await fetch(
       'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
       {
         method: 'POST',
@@ -475,6 +485,9 @@ async function uploadFileToFolder(
         body: multipartBody,
       }
     );
+    if (!postRes.ok) {
+      throw new Error(`Google Drive upload failed (${postRes.status}): ${fileName}`);
+    }
   }
 }
 
@@ -652,6 +665,14 @@ export async function discoverOperationsOnDrive(
     };
   }
 
+  if (isBrowserOffline()) {
+    return {
+      ok: false,
+      operations: [],
+      error: 'Browser is offline.',
+    };
+  }
+
   try {
     const token = cachedAccessToken;
     const cleanTargetId = targetFolderOrLinkId
@@ -820,6 +841,17 @@ export async function pullOperationFromGoogleDrive(params: {
     };
   }
 
+  if (isBrowserOffline()) {
+    return {
+      ok: false,
+      operationId,
+      manifest: null,
+      roster: null,
+      layerFiles: [],
+      error: 'Browser is offline.',
+    };
+  }
+
   try {
     const token = cachedAccessToken;
     let resolvedOpFolderId = operationFolderId
@@ -974,6 +1006,10 @@ export async function pushSingleLayerToGoogleDrive(params: {
     return { ok: true, simulated: true };
   }
 
+  if (isBrowserOffline()) {
+    return { ok: false, error: 'Browser is offline.' };
+  }
+
   try {
     const token = cachedAccessToken;
     const cleanRel = layerRelativePath.replace(/^\/+/, '');
@@ -1061,6 +1097,14 @@ export async function syncWorkspaceToGoogleDrive(params: {
       ok: true,
       count: filesToUpload.length,
       simulated: true,
+    };
+  }
+
+  if (isBrowserOffline()) {
+    return {
+      ok: false,
+      count: 0,
+      error: 'Browser is offline.',
     };
   }
 

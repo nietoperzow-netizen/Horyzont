@@ -43,13 +43,15 @@
     "identitySingleUseHint": "Nazwę i User ID możesz ustawić tylko raz przed utworzeniem lub edycją pierwszej warstwy."
   },
   "tabs": {
-    "visibility": "Widoczność",
+    "visibility": "Obserwacja i Widoczność",
     "symbols": "Biblioteka Symboli",
     "drawing": "Rysowanie i Symbole",
     "objects": "Obiekty",
     "reports": "Meldunki",
     "syncData": "Kolejka i Dane",
-    "workspace": "Drzewo Przestrzeni"
+    "workspace": "Drzewo Przestrzeni",
+    "chat": "Czat Taktyczny",
+    "gpsServer": "Serwer GPS / Telemetria"
   },
   "rail": {
     "ariaLabel": "Panel przełączania widoków i funkcji mapy",
@@ -86,6 +88,7 @@
   },
   "visibility": {
     "sectionTitle": "Analiza zasięgu i dróg widzenia",
+    "viewshedGroupTitle": "Analiza zasięgu widzenia (Viewshed)",
     "observerSource": "Punkt obserwacyjny",
     "customPoint": "Własny punkt na mapie",
     "observerCoords": "Współrzędne obserwatora",
@@ -107,6 +110,7 @@
     "computeViewshed": "Przelicz zasięg widzenia",
     "computing": "Obliczanie...",
     "clearAnalysis": "Wyczyść nakładki",
+    "clearViewshed": "Wyczyść zasięg widzenia",
     "resultArea": "Pokrycie widoczności",
     "resultDuration": "Czas obliczeń",
     "resultRayCount": "Promienie",
@@ -119,6 +123,11 @@
     "deficit": "Przewyższenie przeszkody",
     "terrainLine": "Teren",
     "sightLine": "Linia wzroku"
+  },
+  "los": {
+    "sectionTitle": "Linia widzenia (LoS) i profil terenu",
+    "clearLos": "Wyczyść linię LoS",
+    "openProfileTray": "Pokaż wykres profilu terenu"
   },
   "objects": {
     "sectionTitle": "Punkty obserwacyjne i obiekty",
@@ -332,7 +341,11 @@
     "hqRosterHintPlaceholder": "Opcjonalny kryptonim / callsign",
     "hqRosterAddBtn": "Dodaj hash",
     "hqRosterEmpty": "Brak zdefiniowanych przydziałów. Operatorzy dołączą wybierając zespół ręcznie.",
-    "hqRosterRemove": "Usuń wpis z listy"
+    "hqRosterRemove": "Usuń wpis z listy",
+    "importJsonBtn": "Wczytaj stan (.json)",
+    "importJsonSuccess": "Zaimportowano paczkę JSON.",
+    "importJsonError": "Nieprawidłowy format pliku JSON.",
+    "resetScenarioBtn": "Przywróć dane startowe"
   },
   "status": {
     "synced_hub": "Zsynchronizowano z Hubem",
@@ -384,7 +397,8 @@
     "interval5m": "5 min",
     "interval10m": "10 min",
     "autoSyncLayerDone": "Zsynchronizowano warstwę na Google Drive",
-    "pullSyncResult": "Pobrano aktualizacje operacji"
+    "pullSyncResult": "Pobrano aktualizacje operacji",
+    "offlineError": "Brak połączenia z siecią (tryb Offgrid) — zmiany zapisano lokalnie."
   },
   "modes": {
     "modalTitle": "Tryb pracy i operacja",
@@ -635,5 +649,10 @@
     "unlockPromptDraw": "Wszystkie warstwy są obecnie zablokowane. Wskaż warstwę, aby ją odblokować i użyć wybranego narzędzia.",
     "unlockAndUseBtn": "Odblokuj",
     "noEditableLayersHint": "Brak Twoich edytowalnych warstw w tej operacji. Utwórz nową warstwę zespołową."
+  },
+  "errorBoundary": {
+    "title": "Awaria modułu",
+    "description": "Moduł napotkał nieoczekiwany błąd. Mapa i pozostałe narzędzia działają normalnie.",
+    "retryBtn": "Uruchom ponownie"
   }
 }

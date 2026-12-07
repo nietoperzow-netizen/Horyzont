@@ -19,19 +19,10 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import {
-  connectGoogleDrive,
-  discoverOperationsOnDrive,
-  fetchDriveFolderName,
-  getCachedGoogleUser,
-  openGoogleFolderPicker,
-  parseDriveFolderId,
-  pullOperationFromGoogleDrive,
+  syncService,
   type DiscoveredDriveOperation,
-} from '@/lib/adapters/googleDriveSyncAdapter';
-import {
-  pickWorkspaceDirectory,
-  readWorkspaceFromDirectory,
-} from '@/lib/adapters/diskFolderSyncAdapter';
+  type PulledOperationPayload,
+} from '@/lib/sync';
 import {
   normalizeUserId,
   slugifyIdentityToken,
@@ -42,7 +33,6 @@ import {
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { matchEmailAgainstRoster } from '@/lib/operation/roster';
-import type { PulledOperationPayload } from '@/lib/operation/syncMerge';
 import type {
   SyncConfigState,
   WorkspaceMode,
@@ -131,7 +121,7 @@ function OperationModeModalContent({
   const [hqCleanStart, setHqCleanStart] = useState(true);
 
   // Join Field state
-  const cachedUser = getCachedGoogleUser();
+  const cachedUser = syncService.googleDrive.getCachedSession();
   const [googleConnected, setGoogleConnected] = useState(
     Boolean(cachedUser.token) || syncConfig.googleDriveConnected
   );
@@ -194,7 +184,7 @@ function OperationModeModalContent({
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      const res = await connectGoogleDrive();
+      const res = await syncService.googleDrive.connect();
       if (res.ok) {
         setGoogleConnected(true);
         setGoogleEmail(res.email);
@@ -210,7 +200,7 @@ function OperationModeModalContent({
 
   const handlePickDriveSource = async () => {
     setErrorMsg(null);
-    await openGoogleFolderPicker({
+    await syncService.googleDrive.openFolderPicker({
       onSelect: (id, name) => {
         setSourceFolderId(id);
         setSourceFolderName(name);
@@ -250,19 +240,19 @@ function OperationModeModalContent({
 
     try {
       const linkCleanId = linkInput.trim()
-        ? parseDriveFolderId(linkInput.trim())
+        ? syncService.googleDrive.parseFolderId(linkInput.trim())
         : '';
       const targetId = linkCleanId || sourceFolderId || undefined;
 
       if (linkCleanId) {
-        const resolvedName = await fetchDriveFolderName(linkCleanId);
+        const resolvedName = await syncService.googleDrive.fetchFolderName(linkCleanId);
         if (resolvedName) {
           setSourceFolderId(linkCleanId);
           setSourceFolderName(resolvedName);
         }
       }
 
-      const res = await discoverOperationsOnDrive(targetId);
+      const res = await syncService.googleDrive.discoverOperations(targetId);
       if (!res.ok) {
         setErrorMsg(res.error || t('sync.statusError'));
         setDiscoveredOps([]);
@@ -286,12 +276,12 @@ function OperationModeModalContent({
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      const res = await pickWorkspaceDirectory();
+      const res = await syncService.diskFolder.pickDirectory();
       if (!res.supported || res.cancelled || !res.handle) {
         setIsBusy(false);
         return;
       }
-      const readRes = await readWorkspaceFromDirectory(
+      const readRes = await syncService.diskFolder.readDirectory(
         res.handle,
         'local-operation',
         res.directoryName || 'Operacja lokalna'
@@ -362,7 +352,7 @@ function OperationModeModalContent({
       let payloadLayers = selectedOp.layerFiles;
 
       if (!selectedOp.folderId.startsWith('local-')) {
-        const pullRes = await pullOperationFromGoogleDrive({
+        const pullRes = await syncService.googleDrive.pullOperation({
           operationId: selectedOp.operationId,
           targetFolderId: sourceFolderId || undefined,
           operationFolderId: selectedOp.folderId,

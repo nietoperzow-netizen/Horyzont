@@ -1,9 +1,25 @@
 import type {
+  HorizonFeatureType,
+  HorizonGeometryType,
   HorizonScaleMode,
   HorizonStyleMetadata,
   MapObject,
+  MapObjectKind,
   TextSizePreset,
 } from '@/lib/types/domain';
+
+export interface NewDrawingFeaturePayload {
+  name: string;
+  kind: MapObjectKind;
+  lat: number;
+  lon: number;
+  groundElevationM: number;
+  notesMd?: string;
+  horizonFeatureType: HorizonFeatureType;
+  geometryType: HorizonGeometryType;
+  coordinates?: number[][] | number[][][];
+  horizonStyle: HorizonStyleMetadata;
+}
 
 export type DrawingToolId =
   | 'select'

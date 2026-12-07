@@ -17,15 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import {
-  connectGoogleDrive,
-  disconnectGoogleDrive,
-  fetchDriveFolderName,
-  getCachedGoogleUser,
-  isGoogleDriveConfigured,
-  openGoogleFolderPicker,
-  parseDriveFolderId,
-} from '@/lib/adapters/googleDriveSyncAdapter';
+import { syncService } from '@/lib/sync';
 import type {
   PeriodicSyncIntervalMin,
   SyncBackendType,
@@ -91,7 +83,9 @@ function SyncConfigModalContent({
     syncConfig.googleDriveConnected
   );
   const [userEmail, setUserEmail] = useState<string | undefined>(
-    syncConfig.googleDriveUserEmail ?? getCachedGoogleUser().email ?? undefined
+    syncConfig.googleDriveUserEmail ??
+      syncService.googleDrive.getCachedSession().email ??
+      undefined
   );
   const [targetFolderId, setTargetFolderId] = useState(
     syncConfig.googleDriveFolderId || ''
@@ -110,13 +104,13 @@ function SyncConfigModalContent({
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
-  const hasVercelEnv = isGoogleDriveConfigured();
+  const hasVercelEnv = syncService.googleDrive.isConfigured();
 
   const handleConnectGoogle = async () => {
     setIsSyncing(true);
     setSyncFeedback(null);
     try {
-      const res = await connectGoogleDrive();
+      const res = await syncService.googleDrive.connect();
       if (res.ok) {
         setGoogleConnected(true);
         const email = res.email || 'operator@gmail.com';
@@ -137,7 +131,7 @@ function SyncConfigModalContent({
   };
 
   const handleDisconnectGoogle = () => {
-    disconnectGoogleDrive();
+    syncService.googleDrive.disconnect();
     setGoogleConnected(false);
     setUserEmail(undefined);
     setSyncFeedback(null);
@@ -145,7 +139,7 @@ function SyncConfigModalContent({
 
   const handleOpenPicker = async () => {
     setSyncFeedback(null);
-    await openGoogleFolderPicker({
+    await syncService.googleDrive.openFolderPicker({
       onSelect: (folderId, folderName) => {
         setTargetFolderId(folderId);
         setTargetFolderName(folderName);
@@ -159,13 +153,13 @@ function SyncConfigModalContent({
 
   const handleApplyManualFolder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanId = parseDriveFolderId(rawFolderInput);
+    const cleanId = syncService.googleDrive.parseFolderId(rawFolderInput);
     if (!cleanId) return;
 
     setIsResolvingFolder(true);
     setSyncFeedback(null);
     try {
-      const name = await fetchDriveFolderName(cleanId);
+      const name = await syncService.googleDrive.fetchFolderName(cleanId);
       if (name) {
         setTargetFolderId(cleanId);
         setTargetFolderName(name);

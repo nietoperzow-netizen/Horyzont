@@ -1,0 +1,61 @@
+# Dokumentacja Architektury Modułów i Pluginów — Horyzont / Horizon
+
+Niniejszy dokument opisuje strukturę katalogów oraz koncepcję rozszerzeń opartą na wtyczkach (pluginach) w modularnej aplikacji webowej Horyzont / Horizon.
+
+---
+
+## 1. Przegląd struktury katalogów po refaktoryzacji
+
+Po zakończeniu etapów refaktoryzacji modularnej, projekt posiada czytelny podział na warstwy rdzenia, stanów, usług synchronizacji oraz izolowanych podsystemów funkcjonalnych:
+
+- `/app/` — Główny router Next.js 15 (App Router), `layout.tsx`, `globals.css` oraz punkty wejścia API.
+- `/components/` — Wspólne komponenty interfejsu użytkownika (`ActivityRail`, `WorkspaceShell`, okna modalne, palety) niezwiązane z logiką konkretnego modułu biznesowego.
+- `/lib/` — Usługi rdzenne, stan globalny oraz logika pomocnicza:
+  - `/lib/store/appStore.ts` — Lekki centralny stan aplikacji (tryby operacji, tożsamość, aktywna warstwa).
+  - `/lib/sync/` — Ujednolicona fasada `syncService` (IndexedDB, folder lokalny, ZIP, Google Drive).
+  - `/lib/plugins/pluginRegistry.ts` — Centralny rejestr i kontrakt wtyczek (`HorizonPlugin`).
+  - `/lib/config/`, `/lib/crypto/`, `/lib/i18n/`, `/lib/map/`, `/lib/symbols/` — Konfiguracje, kryptografia, i18n, geodezja i biblioteka symboli.
+- `/modules/` — Samowystarczalne katalogi domenowe:
+  - `/modules/drawing/` — Moduł rysowania wektorowego i edycji obiektów z `useDrawingStore`.
+  - `/modules/layers/` — Menedżer warstw i drzewo outlinera z `useLayersStore`.
+  - `/modules/weather/`, `/modules/visibility/`, `/modules/los/` — Ulotne moduły obliczeniowo-warstwowe (pogoda, viewshed, linia widzenia) komunikujące się przez zdarzenia.
+  - `/modules/chat/` — Samodzielny plugin czatu taktycznego.
+  - `/modules/gpsServer/` — Samodzielny plugin integracji z serwerem GPS / telemetrii (Traccar / REST / OMA).
+
+---
+
+## 2. Moduły a Pluginy — Różnice koncepcyjne
+
+1. **Moduły (`src/modules/*`)**:
+   Organizacja kodu źródłowego w zamknięte katalogi domenowe. Pozwala na niezależną pracę nad logiką wybranego obszaru (np. rysowanie, warstwy, pogoda) bez rozpraszania się kodem reszty aplikacji.
+
+2. **Pluginy (`lib/plugins/pluginRegistry.ts`)**:
+   Rozszerzenie koncepcji modułu o **kontrakt cyklu życia (`HorizonPlugin`)**. Plugin posiada własne definicje metadanych (`id`, `name`, `version`), opcjonalny identyfikator panelu bocznego (`panelId`), inicjalizację (`init()`), czyszczenie (`destroy()`) oraz komponenty interfejsu (`PanelComponent`, `MapOverlayComponent`).
+   - Rdzeń aplikacji (`WorkspaceShell`, `ActivityRail`) nie wie statycznie, jakie pluginy zostaną załadowane — pyta o nie w czasie rzeczywistym przez `pluginRegistry`.
+   - Umożliwia to całkowite wyłączenie, podmianę lub niezależny rozwój wybranych podsystemów (np. czatu lub telemetrii) bez modyfikacji kodu powłoki głównej.
+
+---
+
+## 3. Szczegółowy opis aktywnych pluginów
+
+W systemie zarejestrowane są obecnie dwa w pełni odizolowane pluginy:
+
+### A. Plugin Czatu Taktycznego (`modules/chat/`)
+- **Cel**: Zapewnienie niezależnego kanału komunikacji tekstowej i wymiany meldunków między operatorem a zespołami w terenie.
+- **Architektura**:
+  - `chatStore.ts` — Magazyn Zustand utrzymujący listę kanałów taktycznych (np. `#ogólny`, `#sztab`, `#zwiad`), wiadomości, autorefreshe i bufor nadawania.
+  - `ChatPanel.tsx` — Interfejs boczny (rejestrujący się w lewym pasku aktywności jako panel `chat`), oferujący przełączanie kanałów, pole wprowadzania wiadomości oraz przycisk „Dołącz współrzędne GPS” (pozwalający jednym kliknięciem przypisać aktualną pozycję kursora lub zaznaczonego obiektu do wiadomości).
+  - `index.ts` — Rejestracja w `pluginRegistry.register(chatPlugin)` z zachowaniem pełnej izolacji od reszty modułów rysowania i mapy.
+
+### B. Plugin Serwera GPS / Telemetrii (`modules/gpsServer/`)
+- **Cel**: Uniwersalna integracja z zewnętrznym serwerem śledzenia GPS/telemetrii (np. Traccar, OMA, własne API REST) na mapie operacyjnej.
+- **Architektura**:
+  - `gpsServerStore.ts` — Stan zarządzający konfiguracją serwera (URL, token autoryzacyjny, interwał odpytywania), stanem połączenia (online/offline) oraz listą pozycji urządzeń i floty.
+  - `GpsServerPanel.tsx` — Panel boczny z pełną konfiguracją połączenia, testem łączności, suwakiem pollingu oraz podglądem aktywnych trackerów i poziomu ich baterii.
+  - `GpsServerMapLayer.tsx` — Niezależna warstwa nakładki mapowej (`MapOverlayComponent`), renderująca pozycje obiektów GPS bezpośrednio na silniku MapLibre GL JS bez obciążania głównych warstw `.geojson`.
+  - `index.ts` — Rejestracja w `pluginRegistry.register(gpsServerPlugin)`.
+
+---
+
+## 4. Podsumowanie
+Dzięki architekturze wtyczkowej `pluginRegistry` oraz izolacji w folderze `modules/`, aplikacja Horyzont / Horizon łączy stabilność rdzenia mapowo-geodezyjnego z pełną elastycznością dołączania zaawansowanych protokołów zewnętrznych (serwery GPS, czat, mosty radiowe) jako niezależnych paczek kodu.

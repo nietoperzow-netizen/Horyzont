@@ -7,7 +7,6 @@ import {
   Crosshair,
   Eye,
   LocateFixed,
-  MapPinPlus,
   Minus,
   Plus,
   X,
@@ -19,20 +18,22 @@ import {
   type SavedMapCamera,
 } from '@/lib/adapters/uiLayoutStorage';
 import { hitTestDrawingObject } from '@/lib/drawing/hitTestDrawing';
-import type { MapContextMenuTarget } from '@/lib/map/contextMenuTypes';
+import type {
+  MapContextMenuSection,
+  MapContextMenuTarget,
+} from '@/lib/map/contextMenuTypes';
+import { useAppStore } from '@/lib/store/appStore';
+import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
+import { MapContextMenu } from './map/MapContextMenu';
 import type {
   ElevationSourceMode,
-  LosProfileResult,
   MapObject,
-  ViewshedResult,
-  VisibilityConfig,
 } from '@/lib/types/domain';
 
 export type MapPickMode =
   | 'idle'
   | 'pick_observer'
   | 'pick_target'
-  | 'pick_object'
   | 'move_object';
 
 export interface MapViewportOverlayContext {
@@ -47,16 +48,12 @@ interface MapViewportProps {
   objects: MapObject[];
   editingLayerId: string | null;
   movingObjectId: string | null;
-  visibilityConfig: VisibilityConfig;
-  viewshedResult: ViewshedResult | null;
-  losProfile: LosProfileResult | null;
   pickMode: MapPickMode;
   onChangePickMode: (mode: MapPickMode) => void;
   basemapMode: 'osm' | 'dark';
   onChangeBasemapMode: (mode: 'osm' | 'dark') => void;
   onPickObserver: (lat: number, lon: number, elevM: number) => void;
   onPickTarget: (lat: number, lon: number) => void;
-  onPickNewObjectCoords: (lat: number, lon: number, elevM: number) => void;
   onMoveObjectCoords: (
     objectId: string,
     lat: number,
@@ -178,16 +175,12 @@ export function MapViewport({
   objects,
   editingLayerId,
   movingObjectId,
-  visibilityConfig,
-  viewshedResult,
-  losProfile,
   pickMode,
   onChangePickMode,
   basemapMode,
   onChangeBasemapMode,
   onPickObserver,
   onPickTarget,
-  onPickNewObjectCoords,
   onMoveObjectCoords,
   onSelectObject,
   onChangeMapCamera,
@@ -198,6 +191,7 @@ export function MapViewport({
   contextMenuSlot,
 }: MapViewportProps) {
   const { t } = useI18n();
+  const mapContext = useAppStore((s) => s.mapContext);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mapLoadedRef = useRef(false);
@@ -206,16 +200,21 @@ export function MapViewport({
   const [topRightControlHost, setTopRightControlHost] = useState<HTMLDivElement | null>(
     null
   );
+  const [registryContextMenu, setRegistryContextMenu] = useState<{
+    target: MapContextMenuTarget;
+    sections: MapContextMenuSection[];
+  } | null>(null);
 
+  const initialObserver = useAppStore.getState().mapContext.observer;
   const [cursorReadout, setCursorReadout] = useState<{
     lat: number;
     lon: number;
     elevM: number;
     source: ElevationSourceMode;
   }>({
-    lat: visibilityConfig.observerLat,
-    lon: visibilityConfig.observerLon,
-    elevM: 1094,
+    lat: initialObserver.lat,
+    lon: initialObserver.lon,
+    elevM: initialObserver.groundElevationM,
     source: 'terrarium_live',
   });
 
@@ -232,7 +231,6 @@ export function MapViewport({
   const callbacksRef = useRef({
     onPickObserver,
     onPickTarget,
-    onPickNewObjectCoords,
     onMoveObjectCoords,
     onSelectObject,
     onChangeMapCamera,
@@ -248,7 +246,6 @@ export function MapViewport({
     callbacksRef.current = {
       onPickObserver,
       onPickTarget,
-      onPickNewObjectCoords,
       onMoveObjectCoords,
       onSelectObject,
       onChangeMapCamera,
@@ -262,7 +259,6 @@ export function MapViewport({
     basemapMode,
     onPickObserver,
     onPickTarget,
-    onPickNewObjectCoords,
     onMoveObjectCoords,
     onSelectObject,
     onChangeMapCamera,
@@ -276,9 +272,10 @@ export function MapViewport({
     maplibregl.setWorkerUrl(`${window.location.origin}/maplibre-gl-worker.mjs`);
 
     const savedCamera = getUiLayoutSnapshot().mapCamera;
+    const initObserver = useAppStore.getState().mapContext.observer;
     const initCenter: [number, number] = savedCamera
       ? [savedCamera.lon, savedCamera.lat]
-      : [visibilityConfig.observerLon, visibilityConfig.observerLat];
+      : [initObserver.lon, initObserver.lat];
     const initZoom = savedCamera ? savedCamera.zoom : 12.2;
     const isDarkInit = basemapModeRef.current === 'dark';
 
@@ -633,7 +630,7 @@ export function MapViewport({
       }
       const elevSample = sharedElevationProvider.getElevationSync(lngLat.lat, lngLat.lng);
       const containerRect = containerRef.current?.getBoundingClientRect();
-      callbacksRef.current.onOpenContextMenu?.({
+      const target: MapContextMenuTarget = {
         lat: lngLat.lat,
         lon: lngLat.lng,
         elevM: elevSample.elevationM,
@@ -642,8 +639,44 @@ export function MapViewport({
         containerWidth: containerRect?.width ?? 800,
         containerHeight: containerRect?.height ?? 600,
         hitObject,
+      };
+      useAppStore.getState().setMapContext({
+        lat: target.lat,
+        lon: target.lon,
+        elevM: target.elevM,
+        lastPointerTarget: target,
       });
+
+      if (callbacksRef.current.onOpenContextMenu) {
+        callbacksRef.current.onOpenContextMenu(target);
+      } else {
+        setRegistryContextMenu({
+          target,
+          sections: contextMenuRegistry.getActiveActions(target),
+        });
+      }
     };
+
+    const handleExternalContextMenu = (ev: Event) => {
+      const customEv = ev as CustomEvent<MapContextMenuTarget>;
+      if (!customEv.detail) return;
+      const target = customEv.detail;
+      useAppStore.getState().setMapContext({
+        lat: target.lat,
+        lon: target.lon,
+        elevM: target.elevM,
+        lastPointerTarget: target,
+      });
+      if (callbacksRef.current.onOpenContextMenu) {
+        callbacksRef.current.onOpenContextMenu(target);
+      } else {
+        setRegistryContextMenu({
+          target,
+          sections: contextMenuRegistry.getActiveActions(target),
+        });
+      }
+    };
+    window.addEventListener('horizon:open-context-menu', handleExternalContextMenu);
 
     map.on('contextmenu', (e) => {
       e.originalEvent.preventDefault();
@@ -690,10 +723,16 @@ export function MapViewport({
 
     map.on('moveend', () => {
       const center = map.getCenter();
+      const zoom = map.getZoom();
+      useAppStore.getState().setMapContext({
+        lat: center.lat,
+        lon: center.lng,
+        zoom,
+      });
       callbacksRef.current.onChangeMapCamera?.({
         lat: center.lat,
         lon: center.lng,
-        zoom: map.getZoom(),
+        zoom,
       });
     });
 
@@ -747,8 +786,6 @@ export function MapViewport({
         callbacksRef.current.onPickObserver(lat, lng, sample.elevationM);
       } else if (mode === 'pick_target') {
         callbacksRef.current.onPickTarget(lat, lng);
-      } else if (mode === 'pick_object') {
-        callbacksRef.current.onPickNewObjectCoords(lat, lng, sample.elevationM);
       } else if (mode === 'move_object' && movingObjectIdRef.current) {
         callbacksRef.current.onMoveObjectCoords(
           movingObjectIdRef.current,
@@ -762,69 +799,32 @@ export function MapViewport({
     mapRef.current = map;
 
     return () => {
+      window.removeEventListener('horizon:open-context-menu', handleExternalContextMenu);
       mapLoadedRef.current = false;
       setMapLoadedState(false);
       setMapInstance(null);
       map.remove();
       mapRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Update basemap paint mode (Light OSM vs Monochromatic Dark)
   useEffect(() => {
+    useAppStore.getState().setMapContext({ basemapMode });
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
     applyBasemapPaint(map, basemapMode);
   }, [basemapMode]);
 
-  // Sync GeoJSON sources whenever state updates
+  // Sync GeoJSON objects source whenever state updates
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     const kindColors = basemapMode === 'dark' ? KIND_COLOR_DARK : KIND_COLOR_LIGHT;
-    const clearColor = basemapMode === 'dark' ? '#3fb950' : '#297a3a';
-    const blockedColor = basemapMode === 'dark' ? '#f87171' : '#dc2626';
 
     const applySources = () => {
       if (!mapLoadedRef.current) return;
-
-      const visSrc = map.getSource('viewshed-visible') as
-        | maplibregl.GeoJSONSource
-        | undefined;
-      visSrc?.setData(viewshedResult ? viewshedResult.visiblePolygonGeoJson : EMPTY_FC);
-
-      const outSrc = map.getSource('viewshed-outline') as
-        | maplibregl.GeoJSONSource
-        | undefined;
-      outSrc?.setData(viewshedResult ? viewshedResult.sectorOutlineGeoJson : EMPTY_FC);
-
-      const losSrc = map.getSource('los-line') as maplibregl.GeoJSONSource | undefined;
-      if (losSrc) {
-        if (losProfile) {
-          losSrc.setData({
-            type: 'FeatureCollection',
-            features: [
-              {
-                type: 'Feature',
-                properties: {
-                  color: losProfile.isClear ? clearColor : blockedColor,
-                },
-                geometry: {
-                  type: 'LineString',
-                  coordinates: [
-                    [losProfile.fromLon, losProfile.fromLat],
-                    [losProfile.toLon, losProfile.toLat],
-                  ],
-                },
-              },
-            ],
-          });
-        } else {
-          losSrc.setData(EMPTY_FC);
-        }
-      }
 
       const objSrc = map.getSource('objects-points') as
         | maplibregl.GeoJSONSource
@@ -837,44 +837,6 @@ export function MapViewport({
           movingObjectId
         )
       );
-
-      const obsSrc = map.getSource('observer-point') as
-        | maplibregl.GeoJSONSource
-        | undefined;
-      obsSrc?.setData({
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: {},
-            geometry: {
-              type: 'Point',
-              coordinates: [visibilityConfig.observerLon, visibilityConfig.observerLat],
-            },
-          },
-        ],
-      });
-
-      const tgtSrc = map.getSource('target-point') as
-        | maplibregl.GeoJSONSource
-        | undefined;
-      tgtSrc?.setData(
-        losProfile
-          ? {
-              type: 'FeatureCollection',
-              features: [
-                {
-                  type: 'Feature',
-                  properties: {},
-                  geometry: {
-                    type: 'Point',
-                    coordinates: [losProfile.toLon, losProfile.toLat],
-                  },
-                },
-              ],
-            }
-          : EMPTY_FC
-      );
     };
 
     if (mapLoadedRef.current) {
@@ -882,15 +844,7 @@ export function MapViewport({
     } else {
       map.once('load', applySources);
     }
-  }, [
-    objects,
-    editingLayerId,
-    movingObjectId,
-    visibilityConfig,
-    viewshedResult,
-    losProfile,
-    basemapMode,
-  ]);
+  }, [objects, editingLayerId, movingObjectId, basemapMode]);
 
   // Fly to requested coordinates
   useEffect(() => {
@@ -954,21 +908,6 @@ export function MapViewport({
           <span>{t('map.pickTargetBtn')}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() =>
-            onChangePickMode(pickMode === 'pick_object' ? 'idle' : 'pick_object')
-          }
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[var(--ring-card)] ${
-            pickMode === 'pick_object'
-              ? 'bg-[var(--status-clear)] border-[var(--status-clear)] text-[var(--accent-primary-fg)]'
-              : 'bg-[var(--surface-elevated)]/95 backdrop-blur-md border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-          }`}
-        >
-          <MapPinPlus className="w-3.5 h-3.5 shrink-0" />
-          <span>{t('map.addObjectOnMapBtn')}</span>
-        </button>
-
         <div className="flex items-center bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] p-0.5 shadow-[var(--ring-card)]">
           <button
             type="button"
@@ -1003,9 +942,7 @@ export function MapViewport({
               ? t('map.pickingObserverHint')
               : pickMode === 'pick_target'
                 ? t('map.pickingTargetHint')
-                : pickMode === 'move_object'
-                  ? t('map.pickingMoveObjectHint')
-                  : t('map.pickingObjectHint')}
+                : t('map.pickingMoveObjectHint')}
           </span>
           <button
             type="button"
@@ -1028,7 +965,13 @@ export function MapViewport({
       })}
 
       {/* Global Application Map Context Menu */}
-      {contextMenuSlot}
+      {contextMenuSlot ?? (
+        <MapContextMenu
+          target={registryContextMenu?.target ?? null}
+          sections={registryContextMenu?.sections ?? []}
+          onClose={() => setRegistryContextMenu(null)}
+        />
+      )}
 
       {/* Top-Right Zoom & Center Controls */}
       <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1">
@@ -1050,13 +993,14 @@ export function MapViewport({
         </button>
         <button
           type="button"
-          onClick={() =>
+          onClick={() => {
+            const obs = useAppStore.getState().mapContext.observer;
             mapRef.current?.flyTo({
-              center: [visibilityConfig.observerLon, visibilityConfig.observerLat],
+              center: [obs.lon, obs.lat],
               zoom: 12.2,
               duration: 500,
-            })
-          }
+            });
+          }}
           title={t('map.centerOnDefault')}
           className="w-8 h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
         >
@@ -1080,29 +1024,29 @@ export function MapViewport({
           ·
         </span>
         <span className="font-mono text-[var(--text-muted)]">{demSourceText}</span>
-        {(viewshedResult || losProfile) && (
+        {(mapContext.viewshedActive || mapContext.losStatus) && (
           <>
             <span className="text-[var(--border-subtle)]" aria-hidden="true">
               ·
             </span>
             <span className="flex items-center gap-2 font-mono text-[var(--text-muted)]">
-              {viewshedResult && (
+              {mapContext.viewshedActive && (
                 <span className="flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-[2px] bg-[var(--status-clear)]/30 border border-[var(--status-clear)]" />
                   <span>{t('map.legendVisible')}</span>
                 </span>
               )}
-              {losProfile && (
+              {mapContext.losStatus && (
                 <span className="flex items-center gap-1">
                   <span
                     className={`w-3 h-0.5 ${
-                      losProfile.isClear
+                      mapContext.losStatus === 'clear'
                         ? 'bg-[var(--status-clear)]'
                         : 'bg-[var(--status-blocked)]'
                     }`}
                   />
                   <span>
-                    {losProfile.isClear
+                    {mapContext.losStatus === 'clear'
                       ? t('map.legendLosClear')
                       : t('map.legendLosBlocked')}
                   </span>
