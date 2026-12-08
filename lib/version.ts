@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.28.1';
+export const APP_VERSION = '0.29.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.29.1',
+    date: '2026-12-08',
+    summaryPl:
+      'Naprawiono uruchamianie serwera deweloperskiego i kompilacji produkcyjnej poprzez zastąpienie zewnętrznego pobierania czcionek Google (next/font/google) lokalnymi paczkami @fontsource (Plus Jakarta Sans, JetBrains Mono, Chakra Petch) odpornymi na pracę offline i w środowiskach bez dostępu do sieci, oraz uzupełniono typowanie callbacka onChangePickMode w MapViewport.tsx.',
+    summaryEn:
+      'Fixed dev server startup and production build by replacing external Google Fonts fetching (next/font/google) with locally bundled @fontsource packages (Plus Jakarta Sans, JetBrains Mono, Chakra Petch) resilient in offline and sandboxed environments, and fixed onChangePickMode ref typing in MapViewport.tsx.',
+  },
+  {
+    version: '0.29.0',
+    date: '2026-12-08',
+    summaryPl:
+      'Wdrożono niezależny, izolowany błędami moduł Katalogu POI (modules/poi/) z pływającym panelem PoiFloatingPanel (opartym o rozłączny widok PoiCatalogContent) oraz trzema zakładkami: HQ (Operacja), Zespół oraz Własne (prywatna lista ulubionych zakładek zapisywana wyłącznie lokalnie w przeglądarce). Dodano pełne rozdzielenie obiektów bazowych warstw .geojson od kontekstowych przypisań POI (powiązanie z obiektem lub samodzielny punkt geograficzny), wyróżniki pierścieniowe na mapie i piny samodzielnych POI z kartą podglądu, wyzwalanie z menu kontekstowego mapy, Outlinera warstw oraz panelu POI, a także synchronizację plików poi/hq.json i poi/teams/<opTeam>.json z dyskiem, ZIP i Google Drive z zachowaniem uprawnień HQ/Teren.',
+    summaryEn:
+      'Implemented a fault-isolated modular POI Catalog plugin (modules/poi/) with a floating PoiFloatingPanel (backed by a decoupled PoiCatalogContent view) and three scoped tabs: HQ (Operation), Team, and Personal (a private browser-local favorites/bookmarks list). Separated underlying .geojson tactical objects from contextual POI assignments (object-linked or standalone geographic points), added map highlight rings and standalone POI pins with a quick inspector card, enabled promotion/creation from the map context menu, Layer Outliner, and POI panel, and wired poi/hq.json & poi/teams/<opTeam>.json sync across Disk Folder, ZIP export, and Google Drive with HQ/Field permissions.',
+  },
   {
     version: '0.28.1',
     date: '2026-12-08',

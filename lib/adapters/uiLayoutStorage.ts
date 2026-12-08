@@ -18,6 +18,7 @@ export interface UiLayoutPreferences {
   drawerOpen: boolean;
   losTrayOpen: boolean;
   layerManagerOpen: boolean;
+  poiPanelOpen: boolean;
   basemapOverride: BasemapOverrideState | null;
   mapCamera: SavedMapCamera | null;
 }
@@ -29,6 +30,7 @@ export const DEFAULT_UI_LAYOUT: UiLayoutPreferences = {
   drawerOpen: false,
   losTrayOpen: false,
   layerManagerOpen: false,
+  poiPanelOpen: false,
   basemapOverride: null,
   mapCamera: null,
 };
@@ -79,6 +81,11 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
       ? obj.layerManagerOpen
       : DEFAULT_UI_LAYOUT.layerManagerOpen;
 
+  const poiPanelOpen =
+    typeof obj.poiPanelOpen === 'boolean'
+      ? obj.poiPanelOpen
+      : DEFAULT_UI_LAYOUT.poiPanelOpen;
+
   let basemapOverride: BasemapOverrideState | null = null;
   if (obj.basemapOverride && typeof obj.basemapOverride === 'object') {
     const bo = obj.basemapOverride as Record<string, unknown>;
@@ -117,6 +124,7 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
     drawerOpen,
     losTrayOpen,
     layerManagerOpen,
+    poiPanelOpen,
     basemapOverride,
     mapCamera,
   };

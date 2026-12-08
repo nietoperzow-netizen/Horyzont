@@ -14,7 +14,10 @@ import {
   normalizeOperationManifest,
 } from '@/lib/operation/operationManifest';
 import { normalizeOperationRoster } from '@/lib/operation/roster';
-import type { RemoteLayerFilePayload } from '@/lib/operation/syncMerge';
+import type {
+  RemoteLayerFilePayload,
+  RemotePoiFilePayload,
+} from '@/lib/operation/syncMerge';
 import type {
   OperationManifest,
   OperationRosterDocument,
@@ -808,8 +811,42 @@ async function collectGeoJsonFromDriveLayers(
   return collected;
 }
 
+async function collectPoiJsonFromDriveDir(
+  token: string,
+  folderId: string,
+  relativePrefix: string,
+  depth = 0
+): Promise<RemotePoiFilePayload[]> {
+  if (depth > 3) return [];
+  const children = await listDriveChildren(token, folderId);
+  const collected: RemotePoiFilePayload[] = [];
+
+  for (const child of children) {
+    if (child.mimeType === 'application/vnd.google-apps.folder') {
+      const nested = await collectPoiJsonFromDriveDir(
+        token,
+        child.id,
+        `${relativePrefix}/${child.name}`,
+        depth + 1
+      );
+      collected.push(...nested);
+    } else if (child.name.toLowerCase().endsWith('.json')) {
+      const raw = await downloadDriveFileText(token, child.id);
+      if (raw) {
+        collected.push({
+          fileName: child.name,
+          relativePath: `${relativePrefix}/${child.name}`,
+          raw,
+        });
+      }
+    }
+  }
+
+  return collected;
+}
+
 /**
- * Downloads ONLY a single operation (`operation.json`, optional `roster.json`, and `layers/**\/*.geojson`)
+ * Downloads ONLY a single operation (`operation.json`, optional `roster.json`, `layers/**\/*.geojson`, and optional `poi/**\/*.json`)
  * from Google Drive without modifying global `.horizon` config or sibling operations.
  */
 export async function pullOperationFromGoogleDrive(params: {
@@ -823,6 +860,7 @@ export async function pullOperationFromGoogleDrive(params: {
   manifest: OperationManifest | null;
   roster: OperationRosterDocument | null;
   layerFiles: RemoteLayerFilePayload[];
+  poiFiles?: RemotePoiFilePayload[];
   error?: string;
   simulated?: boolean;
 }> {
@@ -837,6 +875,7 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest: createDefaultOperationManifest(operationId, operationId),
       roster: null,
       layerFiles: [],
+      poiFiles: [],
       simulated: true,
     };
   }
@@ -848,6 +887,7 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest: null,
       roster: null,
       layerFiles: [],
+      poiFiles: [],
       error: 'Browser is offline.',
     };
   }
@@ -887,6 +927,7 @@ export async function pullOperationFromGoogleDrive(params: {
         manifest: null,
         roster: null,
         layerFiles: [],
+        poiFiles: [],
         error: `Nie znaleziono folderu operacji "${operationId}" na Google Drive.`,
       };
     }
@@ -897,6 +938,11 @@ export async function pullOperationFromGoogleDrive(params: {
     const layersDirItem = children.find(
       (c) =>
         c.name === 'layers' &&
+        c.mimeType === 'application/vnd.google-apps.folder'
+    );
+    const poiDirItem = children.find(
+      (c) =>
+        c.name === 'poi' &&
         c.mimeType === 'application/vnd.google-apps.folder'
     );
 
@@ -936,6 +982,10 @@ export async function pullOperationFromGoogleDrive(params: {
       ? await collectGeoJsonFromDriveLayers(token, layersDirItem.id, 'layers')
       : [];
 
+    const poiFiles = poiDirItem
+      ? await collectPoiJsonFromDriveDir(token, poiDirItem.id, 'poi')
+      : [];
+
     return {
       ok: true,
       operationId: manifest?.operationId ?? operationId,
@@ -943,6 +993,7 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest,
       roster,
       layerFiles,
+      poiFiles,
       simulated: false,
     };
   } catch (err) {
@@ -952,6 +1003,7 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest: null,
       roster: null,
       layerFiles: [],
+      poiFiles: [],
       error:
         err instanceof Error
           ? err.message

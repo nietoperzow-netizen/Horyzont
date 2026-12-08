@@ -10,6 +10,7 @@ import {
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { normalizeOperationRoster } from '@/lib/operation/roster';
+import { normalizePoiCatalogs } from '@/lib/poi/poiCatalog';
 import {
   DEFAULT_LAYERS,
   DEFAULT_OPERATION_ID,
@@ -233,6 +234,9 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     bundle.operationRoster,
     operationManifest.operationId
   );
+  const poiCatalogs = normalizePoiCatalogs(
+    (bundle as Partial<AppStateBundle>).poiCatalogs
+  );
 
   return {
     ...bundle,
@@ -247,6 +251,7 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     operatorIdentity,
     layers,
     objects,
+    poiCatalogs,
   };
 }
 

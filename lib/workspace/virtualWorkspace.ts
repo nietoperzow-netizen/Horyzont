@@ -11,6 +11,13 @@ import {
   resolveLayerRelativePath,
   type LayerSyncDirection,
 } from '@/lib/operation/operationManifest';
+import {
+  buildTeamPoiRelativePath,
+  createEmptyPoiCatalogs,
+  POI_HQ_RELATIVE_PATH,
+  sanitizeTeamId,
+  serializePoiCatalogJson,
+} from '@/lib/poi/poiCatalog';
 import type { ThemeMode } from '@/lib/theme';
 import type {
   AppStateBundle,
@@ -386,6 +393,82 @@ export function buildVirtualWorkspaceTree({
     };
   });
 
+  // POI catalog JSON nodes (HQ + Teams; personal favorites never appear here)
+  const poiCatalogs = bundle.poiCatalogs ?? createEmptyPoiCatalogs();
+  const hqPoiContent = serializePoiCatalogJson({
+    operationId: bundle.operationId,
+    scope: 'hq',
+    opTeamId: HQ_DEFAULT_OP_TEAM_ID,
+    items: poiCatalogs.hq,
+  });
+
+  const knownTeamIds = new Set<string>();
+  for (const opTeam of manifest.opTeams) {
+    if (opTeam.id !== HQ_DEFAULT_OP_TEAM_ID && opTeam.uploadPolicy !== 'immutable') {
+      knownTeamIds.add(sanitizeTeamId(opTeam.id));
+    }
+  }
+  for (const teamKey of Object.keys(poiCatalogs.teams)) {
+    knownTeamIds.add(sanitizeTeamId(teamKey));
+  }
+
+  const teamPoiFileNodes: VirtualWorkspaceNode[] = Array.from(knownTeamIds)
+    .filter((teamId) => (poiCatalogs.teams[teamId]?.length ?? 0) > 0 || teamId === sanitizeTeamId(bundle.operatorIdentity.opTeamId))
+    .filter((teamId) => teamId !== HQ_DEFAULT_OP_TEAM_ID)
+    .map((teamId) => {
+      const items = poiCatalogs.teams[teamId] ?? [];
+      const relPath = buildTeamPoiRelativePath(teamId);
+      const isUserTeam =
+        workspaceMode === 'hq_create' ||
+        teamId === sanitizeTeamId(bundle.operatorIdentity.opTeamId);
+      return {
+        id: `file-poi-team-${teamId}`,
+        name: `${teamId}.json`,
+        path: `${operationPrefix}${relPath}`,
+        kind: 'file' as const,
+        readonly: !isUserTeam,
+        syncDirection: isUserTeam ? ('upload' as const) : ('download' as const),
+        opTeamId: teamId,
+        role: 'operation' as const,
+        mimeType: 'application/json',
+        metaLabel: `${items.length}`,
+        content: serializePoiCatalogJson({
+          operationId: bundle.operationId,
+          scope: 'team',
+          opTeamId: teamId,
+          items,
+        }),
+      };
+    });
+
+  const poiFolderNodes: VirtualWorkspaceNode[] = [
+    {
+      id: 'file-poi-hq',
+      name: 'hq.json',
+      path: `${operationPrefix}${POI_HQ_RELATIVE_PATH}`,
+      kind: 'file',
+      readonly: workspaceMode === 'field_join',
+      immutable: true,
+      syncDirection: workspaceMode === 'hq_create' ? 'upload' : 'download',
+      opTeamId: HQ_DEFAULT_OP_TEAM_ID,
+      role: 'operation',
+      mimeType: 'application/json',
+      metaLabel: `${poiCatalogs.hq.length}`,
+      content: hqPoiContent,
+    },
+    {
+      id: 'dir-poi-teams',
+      name: 'teams/',
+      path: `${operationPrefix}poi/teams/`,
+      kind: 'folder',
+      readonly: false,
+      isEmpty: teamPoiFileNodes.length === 0,
+      metaLabel:
+        teamPoiFileNodes.length > 0 ? `${teamPoiFileNodes.length}` : undefined,
+      children: teamPoiFileNodes,
+    },
+  ];
+
   return {
     id: 'root-horizon',
     name: `${rootPrefix}/`,
@@ -524,6 +607,15 @@ export function buildVirtualWorkspaceTree({
                 readonly: false,
                 metaLabel: `${mediaFolderNodes.length}`,
                 children: mediaFolderNodes,
+              },
+              {
+                id: 'dir-poi',
+                name: 'poi/',
+                path: `${operationPrefix}poi/`,
+                kind: 'folder',
+                readonly: false,
+                metaLabel: `${poiCatalogs.hq.length + Object.values(poiCatalogs.teams).reduce((acc, arr) => acc + arr.length, 0)}`,
+                children: poiFolderNodes,
               },
             ],
           },

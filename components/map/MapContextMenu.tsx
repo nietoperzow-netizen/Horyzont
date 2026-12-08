@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import {
+  BookmarkPlus,
   CloudSun,
   Copy,
   Crosshair,
@@ -15,6 +16,7 @@ import {
   PenTool,
   RefreshCw,
   Shapes,
+  Star,
   Trash2,
   Type,
   X,
@@ -75,6 +77,10 @@ function renderActionIcon(icon?: MapContextActionIcon, tone?: 'default' | 'accen
       return <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     case 'weather_delete':
       return <Trash2 className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'poi_add':
+      return <BookmarkPlus className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'poi_star':
+      return <Star className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     default:
       return null;
   }
@@ -131,7 +137,9 @@ export function MapContextMenu({ target, sections, onClose }: MapContextMenuProp
       <div className="px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
-            {target.hitObject ? target.hitObject.name : t('contextMenu.emptyMapTitle')}
+            {target.hitObject?.name ??
+              target.inspectObject?.name ??
+              t('contextMenu.emptyMapTitle')}
           </div>
           <div className="text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
             {target.lat.toFixed(5)}, {target.lon.toFixed(5)} · {target.elevM.toFixed(0)} m

@@ -31,6 +31,7 @@ import {
 } from '@/lib/formats/geojsonLayer';
 import {
   getLayerEditPermission,
+  HQ_DEFAULT_OP_TEAM_ID,
   resolveLayerRelativePath,
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
@@ -38,11 +39,18 @@ import {
   mergePulledOperationIntoBundle,
   type PulledOperationPayload,
 } from '@/lib/operation/syncMerge';
+import {
+  buildTeamPoiRelativePath,
+  createEmptyPoiCatalogs,
+  parsePoiCatalogJson,
+  sanitizeTeamId,
+} from '@/lib/poi/poiCatalog';
 import type { ThemeMode } from '@/lib/theme';
 import type {
   AppStateBundle,
   Locale,
   MapObject,
+  PoiCatalogsState,
   SyncConfigState,
   VectorLayer,
 } from '@/lib/types/domain';
@@ -184,7 +192,11 @@ export const syncService = {
           prevBundle.operationId,
           prevBundle.operationName
         );
-        if (scanned.layers.length === 0 && !scanned.manifest) {
+        if (
+          scanned.layers.length === 0 &&
+          scanned.poiFiles.length === 0 &&
+          !scanned.manifest
+        ) {
           return { ok: true, count: 0 };
         }
 
@@ -281,6 +293,46 @@ export const syncService = {
           }
         }
 
+        const basePoi = prevBundle.poiCatalogs ?? createEmptyPoiCatalogs();
+        const nextPoiCatalogs: PoiCatalogsState = {
+          hq: [...basePoi.hq],
+          teams: { ...basePoi.teams },
+        };
+        for (const poiFile of scanned.poiFiles) {
+          const normalizedPath = poiFile.relativePath
+            .replace(/\\/g, '/')
+            .replace(/^\/+/, '');
+          if (normalizedPath === 'poi/hq.json') {
+            const parsedHq = parsePoiCatalogJson(
+              poiFile.raw,
+              'hq',
+              HQ_DEFAULT_OP_TEAM_ID
+            );
+            if (parsedHq) {
+              nextPoiCatalogs.hq = parsedHq.items;
+              importedCount++;
+            }
+          } else if (
+            normalizedPath.startsWith('poi/teams/') &&
+            normalizedPath.endsWith('.json')
+          ) {
+            const rawTeamId = normalizedPath.slice(
+              'poi/teams/'.length,
+              -'.json'.length
+            );
+            const cleanTeamId = sanitizeTeamId(rawTeamId);
+            const parsedTeam = parsePoiCatalogJson(
+              poiFile.raw,
+              'team',
+              cleanTeamId
+            );
+            if (parsedTeam) {
+              nextPoiCatalogs.teams[cleanTeamId] = parsedTeam.items;
+              importedCount++;
+            }
+          }
+        }
+
         const resolvedOpTeam = resolveOperatorOpTeam(
           nextManifest,
           prevBundle.operatorIdentity.opTeamId,
@@ -299,6 +351,7 @@ export const syncService = {
           activeLayerId: nextActiveLayerId,
           layers: nextLayers,
           objects: nextObjects,
+          poiCatalogs: nextPoiCatalogs,
         };
 
         return {
@@ -433,7 +486,10 @@ export const syncService = {
           });
           if (
             pullRes.ok &&
-            (pullRes.layerFiles.length > 0 || pullRes.manifest || pullRes.roster)
+            (pullRes.layerFiles.length > 0 ||
+              (pullRes.poiFiles && pullRes.poiFiles.length > 0) ||
+              pullRes.manifest ||
+              pullRes.roster)
           ) {
             const merged = mergePulledOperationIntoBundle({
               prev: bundle,
@@ -442,6 +498,7 @@ export const syncService = {
                 manifest: pullRes.manifest,
                 roster: pullRes.roster,
                 layerFiles: pullRes.layerFiles,
+                poiFiles: pullRes.poiFiles,
               },
               editingLayerId,
               replaceOperation: false,
@@ -466,25 +523,42 @@ export const syncService = {
           ({ relativePath, content }) => ({ relativePath, content })
         );
 
-        // In field_join mode, restrict Push strictly to operator's own editable layers
+        // In field_join mode, restrict Push strictly to operator's own editable layers + own team POI catalog
+        const ownTeamPoiPath =
+          latestBundle.operatorIdentity.opTeamId &&
+          latestBundle.operatorIdentity.opTeamId !== HQ_DEFAULT_OP_TEAM_ID
+            ? `operations/${latestBundle.operationId}/${buildTeamPoiRelativePath(
+                latestBundle.operatorIdentity.opTeamId
+              )}`
+            : null;
+        const hasOwnTeamPois = Boolean(
+          ownTeamPoiPath &&
+            (latestBundle.poiCatalogs?.teams[
+              sanitizeTeamId(latestBundle.operatorIdentity.opTeamId)
+            ]?.length ?? 0) > 0
+        );
+
         const allowedRelativePaths =
           workspaceMode === 'field_join'
-            ? latestBundle.layers
-                .filter(
-                  (layer) =>
-                    getLayerEditPermission(
-                      layer,
-                      latestBundle.operatorIdentity.uid,
-                      'field_join'
-                    ).editable
-                )
-                .map(
-                  (layer) =>
-                    `operations/${latestBundle.operationId}/${resolveLayerRelativePath(
-                      layer,
-                      latestBundle.operationManifest
-                    )}`
-                )
+            ? [
+                ...latestBundle.layers
+                  .filter(
+                    (layer) =>
+                      getLayerEditPermission(
+                        layer,
+                        latestBundle.operatorIdentity.uid,
+                        'field_join'
+                      ).editable
+                  )
+                  .map(
+                    (layer) =>
+                      `operations/${latestBundle.operationId}/${resolveLayerRelativePath(
+                        layer,
+                        latestBundle.operationManifest
+                      )}`
+                  ),
+                ...(ownTeamPoiPath && hasOwnTeamPois ? [ownTeamPoiPath] : []),
+              ]
             : undefined;
 
         const res = await syncWorkspaceToGoogleDrive({

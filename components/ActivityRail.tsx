@@ -7,6 +7,7 @@ import {
   FolderTree,
   LocateFixed,
   Map as MapIcon,
+  MapPinned,
   MessageSquare,
   Mountain,
   PanelLeftClose,
@@ -36,6 +37,8 @@ interface ActivityRailProps {
   drawerOpen: boolean;
   layerManagerOpen: boolean;
   onToggleLayerManager: () => void;
+  poiPanelOpen: boolean;
+  onTogglePoiPanel: () => void;
   drawingBarOpen: boolean;
   onToggleDrawingBar: () => void;
   onSelectPanel: (panelId: SidebarPanelId) => void;
@@ -55,6 +58,8 @@ export function ActivityRail({
   drawerOpen,
   layerManagerOpen,
   onToggleLayerManager,
+  poiPanelOpen,
+  onTogglePoiPanel,
   drawingBarOpen,
   onToggleDrawingBar,
   onSelectPanel,
@@ -95,6 +100,22 @@ export function ActivityRail({
           }`}
         >
           <Eye className="w-4 h-4" />
+        </button>
+
+        {/* Independent Floating POI Catalog Toggle */}
+        <button
+          type="button"
+          onClick={onTogglePoiPanel}
+          title={t('rail.togglePoiPanel')}
+          aria-label={t('rail.togglePoiPanel')}
+          aria-pressed={poiPanelOpen}
+          className={`${iconBtnBase} ${
+            poiPanelOpen
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+              : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+          }`}
+        >
+          <MapPinned className="w-4 h-4" />
         </button>
 
         {/* Independent Bottom Drawing Bar Toggle */}

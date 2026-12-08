@@ -42,6 +42,12 @@ import {
   resolveLayerRelativePath,
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
+import {
+  canEditPoiScope,
+  createEmptyPoiCatalogs,
+  sanitizeTeamId,
+} from '@/lib/poi/poiCatalog';
+import { clearAllPersonalFavorites } from '@/lib/poi/personalFavoritesStorage';
 import { syncService, type PulledOperationPayload } from '@/lib/sync';
 import {
   createCleanHqOperationBundle,
@@ -54,6 +60,8 @@ import type {
   ObjectLifecycleEvent,
   OperationManifest,
   OperationRosterDocument,
+  PoiItem,
+  PoiScope,
   SyncConfigState,
   VectorLayer,
   HorizonObjectGroup,
@@ -83,6 +91,8 @@ import {
 } from '@/modules/layers';
 import '@/modules/chat';
 import '@/modules/gpsServer';
+import '@/modules/poi';
+import { PoiFloatingPanel } from '@/modules/poi';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
   useAppStore,
@@ -195,6 +205,7 @@ export function WorkspaceShell() {
     drawerOpen,
     losTrayOpen,
     layerManagerOpen,
+    poiPanelOpen,
     basemapOverride,
   } = uiLayout;
   const [pickMode, setPickMode] = useState<MapPickMode>('idle');
@@ -1067,6 +1078,102 @@ export function WorkspaceShell() {
     setPickMode('move_object');
   }, []);
 
+  const handleFlyToCoords = useCallback((lat: number, lon: number) => {
+    setFlyToTarget({ lat, lon, ts: Date.now() });
+  }, []);
+
+  const handleUpsertPoiItem = useCallback((item: PoiItem) => {
+    setBundle((prev) => {
+      const mode = prev.workspaceMode ?? 'hq_create';
+      const canWrite = canEditPoiScope({
+        scope: item.scope,
+        targetOpTeamId: item.opTeamId,
+        operatorOpTeamId: prev.operatorIdentity.opTeamId,
+        workspaceMode: mode,
+      });
+      if (!canWrite) return prev;
+
+      const prevCatalogs = prev.poiCatalogs ?? createEmptyPoiCatalogs();
+      if (item.scope === 'hq') {
+        const exists = prevCatalogs.hq.some((p) => p.id === item.id);
+        const nextHq = exists
+          ? prevCatalogs.hq.map((p) => (p.id === item.id ? item : p))
+          : [item, ...prevCatalogs.hq];
+        const nextBundle: AppStateBundle = {
+          ...prev,
+          poiCatalogs: { ...prevCatalogs, hq: nextHq },
+        };
+        bundleRef.current = nextBundle;
+        return nextBundle;
+      }
+
+      const teamKey = sanitizeTeamId(item.opTeamId);
+      const prevTeamList = prevCatalogs.teams[teamKey] ?? [];
+      const exists = prevTeamList.some((p) => p.id === item.id);
+      const nextTeamList = exists
+        ? prevTeamList.map((p) => (p.id === item.id ? item : p))
+        : [item, ...prevTeamList];
+      const nextBundle: AppStateBundle = {
+        ...prev,
+        poiCatalogs: {
+          ...prevCatalogs,
+          teams: {
+            ...prevCatalogs.teams,
+            [teamKey]: nextTeamList,
+          },
+        },
+      };
+      bundleRef.current = nextBundle;
+      return nextBundle;
+    });
+  }, []);
+
+  const handleDeletePoiItem = useCallback(
+    (scope: PoiScope, opTeamId: string, poiId: string) => {
+      setBundle((prev) => {
+        const mode = prev.workspaceMode ?? 'hq_create';
+        const canWrite = canEditPoiScope({
+          scope,
+          targetOpTeamId: opTeamId,
+          operatorOpTeamId: prev.operatorIdentity.opTeamId,
+          workspaceMode: mode,
+        });
+        if (!canWrite) return prev;
+
+        const prevCatalogs = prev.poiCatalogs ?? createEmptyPoiCatalogs();
+        if (scope === 'hq') {
+          const nextHq = prevCatalogs.hq.filter((p) => p.id !== poiId);
+          const nextBundle: AppStateBundle = {
+            ...prev,
+            poiCatalogs: { ...prevCatalogs, hq: nextHq },
+          };
+          bundleRef.current = nextBundle;
+          return nextBundle;
+        }
+
+        const teamKey = sanitizeTeamId(opTeamId);
+        const prevTeamList = prevCatalogs.teams[teamKey] ?? [];
+        const nextTeamList = prevTeamList.filter((p) => p.id !== poiId);
+        const nextTeams = { ...prevCatalogs.teams };
+        if (nextTeamList.length > 0) {
+          nextTeams[teamKey] = nextTeamList;
+        } else {
+          delete nextTeams[teamKey];
+        }
+        const nextBundle: AppStateBundle = {
+          ...prev,
+          poiCatalogs: {
+            ...prevCatalogs,
+            teams: nextTeams,
+          },
+        };
+        bundleRef.current = nextBundle;
+        return nextBundle;
+      });
+    },
+    []
+  );
+
   // Register baseline core actions via contextMenuRegistry
   const tRef = useRef(t);
   useEffect(() => {
@@ -1122,6 +1229,7 @@ export function WorkspaceShell() {
   useEffect(() => {
     useAppStore.getState().syncWorkspaceState({
       activeModule: derivedActiveModule,
+      operationId: bundle.operationId,
       objects: effectiveObjects,
       layers: effectiveLayers,
       activeLayerId: bundle.activeLayerId,
@@ -1133,12 +1241,15 @@ export function WorkspaceShell() {
       identityLocked: Boolean(bundle.identityLocked),
       operatorIdentity: bundle.operatorIdentity,
       operationManifest: bundle.operationManifest,
+      poiCatalogs: bundle.poiCatalogs ?? createEmptyPoiCatalogs(),
     });
   }, [
     bundle.activeLayerId,
     bundle.identityLocked,
+    bundle.operationId,
     bundle.operationManifest,
     bundle.operatorIdentity,
+    bundle.poiCatalogs,
     bundle.workspaceMode,
     derivedActiveModule,
     draftHistoryFuture.length,
@@ -1768,6 +1879,9 @@ export function WorkspaceShell() {
       ungroupObjects: handleUngroupObjects,
       focusObject: handleFocusObject,
       startMoveObject: handleStartMoveObject,
+      flyToCoords: handleFlyToCoords,
+      upsertPoiItem: handleUpsertPoiItem,
+      deletePoiItem: handleDeletePoiItem,
     };
   }, [
     handleSelectActiveLayer,
@@ -1795,6 +1909,9 @@ export function WorkspaceShell() {
     handleUngroupObjects,
     handleFocusObject,
     handleStartMoveObject,
+    handleFlyToCoords,
+    handleUpsertPoiItem,
+    handleDeletePoiItem,
   ]);
 
   const stableWorkspaceCommands = useMemo<WorkspaceCommandHandlers>(
@@ -1844,6 +1961,12 @@ export function WorkspaceShell() {
       focusObject: (...args) => commandsImplRef.current?.focusObject(...args),
       startMoveObject: (...args) =>
         commandsImplRef.current?.startMoveObject(...args),
+      flyToCoords: (...args) =>
+        commandsImplRef.current?.flyToCoords(...args),
+      upsertPoiItem: (...args) =>
+        commandsImplRef.current?.upsertPoiItem(...args),
+      deletePoiItem: (...args) =>
+        commandsImplRef.current?.deletePoiItem(...args),
     }),
     []
   );
@@ -2198,6 +2321,7 @@ export function WorkspaceShell() {
 
   const handleResetDemo = useCallback(async () => {
     await syncService.browserState.clear();
+    clearAllPersonalFavorites();
     const fresh = createDefaultStateBundle();
     editingLayerIdRef.current = null;
     draftLayerObjectsRef.current = null;
@@ -2299,6 +2423,13 @@ export function WorkspaceShell() {
             updateUiLayoutPreferences((prev) => ({
               ...prev,
               layerManagerOpen: !prev.layerManagerOpen,
+            }))
+          }
+          poiPanelOpen={poiPanelOpen}
+          onTogglePoiPanel={() =>
+            updateUiLayoutPreferences((prev) => ({
+              ...prev,
+              poiPanelOpen: !prev.poiPanelOpen,
             }))
           }
           drawingBarOpen={drawingBarOpen}
@@ -2453,6 +2584,15 @@ export function WorkspaceShell() {
               {layerManagerOpen && (
                 <ErrorBoundary moduleId="layers">
                   <LayerManagerModule />
+                </ErrorBoundary>
+              )}
+
+              {poiPanelOpen && (
+                <ErrorBoundary moduleId="poi">
+                  <PoiFloatingPanel
+                    drawerOpen={drawerOpen}
+                    layerManagerOpen={layerManagerOpen}
+                  />
                 </ErrorBoundary>
               )}
             </div>

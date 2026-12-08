@@ -34,7 +34,8 @@ export type MapPickMode =
   | 'idle'
   | 'pick_observer'
   | 'pick_target'
-  | 'move_object';
+  | 'move_object'
+  | 'pick_poi';
 
 export interface MapViewportOverlayContext {
   map: maplibregl.Map | null;
@@ -229,6 +230,7 @@ export function MapViewport({
   const suppressClickUntilRef = useRef(0);
 
   const callbacksRef = useRef({
+    onChangePickMode,
     onPickObserver,
     onPickTarget,
     onMoveObjectCoords,
@@ -244,6 +246,7 @@ export function MapViewport({
     movingObjectIdRef.current = movingObjectId;
     basemapModeRef.current = basemapMode;
     callbacksRef.current = {
+      onChangePickMode,
       onPickObserver,
       onPickTarget,
       onMoveObjectCoords,
@@ -257,6 +260,7 @@ export function MapViewport({
     editingLayerId,
     movingObjectId,
     basemapMode,
+    onChangePickMode,
     onPickObserver,
     onPickTarget,
     onMoveObjectCoords,
@@ -616,9 +620,11 @@ export function MapViewport({
         layers: ['objects-circles'],
       });
       let hitObject: MapObject | null = null;
+      let inspectObject: MapObject | null = null;
       if (hitFeatures.length > 0) {
         const objId = hitFeatures[0].properties?.id;
         const found = objectsRef.current.find((o) => o.id === objId) ?? null;
+        inspectObject = found;
         hitObject = found && !found.locked ? found : null;
       } else {
         hitObject = hitTestDrawingObject(
@@ -627,6 +633,11 @@ export function MapViewport({
           point.x,
           point.y
         );
+        inspectObject =
+          hitObject ??
+          hitTestDrawingObject(map, objectsRef.current, point.x, point.y, {
+            includeLocked: true,
+          });
       }
       const elevSample = sharedElevationProvider.getElevationSync(lngLat.lat, lngLat.lng);
       const containerRect = containerRef.current?.getBoundingClientRect();
@@ -639,6 +650,7 @@ export function MapViewport({
         containerWidth: containerRect?.width ?? 800,
         containerHeight: containerRect?.height ?? 600,
         hitObject,
+        inspectObject,
       };
       useAppStore.getState().setMapContext({
         lat: target.lat,
@@ -786,6 +798,13 @@ export function MapViewport({
         callbacksRef.current.onPickObserver(lat, lng, sample.elevationM);
       } else if (mode === 'pick_target') {
         callbacksRef.current.onPickTarget(lat, lng);
+      } else if (mode === 'pick_poi') {
+        window.dispatchEvent(
+          new CustomEvent('horizon:pick-poi-coords', {
+            detail: { lat, lon: lng, elevM: sample.elevationM },
+          })
+        );
+        callbacksRef.current.onChangePickMode('idle');
       } else if (mode === 'move_object' && movingObjectIdRef.current) {
         callbacksRef.current.onMoveObjectCoords(
           movingObjectIdRef.current,
@@ -942,7 +961,9 @@ export function MapViewport({
               ? t('map.pickingObserverHint')
               : pickMode === 'pick_target'
                 ? t('map.pickingTargetHint')
-                : t('map.pickingMoveObjectHint')}
+                : pickMode === 'pick_poi'
+                  ? t('map.pickingPoiHint')
+                  : t('map.pickingMoveObjectHint')}
           </span>
           <button
             type="button"

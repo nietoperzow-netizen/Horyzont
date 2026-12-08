@@ -1,5 +1,6 @@
 import { APP_BRAND } from '@/lib/config/appBrand';
 import { normalizeOperationManifest } from '@/lib/operation/operationManifest';
+import type { RemotePoiFilePayload } from '@/lib/operation/syncMerge';
 import type { OperationManifest, OperationRosterDocument } from '@/lib/types/domain';
 
 export interface DirectoryPickerWindow extends Window {
@@ -23,6 +24,7 @@ export interface DiskGeoJsonLayerFile {
 
 export interface DiskWorkspaceReadResult {
   layers: DiskGeoJsonLayerFile[];
+  poiFiles: RemotePoiFilePayload[];
   manifest: OperationManifest | null;
   roster: OperationRosterDocument | null;
 }
@@ -141,17 +143,32 @@ function extractLayerRelativePath(fullPath: string, fileName: string): string {
   return `layers/${fileName}`;
 }
 
+function extractPoiRelativePath(fullPath: string): string | null {
+  const normalized = fullPath.replace(/\\/g, '/');
+  const marker = '/poi/';
+  const idx = normalized.lastIndexOf(marker);
+  if (idx >= 0) {
+    return normalized.slice(idx + 1); // starts with "poi/..."
+  }
+  if (normalized.startsWith('poi/')) return normalized;
+  return null;
+}
+
 async function collectWorkspaceFilesRecursive(
   dirHandle: FileSystemDirectoryHandle,
   currentPrefix = '',
   depth = 0
 ): Promise<{
   layers: DiskGeoJsonLayerFile[];
+  poiFiles: RemotePoiFilePayload[];
   operationJsonRaw: string | null;
   rosterJsonRaw: string | null;
 }> {
-  if (depth > 6) return { layers: [], operationJsonRaw: null, rosterJsonRaw: null };
+  if (depth > 6) {
+    return { layers: [], poiFiles: [], operationJsonRaw: null, rosterJsonRaw: null };
+  }
   const layers: DiskGeoJsonLayerFile[] = [];
+  const poiFiles: RemotePoiFilePayload[] = [];
   let operationJsonRaw: string | null = null;
   let rosterJsonRaw: string | null = null;
 
@@ -171,12 +188,22 @@ async function collectWorkspaceFilesRecursive(
           relativePath: extractLayerRelativePath(nextPath, entry.name),
           raw: await file.text(),
         });
-      } else if (entry.name === 'operation.json' && !operationJsonRaw) {
-        const file = await (entry as FileSystemFileHandle).getFile();
-        operationJsonRaw = await file.text();
-      } else if (entry.name === 'roster.json' && !rosterJsonRaw) {
-        const file = await (entry as FileSystemFileHandle).getFile();
-        rosterJsonRaw = await file.text();
+      } else if (entry.name.toLowerCase().endsWith('.json')) {
+        const poiRel = extractPoiRelativePath(nextPath);
+        if (poiRel) {
+          const file = await (entry as FileSystemFileHandle).getFile();
+          poiFiles.push({
+            fileName: entry.name,
+            relativePath: poiRel,
+            raw: await file.text(),
+          });
+        } else if (entry.name === 'operation.json' && !operationJsonRaw) {
+          const file = await (entry as FileSystemFileHandle).getFile();
+          operationJsonRaw = await file.text();
+        } else if (entry.name === 'roster.json' && !rosterJsonRaw) {
+          const file = await (entry as FileSystemFileHandle).getFile();
+          rosterJsonRaw = await file.text();
+        }
       }
     } else if (entry.kind === 'directory') {
       const nested = await collectWorkspaceFilesRecursive(
@@ -185,6 +212,7 @@ async function collectWorkspaceFilesRecursive(
         depth + 1
       );
       layers.push(...nested.layers);
+      poiFiles.push(...nested.poiFiles);
       if (!operationJsonRaw && nested.operationJsonRaw) {
         operationJsonRaw = nested.operationJsonRaw;
       }
@@ -193,7 +221,7 @@ async function collectWorkspaceFilesRecursive(
       }
     }
   }
-  return { layers, operationJsonRaw, rosterJsonRaw };
+  return { layers, poiFiles, operationJsonRaw, rosterJsonRaw };
 }
 
 export async function readWorkspaceFromDirectory(
@@ -203,6 +231,7 @@ export async function readWorkspaceFromDirectory(
 ): Promise<DiskWorkspaceReadResult> {
   let scanned: {
     layers: DiskGeoJsonLayerFile[];
+    poiFiles: RemotePoiFilePayload[];
     operationJsonRaw: string | null;
     rosterJsonRaw: string | null;
   };
@@ -241,6 +270,7 @@ export async function readWorkspaceFromDirectory(
 
   return {
     layers: scanned.layers,
+    poiFiles: scanned.poiFiles,
     manifest,
     roster,
   };

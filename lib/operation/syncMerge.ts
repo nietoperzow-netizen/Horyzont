@@ -3,16 +3,23 @@ import {
   parseGeoJsonToLayerImport,
 } from '@/lib/formats/geojsonLayer';
 import {
+  HQ_DEFAULT_OP_TEAM_ID,
   getLayerEditPermission,
   normalizeOperationManifest,
   resolveLayerRelativePath,
 } from '@/lib/operation/operationManifest';
 import { normalizeOperationRoster } from '@/lib/operation/roster';
+import {
+  createEmptyPoiCatalogs,
+  parsePoiCatalogJson,
+  sanitizeTeamId,
+} from '@/lib/poi/poiCatalog';
 import type {
   AppStateBundle,
   MapObject,
   OperationManifest,
   OperationRosterDocument,
+  PoiCatalogsState,
   VectorLayer,
 } from '@/lib/types/domain';
 
@@ -22,11 +29,18 @@ export interface RemoteLayerFilePayload {
   raw: string;
 }
 
+export interface RemotePoiFilePayload {
+  fileName: string;
+  relativePath: string; // e.g. "poi/hq.json" or "poi/teams/zwiad.json"
+  raw: string;
+}
+
 export interface PulledOperationPayload {
   operationId: string;
   manifest: OperationManifest | null;
   roster: OperationRosterDocument | null;
   layerFiles: RemoteLayerFilePayload[];
+  poiFiles?: RemotePoiFilePayload[];
 }
 
 function makeMergeId(prefix: string): string {
@@ -194,6 +208,64 @@ export function mergePulledOperationIntoBundle(params: {
     nextActiveLayerId = nextLayers[0]?.id ?? '';
   }
 
+  // Merge remote POI JSON catalogs (HQ + Teams) safely
+  const basePoi = prev.poiCatalogs ?? createEmptyPoiCatalogs();
+  const nextPoiCatalogs: PoiCatalogsState = replaceOperation
+    ? createEmptyPoiCatalogs()
+    : {
+        hq: [...basePoi.hq],
+        teams: { ...basePoi.teams },
+      };
+
+  for (const poiFile of pulled.poiFiles ?? []) {
+    try {
+      const normalizedPath = poiFile.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+      if (normalizedPath === 'poi/hq.json') {
+        const parsedHq = parsePoiCatalogJson(
+          poiFile.raw,
+          'hq',
+          HQ_DEFAULT_OP_TEAM_ID
+        );
+        if (parsedHq) {
+          // In hq_create, preserve local items if any were added while merging remote; in field_join, HQ is authoritative
+          if (replaceOperation || (prev.workspaceMode ?? 'hq_create') === 'field_join') {
+            nextPoiCatalogs.hq = parsedHq.items;
+          } else if (parsedHq.items.length > 0 && nextPoiCatalogs.hq.length === 0) {
+            nextPoiCatalogs.hq = parsedHq.items;
+          }
+          updatedCount++;
+        }
+      } else if (normalizedPath.startsWith('poi/teams/') && normalizedPath.endsWith('.json')) {
+        const rawTeamId = normalizedPath.slice('poi/teams/'.length, -'.json'.length);
+        const cleanTeamId = sanitizeTeamId(rawTeamId);
+        const parsedTeam = parsePoiCatalogJson(poiFile.raw, 'team', cleanTeamId);
+        if (parsedTeam) {
+          const existingTeamItems = nextPoiCatalogs.teams[cleanTeamId] ?? [];
+          const isOwnFieldTeam =
+            !replaceOperation &&
+            (prev.workspaceMode ?? 'hq_create') === 'field_join' &&
+            cleanTeamId === sanitizeTeamId(prev.operatorIdentity.opTeamId);
+          if (isOwnFieldTeam && existingTeamItems.length > 0) {
+            // Merge by item id keeping newer updatedAt
+            const mergedMap = new Map(existingTeamItems.map((it) => [it.id, it]));
+            for (const remoteItem of parsedTeam.items) {
+              const localItem = mergedMap.get(remoteItem.id);
+              if (!localItem || remoteItem.updatedAt > localItem.updatedAt) {
+                mergedMap.set(remoteItem.id, remoteItem);
+              }
+            }
+            nextPoiCatalogs.teams[cleanTeamId] = Array.from(mergedMap.values());
+          } else {
+            nextPoiCatalogs.teams[cleanTeamId] = parsedTeam.items;
+          }
+          updatedCount++;
+        }
+      }
+    } catch {
+      // Skip malformed POI JSON cleanly without interrupting layer sync
+    }
+  }
+
   return {
     nextBundle: {
       ...prev,
@@ -204,6 +276,7 @@ export function mergePulledOperationIntoBundle(params: {
       activeLayerId: nextActiveLayerId,
       layers: nextLayers,
       objects: nextObjects,
+      poiCatalogs: nextPoiCatalogs,
     },
     updatedCount,
     skippedOwnDraftCount,

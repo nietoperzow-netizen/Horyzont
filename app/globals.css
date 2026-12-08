@@ -3,18 +3,18 @@
 
 @theme inline {
   --font-display: var(--font-display-active), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-sans), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 /* Future-ready font preset mapping */
 :root,
 :root[data-font-preset="architectural"] {
-  --font-display-active: var(--font-sans);
+  --font-display-active: "Plus Jakarta Sans";
 }
 
 :root[data-font-preset="technical_hud"] {
-  --font-display-active: var(--font-display-hud);
+  --font-display-active: "Chakra Petch";
 }
 
 /* Monochromatic Light Theme (Paper White & Obsidian) */

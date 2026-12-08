@@ -5,6 +5,7 @@ import {
   createDefaultOperationManifest,
   HQ_DEFAULT_OP_TEAM_ID,
 } from '@/lib/operation/operationManifest';
+import { createEmptyPoiCatalogs } from '@/lib/poi/poiCatalog';
 import type {
   AppStateBundle,
   ChannelConfig,
@@ -309,6 +310,7 @@ export function createDefaultStateBundle(): AppStateBundle {
     reports: DEFAULT_REPORTS,
     outbox: [],
     visibilityConfig: DEFAULT_VISIBILITY_CONFIG,
+    poiCatalogs: createEmptyPoiCatalogs(),
   };
 }
 
@@ -371,5 +373,6 @@ export function createCleanHqOperationBundle(params: {
     objects: [],
     reports: [],
     outbox: [],
+    poiCatalogs: createEmptyPoiCatalogs(),
   };
 }

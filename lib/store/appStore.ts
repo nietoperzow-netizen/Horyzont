@@ -3,6 +3,8 @@ import type { NewDrawingFeaturePayload } from '@/lib/drawing/drawingTypes';
 import { createDefaultOperatorIdentity } from '@/lib/identity/operatorIdentity';
 import type { MapContextMenuTarget } from '@/lib/map/contextMenuTypes';
 import { createDefaultOperationManifest } from '@/lib/operation/operationManifest';
+import { createEmptyPoiCatalogs } from '@/lib/poi/poiCatalog';
+import { DEFAULT_OPERATION_ID } from '@/lib/seed/defaultScenario';
 import type { SymbolPack } from '@/lib/symbols/symbolRegistry';
 import type {
   HorizonObjectGroup,
@@ -10,6 +12,9 @@ import type {
   MapObject,
   OperationManifest,
   OperatorIdentity,
+  PoiCatalogsState,
+  PoiItem,
+  PoiScope,
   VectorLayer,
   WorkspaceMode,
 } from '@/lib/types/domain';
@@ -25,7 +30,8 @@ export type AppModuleId =
   | 'weather'
   | 'workspace'
   | 'chat'
-  | 'gpsServer';
+  | 'gpsServer'
+  | 'poi';
 
 export interface ObserverContextSnapshot {
   observerObjectId: string | null;
@@ -107,6 +113,9 @@ export interface WorkspaceCommandHandlers {
   ungroupObjects: (layerId: string, groupId: string) => void;
   focusObject: (obj: MapObject, opts?: { flyTo?: boolean }) => void;
   startMoveObject: (objectId: string) => void;
+  flyToCoords: (lat: number, lon: number) => void;
+  upsertPoiItem: (item: PoiItem) => void;
+  deletePoiItem: (scope: PoiScope, opTeamId: string, poiId: string) => void;
 }
 
 const NOOP_WORKSPACE_COMMANDS: WorkspaceCommandHandlers = {
@@ -135,11 +144,15 @@ const NOOP_WORKSPACE_COMMANDS: WorkspaceCommandHandlers = {
   ungroupObjects: () => {},
   focusObject: () => {},
   startMoveObject: () => {},
+  flyToCoords: () => {},
+  upsertPoiItem: () => {},
+  deletePoiItem: () => {},
 };
 
 export interface AppStoreState {
   activeModule: AppModuleId;
   setActiveModule: (moduleId: AppModuleId) => void;
+  operationId: string;
   objects: MapObject[];
   setObjects: (objects: MapObject[]) => void;
   layers: VectorLayer[];
@@ -158,6 +171,7 @@ export interface AppStoreState {
   identityLocked: boolean;
   operatorIdentity: OperatorIdentity;
   operationManifest: OperationManifest;
+  poiCatalogs: PoiCatalogsState;
   customSymbolPacks: SymbolPack[];
   setCustomSymbolPacks: (packs: SymbolPack[]) => void;
   workspaceCommands: WorkspaceCommandHandlers;
@@ -169,6 +183,7 @@ export interface AppStoreState {
       Pick<
         AppStoreState,
         | 'activeModule'
+        | 'operationId'
         | 'objects'
         | 'layers'
         | 'activeLayerId'
@@ -180,6 +195,7 @@ export interface AppStoreState {
         | 'identityLocked'
         | 'operatorIdentity'
         | 'operationManifest'
+        | 'poiCatalogs'
         | 'customSymbolPacks'
       >
     >
@@ -214,6 +230,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
     contextMenuRegistry.setActive(moduleId);
     set({ activeModule: moduleId });
   },
+  operationId: DEFAULT_OPERATION_ID,
   objects: [],
   setObjects: (objects) => set({ objects }),
   layers: [],
@@ -248,6 +265,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
   identityLocked: false,
   operatorIdentity: createDefaultOperatorIdentity(),
   operationManifest: createDefaultOperationManifest(),
+  poiCatalogs: createEmptyPoiCatalogs(),
   customSymbolPacks: [],
   setCustomSymbolPacks: (customSymbolPacks) => set({ customSymbolPacks }),
   workspaceCommands: NOOP_WORKSPACE_COMMANDS,

@@ -340,6 +340,63 @@ export interface SyncConfigState {
   lastSyncedAt?: string;
 }
 
+export type PoiScope = 'hq' | 'team';
+
+export type PoiPriority = 'high' | 'normal' | 'low';
+
+export type PoiLinkMode = 'object' | 'coordinates';
+
+export interface PoiItem {
+  id: string;
+  scope: PoiScope;
+  opTeamId: string;
+  title: string;
+  role: string;
+  priority: PoiPriority;
+  notesMd?: string;
+  linkMode: PoiLinkMode;
+  linkedObjectId?: string;
+  linkedLayerId?: string;
+  fallbackName?: string;
+  lat: number;
+  lon: number;
+  createdAt: string;
+  updatedAt: string;
+  authorUid: string;
+  authorName: string;
+}
+
+export interface PoiCatalogsState {
+  hq: PoiItem[];
+  teams: Record<string, PoiItem[]>;
+}
+
+export interface PoiCatalogDocument {
+  schemaVersion: '1.0.0';
+  operationId: string;
+  scope: PoiScope;
+  opTeamId: string;
+  updatedAt: string;
+  items: PoiItem[];
+}
+
+export type PersonalFavoriteTargetType = 'object' | 'poi';
+
+export interface PersonalPoiFavorite {
+  id: string;
+  operationId: string;
+  targetType: PersonalFavoriteTargetType;
+  targetId: string;
+  linkedLayerId?: string;
+  poiScope?: PoiScope;
+  poiTeamId?: string;
+  cachedTitle: string;
+  cachedLat: number;
+  cachedLon: number;
+  note?: string;
+  createdAt: string;
+}
+
 export interface AppStateBundle {
   schemaVersion: '1.0';
   appVersion: string;
@@ -364,4 +421,6 @@ export interface AppStateBundle {
   reports: FieldReport[];
   outbox: SyncQueueItem[];
   visibilityConfig: VisibilityConfig;
+  poiCatalogs?: PoiCatalogsState;
 }
+
