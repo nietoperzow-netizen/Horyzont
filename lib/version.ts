@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.28.0';
+export const APP_VERSION = '0.28.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.28.1',
+    date: '2026-12-08',
+    summaryPl:
+      'Naprawiono ostrzeżenie ResizeObserver w module pogody (WeatherModule) poprzez odroczenie aktualizacji wymiarów i przerysowania do requestAnimationFrame, usunięto przestarzałą opcję eslint z next.config.ts oraz dodano w panelu Drzewa Przestrzeni (WorkspaceTreePanel) przycisk jednorazowego czyszczenia pamięci przeglądarki (localStorage i IndexedDB) z tłumaczeniami PL/EN.',
+    summaryEn:
+      'Fixed ResizeObserver loop warning in WeatherModule by deferring stage resize updates and redraws to requestAnimationFrame, removed deprecated eslint option from next.config.ts, and added a browser state & memory reset button (localStorage and IndexedDB) in WorkspaceTreePanel with PL/EN translations.',
+  },
   {
     version: '0.28.0',
     date: '2026-12-07',

@@ -345,7 +345,9 @@
     "importJsonBtn": "Wczytaj stan (.json)",
     "importJsonSuccess": "Zaimportowano paczkę JSON.",
     "importJsonError": "Nieprawidłowy format pliku JSON.",
-    "resetScenarioBtn": "Przywróć dane startowe"
+    "resetScenarioBtn": "Przywróć dane startowe",
+    "resetBrowserStateBtn": "Wyczyść stan i pamięć przeglądarki",
+    "resetBrowserStateSuccess": "Wyczyszczono pamięć przeglądarki. Za chwilę nastąpi restart."
   },
   "status": {
     "synced_hub": "Zsynchronizowano z Hubem",

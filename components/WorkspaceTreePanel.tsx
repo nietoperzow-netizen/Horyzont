@@ -524,6 +524,42 @@ export function WorkspaceTreePanel({
                 <span>{t('workspace.resetScenarioBtn')}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await syncService.browserState.clear();
+                  if (typeof window !== 'undefined') {
+                    window.localStorage.clear();
+                    if ('indexedDB' in window && window.indexedDB.databases) {
+                      const dbs = await window.indexedDB.databases();
+                      for (const db of dbs) {
+                        if (db.name) window.indexedDB.deleteDatabase(db.name);
+                      }
+                    }
+                  }
+                  setDiskNotice({
+                    kind: 'success',
+                    text: t('workspace.resetBrowserStateSuccess'),
+                  });
+                  setTimeout(() => {
+                    if (typeof window !== 'undefined') {
+                      window.location.reload();
+                    }
+                  }, 400);
+                } catch {
+                  setDiskNotice({
+                    kind: 'error',
+                    text: t('workspace.diskSyncError'),
+                  });
+                }
+              }}
+              className="min-h-[44px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--status-blocked)]/40 bg-[var(--status-blocked)]/10 hover:bg-[var(--status-blocked)]/20 text-xs font-medium text-[var(--status-blocked)] cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t('workspace.resetBrowserStateBtn')}</span>
+            </button>
           </div>
 
           {connectedFolderName && (

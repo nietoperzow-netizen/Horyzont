@@ -345,7 +345,9 @@
     "importJsonBtn": "Import state (.json)",
     "importJsonSuccess": "JSON bundle imported.",
     "importJsonError": "Invalid JSON bundle format.",
-    "resetScenarioBtn": "Reset sample scenario"
+    "resetScenarioBtn": "Reset sample scenario",
+    "resetBrowserStateBtn": "Clear state & browser memory",
+    "resetBrowserStateSuccess": "Browser memory cleared. Restarting now."
   },
   "status": {
     "synced_hub": "Synced with Hub",

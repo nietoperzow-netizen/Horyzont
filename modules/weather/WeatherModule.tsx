@@ -483,15 +483,17 @@ export function WeatherModule({
         }
       });
       resizeObs = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (entry) {
-          setStageSize({
-            width: Math.round(entry.contentRect.width) || 800,
-            height: Math.round(entry.contentRect.height) || 600,
-          });
-        }
-        updateHandlePositions();
-        drawFrame(false);
+        window.requestAnimationFrame(() => {
+          const entry = entries[0];
+          if (entry) {
+            setStageSize({
+              width: Math.round(entry.contentRect.width) || 800,
+              height: Math.round(entry.contentRect.height) || 600,
+            });
+          }
+          updateHandlePositions();
+          drawFrame(false);
+        });
       });
       resizeObs.observe(el);
     }
