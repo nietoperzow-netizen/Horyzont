@@ -51,7 +51,11 @@ import {
   resolveLayerRelativePath,
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
-import { findSymbolById, type SymbolPack } from '@/lib/symbols/symbolRegistry';
+import {
+  findSymbolById,
+  mapObjectKindToDefaultSymbolId,
+  type SymbolPack,
+} from '@/lib/symbols/symbolRegistry';
 import { useTheme } from '@/lib/theme';
 import type {
   HorizonObjectGroup,
@@ -87,8 +91,11 @@ function renderFeatureOutlinerIcon(
     ? resolveFeatureRenderColor(obj, basemapMode)
     : undefined;
 
-  if (fType === 'point_symbol') {
-    const sym = findSymbolById(obj.horizonStyle?.symbolId, customSymbolPacks);
+  if (!fType || fType === 'map_object' || fType === 'point_symbol') {
+    const symbolId =
+      obj.horizonStyle?.symbolId ??
+      mapObjectKindToDefaultSymbolId(obj.kind);
+    const sym = findSymbolById(symbolId, customSymbolPacks);
     return (
       <SymbolGlyph
         symbol={sym}

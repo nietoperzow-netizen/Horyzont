@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.29.1';
+export const APP_VERSION = '0.29.3';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.29.3',
+    date: '2026-12-08',
+    summaryPl:
+      'Zabezpieczono komponent ChangelogModal przed błędem TypeError w przypadku niedostępności lub opóźnienia historii wersji.',
+    summaryEn:
+      'Guarded ChangelogModal against TypeError when version history array is undefined or loading.',
+  },
+  {
+    version: '0.29.2',
+    date: '2026-12-08',
+    summaryPl:
+      'Zaktualizowano wersję i zweryfikowano poprawność kompilacji oraz stabilność modułów.',
+    summaryEn:
+      'Updated version and verified build correctness and module stability.',
+  },
   {
     version: '0.29.1',
     date: '2026-12-08',

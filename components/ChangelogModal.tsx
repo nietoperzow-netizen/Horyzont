@@ -54,7 +54,7 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
             </div>
 
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-              {VERSION_HISTORY.map((entry) => (
+              {(VERSION_HISTORY || []).map((entry) => (
                 <div
                   key={entry.version}
                   className="pb-4 border-b border-[var(--border-subtle)] last:border-b-0 last:pb-0"
