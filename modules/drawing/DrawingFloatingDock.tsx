@@ -114,11 +114,15 @@ export function DrawingFloatingDock() {
     [operationManifest, operatorIdentity.opTeamId, workspaceMode]
   );
 
+  const selectedFeatureType =
+    selectedObject &&
+    (!selectedObject.horizonFeatureType ||
+      selectedObject.horizonFeatureType === 'map_object')
+      ? 'point_symbol'
+      : selectedObject?.horizonFeatureType;
+
   const showInspector = Boolean(
-    activeTool === 'select' &&
-      selectedObject &&
-      selectedObject.horizonFeatureType &&
-      selectedObject.horizonFeatureType !== 'map_object'
+    activeTool === 'select' && selectedObject && selectedFeatureType
   );
   const showSymbolBar = activeTool === 'symbol';
   const showLineStyleBar = LINE_TOOLS.has(activeTool);
@@ -496,7 +500,7 @@ export function DrawingFloatingDock() {
                 )}
 
                 {/* Symbol Type Switcher */}
-                {selectedObject.horizonFeatureType === 'point_symbol' && (
+                {selectedFeatureType === 'point_symbol' && (
                   <div className="space-y-1.5">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
                       {t('drawing.symbolTypeLabel')}
@@ -551,8 +555,8 @@ export function DrawingFloatingDock() {
                 )}
 
                 {/* Scale Mode for Symbol & Text */}
-                {(selectedObject.horizonFeatureType === 'point_symbol' ||
-                  selectedObject.horizonFeatureType === 'text_annotation') && (
+                {(selectedFeatureType === 'point_symbol' ||
+                  selectedFeatureType === 'text_annotation') && (
                   <button
                     type="button"
                     onClick={() => {

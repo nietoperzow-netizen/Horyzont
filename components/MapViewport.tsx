@@ -90,42 +90,13 @@ const KIND_COLOR_DARK: Record<MapObject['kind'], string> = {
 };
 
 function buildObjectsFeatureCollection(
-  objects: MapObject[],
-  kindColors: Record<MapObject['kind'], string>,
-  editingLayerId: string | null,
-  movingObjectId: string | null,
-  overrideCoords?: { id: string; lat: number; lon: number }
+  _objects: MapObject[],
+  _kindColors: Record<MapObject['kind'], string>,
+  _editingLayerId: string | null,
+  _movingObjectId: string | null,
+  _overrideCoords?: { id: string; lat: number; lon: number }
 ): GeoJSON.FeatureCollection {
-  const standardObjects = objects.filter(
-    (obj) => !obj.horizonFeatureType || obj.horizonFeatureType === 'map_object'
-  );
-  return {
-    type: 'FeatureCollection',
-    features: standardObjects.map((obj) => {
-      const isOverride = overrideCoords && overrideCoords.id === obj.id;
-      return {
-        type: 'Feature',
-        properties: {
-          id: obj.id,
-          layerId: obj.layerId,
-          name: obj.name,
-          kind: obj.kind,
-          status: obj.status,
-          isEditingLayer: obj.layerId === editingLayerId,
-          isMoving: obj.id === movingObjectId,
-          locked: Boolean(obj.locked),
-          color: kindColors[obj.kind],
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: [
-            isOverride ? overrideCoords.lon : obj.lon,
-            isOverride ? overrideCoords.lat : obj.lat,
-          ],
-        },
-      };
-    }),
-  };
+  return EMPTY_FC;
 }
 
 function applyBasemapPaint(map: maplibregl.Map, basemapMode: 'osm' | 'dark'): void {

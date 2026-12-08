@@ -1060,8 +1060,7 @@ export function WorkspaceShell() {
         setFlyToTarget({ lat: obj.lat, lon: obj.lon, ts: Date.now() });
       }
       const isDrawingEl =
-        Boolean(obj.horizonFeatureType) &&
-        obj.horizonFeatureType !== 'map_object';
+        !obj.horizonFeatureType || obj.horizonFeatureType !== 'map_object' || !obj.geometryType || obj.geometryType === 'Point';
       if (isDrawingEl) {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('horizon:drawing-open-inspector'));

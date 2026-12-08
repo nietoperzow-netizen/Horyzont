@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.29.5] - 2026-12-08
+- Unified rendering and migration of legacy `map_object` / unset Point features (`Przełęcz Północna`, `Stromy Jar`, etc.) to `point_symbol` with Outliner-matched cartographic symbols (`normalizeAppStateBundle`, `parseGeoJsonToLayerImport`, `MapDrawingModule`, `MapViewport`, `hitTestDrawing`, `DrawingFloatingDock`).
+- Fixed right-click context menu & pointer passthrough for non-editable vs editable projected symbols and text annotations.
+- Removed stray `app/applet/` directory that broke Next.js builds.
+
+## [0.29.4] - 2026-12-08
+- Verified Przełęcz Północna and Stromy Jar rendering as cartographic symbols (point_symbol) and version display in header.
+
 ## [0.29.3] - 2026-12-08
 - Guarded ChangelogModal against TypeError when version history is undefined.
 

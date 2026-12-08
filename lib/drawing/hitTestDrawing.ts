@@ -24,8 +24,8 @@ export function hitTestDrawingObject(
   for (let i = 0; i < objects.length; i++) {
     const obj = objects[i];
     if (obj.locked && !includeLocked) continue;
-    const fType = obj.horizonFeatureType;
-    if (!fType || fType === 'map_object') continue;
+    const rawType = obj.horizonFeatureType;
+    const fType = !rawType || rawType === 'map_object' ? 'point_symbol' : rawType;
 
     if (fType === 'point_symbol' || fType === 'text_annotation') {
       const pt = map.project([obj.lon, obj.lat]);

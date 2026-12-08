@@ -80,8 +80,14 @@ export function resolveFeatureRenderColor(
     if (basemapMode === 'dark' && raw.toLowerCase() === '#171717') {
       return '#ededed';
     }
+    if (basemapMode === 'dark' && raw.toLowerCase() === '#4d4d4d') {
+      return '#b8b8b8';
+    }
     if (basemapMode === 'osm' && raw.toLowerCase() === '#ededed') {
       return '#171717';
+    }
+    if (basemapMode === 'osm' && raw.toLowerCase() === '#b8b8b8') {
+      return '#4d4d4d';
     }
     return raw;
   }

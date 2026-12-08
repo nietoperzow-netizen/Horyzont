@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.29.3';
+export const APP_VERSION = '0.29.5';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.29.5',
+    date: '2026-12-08',
+    summaryPl:
+      'Ujednolicono renderowanie wszystkich obiektów punktowych (w tym Przełęczy Północnej i Stromego Jaru zapisanych w starszych sesjach IndexedDB/localStorage lub importowanych z .geojson) jako symbole kartograficzne zgodne z listą Outlinera zamiast kropek na mapie. Usunięto zbędny katalog app/applet zakłócający kompilację Next.js, przywrócono spójne menu kontekstowe PPM dla symboli i napisów oraz zweryfikowano widoczność numeru wersji w nagłówku.',
+    summaryEn:
+      'Unified rendering of all point features (including Przełęcz Północna and Stromy Jar persisted in older IndexedDB/localStorage sessions or imported from .geojson) as Outliner-matched cartographic symbols instead of map dots. Removed stray app/applet directory breaking Next.js builds, restored right-click context menu dispatch on projected symbols/text annotations, and verified header version display.',
+  },
+  {
+    version: '0.29.4',
+    date: '2026-12-08',
+    summaryPl:
+      'Zweryfikowano renderowanie punktów Przełęcz Północna oraz Stromy Jar jako symbole kartograficzne (point_symbol) oraz upewniono się o widoczności numeru wersji w nagłówku.',
+    summaryEn:
+      'Verified Przełęcz Północna and Stromy Jar rendering as cartographic symbols (point_symbol) and ensured version number visibility in the header.',
+  },
   {
     version: '0.29.3',
     date: '2026-12-08',

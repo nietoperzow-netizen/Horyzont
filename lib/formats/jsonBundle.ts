@@ -16,6 +16,7 @@ import {
   DEFAULT_OPERATION_ID,
   DEFAULT_OPERATION_NAME,
 } from '@/lib/seed/defaultScenario';
+import { mapObjectKindToDefaultSymbolId } from '@/lib/symbols/symbolRegistry';
 import type {
   AppStateBundle,
   MapObject,
@@ -137,11 +138,30 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
             },
           ];
 
+    const isPointGeom = !obj.geometryType || obj.geometryType === 'Point';
+    const shouldUpgradeToPointSymbol =
+      isPointGeom && (!obj.horizonFeatureType || obj.horizonFeatureType === 'map_object');
+
+    const horizonFeatureType = shouldUpgradeToPointSymbol
+      ? ('point_symbol' as const)
+      : obj.horizonFeatureType;
+    const horizonStyle = shouldUpgradeToPointSymbol
+      ? {
+          scaleMode: 'fixed_screen' as const,
+          textContent: obj.name,
+          ...obj.horizonStyle,
+          symbolId:
+            obj.horizonStyle?.symbolId ?? mapObjectKindToDefaultSymbolId(obj.kind),
+        }
+      : obj.horizonStyle;
+
     return {
       ...obj,
       layerId,
       authorName,
       status,
+      ...(horizonFeatureType ? { horizonFeatureType } : {}),
+      ...(horizonStyle ? { horizonStyle } : {}),
       createdAt,
       movedAt,
       deactivatedAt,

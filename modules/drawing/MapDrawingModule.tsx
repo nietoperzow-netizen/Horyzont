@@ -47,6 +47,7 @@ import type {
 import { useAppStore } from '@/lib/store/appStore';
 import {
   findSymbolById,
+  mapObjectKindToDefaultSymbolId,
   type SymbolDefinition,
 } from '@/lib/symbols/symbolRegistry';
 import type {
@@ -482,7 +483,7 @@ export function MapDrawingModule({
         ];
 
         if (activeEditId === obj.layerId && !obj.locked) {
-          if (!isDrawingEl || obj.geometryType === 'Point') {
+          if (!isDrawingEl || !obj.geometryType || obj.geometryType === 'Point') {
             objectActions.push({
               id: 'obj-move',
               label: tr('contextMenu.moveObjectOnMap'),
@@ -726,8 +727,8 @@ export function MapDrawingModule({
         };
       }
 
-      const fType = obj.horizonFeatureType;
-      if (!fType || fType === 'map_object') continue;
+      const rawType = obj.horizonFeatureType;
+      const fType = !rawType || rawType === 'map_object' ? 'point_symbol' : rawType;
 
       const color = resolveFeatureRenderColor(obj, curBasemap);
       const style = obj.horizonStyle;
@@ -2267,9 +2268,15 @@ export function MapDrawingModule({
             const isEditable = obj.layerId === editingLayerId && !isLockedObj;
             const isInactive = obj.status === 'inactive';
 
-            if (obj.horizonFeatureType === 'point_symbol') {
+            const itemType =
+              !obj.horizonFeatureType || obj.horizonFeatureType === 'map_object'
+                ? 'point_symbol'
+                : obj.horizonFeatureType;
+
+            if (itemType === 'point_symbol') {
               const sym = findSymbolById(
-                obj.horizonStyle?.symbolId,
+                obj.horizonStyle?.symbolId ??
+                  mapObjectKindToDefaultSymbolId(obj.kind),
                 customSymbolPacks
               );
               const size = Math.round((obj.horizonStyle?.sizePx ?? 28) * scaleMult);
@@ -2282,8 +2289,38 @@ export function MapDrawingModule({
                     zIndex: isSelected ? zIndex + 500 : zIndex,
                     opacity: isInactive ? 0.35 : 1,
                   }}
+                  onContextMenu={(ev) => {
+                    if (suppressInteractions || activeTool !== 'select' || !map) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const rect = containerRef.current?.getBoundingClientRect();
+                    if (!rect) return;
+                    const sx = ev.clientX - rect.left;
+                    const sy = ev.clientY - rect.top;
+                    const ll = map.unproject([sx, sy]);
+                    const elev = sharedElevationProvider.getElevationSync(ll.lat, ll.lng);
+                    window.dispatchEvent(
+                      new CustomEvent<MapContextMenuTarget>(
+                        'horizon:open-context-menu',
+                        {
+                          detail: {
+                            lat: ll.lat,
+                            lon: ll.lng,
+                            elevM: elev.elevationM,
+                            screenX: sx,
+                            screenY: sy,
+                            containerWidth: rect.width,
+                            containerHeight: rect.height,
+                            hitObject: isLockedObj ? null : obj,
+                            inspectObject: obj,
+                          },
+                        }
+                      )
+                    );
+                  }}
                   onPointerDown={(ev) => {
                     if (
+                      ev.button !== 0 ||
                       suppressInteractions ||
                       activeTool !== 'select' ||
                       isLockedObj ||
@@ -2341,10 +2378,11 @@ export function MapDrawingModule({
                     window.addEventListener('pointerup', onWinUp);
                   }}
                   className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center ${
-                    activeTool === 'select' && !suppressInteractions && !isLockedObj
-                      ? isEditable
-                        ? 'pointer-events-auto cursor-grab'
-                        : 'pointer-events-auto cursor-pointer'
+                    activeTool === 'select' &&
+                    !suppressInteractions &&
+                    !isLockedObj &&
+                    isEditable
+                      ? 'pointer-events-auto cursor-grab'
                       : 'pointer-events-none'
                   }`}
                 >
@@ -2366,7 +2404,7 @@ export function MapDrawingModule({
               );
             }
 
-            if (obj.horizonFeatureType === 'text_annotation') {
+            if (itemType === 'text_annotation') {
               const textSize = obj.horizonStyle?.textSize ?? 'md';
               const basePx = textSize === 'sm' ? 12 : textSize === 'lg' ? 19 : 15;
               const fontSizePx = Math.max(9, Math.round(basePx * scaleMult));
@@ -2384,8 +2422,38 @@ export function MapDrawingModule({
                     fontSize: `${fontSizePx}px`,
                     opacity: isInactive ? 0.4 : 1,
                   }}
+                  onContextMenu={(ev) => {
+                    if (suppressInteractions || activeTool !== 'select' || !map) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const rect = containerRef.current?.getBoundingClientRect();
+                    if (!rect) return;
+                    const sx = ev.clientX - rect.left;
+                    const sy = ev.clientY - rect.top;
+                    const ll = map.unproject([sx, sy]);
+                    const elev = sharedElevationProvider.getElevationSync(ll.lat, ll.lng);
+                    window.dispatchEvent(
+                      new CustomEvent<MapContextMenuTarget>(
+                        'horizon:open-context-menu',
+                        {
+                          detail: {
+                            lat: ll.lat,
+                            lon: ll.lng,
+                            elevM: elev.elevationM,
+                            screenX: sx,
+                            screenY: sy,
+                            containerWidth: rect.width,
+                            containerHeight: rect.height,
+                            hitObject: isLockedObj ? null : obj,
+                            inspectObject: obj,
+                          },
+                        }
+                      )
+                    );
+                  }}
                   onPointerDown={(ev) => {
                     if (
+                      ev.button !== 0 ||
                       suppressInteractions ||
                       activeTool !== 'select' ||
                       isLockedObj ||
@@ -2447,10 +2515,11 @@ export function MapDrawingModule({
                       ? 'bg-[var(--surface-elevated)]/85 border border-[var(--border-subtle)] shadow-xs'
                       : ''
                   } ${isSelected ? 'ring-2 ring-[var(--accent-cyan)]' : ''} ${
-                    activeTool === 'select' && !suppressInteractions && !isLockedObj
-                      ? isEditable
-                        ? 'pointer-events-auto cursor-grab'
-                        : 'pointer-events-auto cursor-pointer'
+                    activeTool === 'select' &&
+                    !suppressInteractions &&
+                    !isLockedObj &&
+                    isEditable
+                      ? 'pointer-events-auto cursor-grab'
                       : 'pointer-events-none'
                   }`}
                 >
