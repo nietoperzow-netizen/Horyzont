@@ -58,8 +58,6 @@
     "toggleLayerManager": "GeoJSON Layer Manager",
     "togglePoiPanel": "POI Catalog & Favorites",
     "toggleDrawingBar": "Map drawing toolbar",
-    "toggleDrawerClose": "Collapse side panel",
-    "toggleDrawerOpen": "Expand side panel",
     "toggleLosTray": "Show / hide LoS terrain profile",
     "toggleBasemap": "Toggle map basemap (OSM / Dark)"
   },

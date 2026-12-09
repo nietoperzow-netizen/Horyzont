@@ -44,7 +44,6 @@ interface WorkspaceTreePanelProps {
   onOpenHqConfig: () => void;
   onImportJson?: (raw: string) => { ok: boolean };
   onResetDemo?: () => void;
-  onClosePanel?: () => void;
 }
 
 function findFileById(
@@ -74,7 +73,6 @@ export function WorkspaceTreePanel({
   onOpenHqConfig,
   onImportJson,
   onResetDemo,
-  onClosePanel,
 }: WorkspaceTreePanelProps) {
   const { t } = useI18n();
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
@@ -413,15 +411,8 @@ export function WorkspaceTreePanel({
     <PanelFrame
       panelId="workspace"
       title={t('workspace.title')}
-      onClose={onClosePanel}
-      closeLabel={t('app.closeLabel')}
       scrollable={false}
       bodyClassName="flex-1 min-h-0 flex flex-col"
-      headerRight={
-        <span className="hidden sm:inline font-mono text-[11px] text-[var(--text-muted)]">
-          {t('workspace.activeSpacePrefix')}: {operationId}/
-        </span>
-      }
     >
       {/* Disk Folder Sync & HQ Structure Controls */}
       <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] space-y-2">

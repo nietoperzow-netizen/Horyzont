@@ -2453,7 +2453,6 @@ export function WorkspaceShell() {
             onOpenHqConfig={() => setHqModalOpen(true)}
             onImportJson={handleImportJson}
             onResetDemo={handleResetDemo}
-            onClosePanel={() => updateUiLayoutPreferences({ drawerOpen: false })}
           />
         );
       default: {
@@ -2514,18 +2513,6 @@ export function WorkspaceShell() {
           drawingBarOpen={drawingBarOpen}
           onToggleDrawingBar={toggleDrawingBar}
           onSelectPanel={handleSelectPanelFromRail}
-          onToggleDrawer={() =>
-            updateUiLayoutPreferences((prev) => ({
-              ...prev,
-              drawerOpen: !prev.drawerOpen,
-            }))
-          }
-          pickMode={pickMode}
-          onChangePickMode={handleChangePickMode}
-          basemapMode={basemapMode}
-          onToggleBasemap={() =>
-            setBasemapMode(basemapMode === 'osm' ? 'dark' : 'osm')
-          }
           onCenterArea={() => {
             const obs = useAppStore.getState().mapContext.observer;
             setFlyToTarget({

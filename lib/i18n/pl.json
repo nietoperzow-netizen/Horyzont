@@ -58,8 +58,6 @@
     "toggleLayerManager": "Menedżer warstw GeoJSON",
     "togglePoiPanel": "Katalog POI i Ulubione",
     "toggleDrawingBar": "Pasek narzędzi rysowania",
-    "toggleDrawerClose": "Zwiń panel boczny",
-    "toggleDrawerOpen": "Rozwiń panel boczny",
     "toggleLosTray": "Pokaż / ukryj profil terenu LoS",
     "toggleBasemap": "Przełącz podkład mapy (OSM / Ciemna)"
   },

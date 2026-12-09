@@ -4,8 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  Crosshair,
-  Eye,
   LocateFixed,
   Minus,
   Plus,
@@ -627,51 +625,9 @@ export function MapViewport({
         }`}
       />
 
-      {/* Top-Left Sync Badge, Map Action Toolbar & Picking Hint Stack */}
-      <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5 max-w-[calc(100%-5rem)] pointer-events-none">
+      {/* Top-Left Sync Badge & Picking Hint Stack */}
+      <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5 max-w-[calc(100%-13.5rem)] pointer-events-none">
         {topLeftSlot}
-        <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() =>
-              onChangePickMode(pickMode === 'pick_observer' ? 'idle' : 'pick_observer')
-            }
-            className={`min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[var(--ring-card)] ${
-              pickMode === 'pick_observer'
-                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                : 'bg-[var(--surface-elevated)]/95 backdrop-blur-md border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-            }`}
-          >
-            <Eye className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('map.pickObserverBtn')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              onChangePickMode(pickMode === 'pick_target' ? 'idle' : 'pick_target')
-            }
-            className={`min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[var(--ring-card)] ${
-              pickMode === 'pick_target'
-                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                : 'bg-[var(--surface-elevated)]/95 backdrop-blur-md border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-            }`}
-          >
-            <Crosshair className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('map.pickTargetBtn')}</span>
-          </button>
-
-          <SegmentedControl<'osm' | 'dark'>
-            value={basemapMode}
-            onChange={onChangeBasemapMode}
-            size="md"
-            className="bg-[var(--surface-elevated)]/95 backdrop-blur-md shadow-[var(--ring-card)] font-mono"
-            options={[
-              { value: 'osm', label: t('map.mapStyleOsm') },
-              { value: 'dark', label: t('map.mapStyleDark') },
-            ]}
-          />
-        </div>
 
         {/* Picking Instruction Prompt */}
         {pickMode !== 'idle' && (
@@ -718,23 +674,36 @@ export function MapViewport({
         />
       )}
 
-      {/* Top-Right Zoom & Center Controls */}
-      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1">
-        <button
-          type="button"
-          onClick={() => mapRef.current?.zoomIn()}
-          title={t('map.zoomIn')}
-          aria-label={t('map.zoomIn')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
+      {/* Top-Right Basemap Switcher, Zoom & Center Controls */}
+      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1 pointer-events-none">
+        <div className="flex items-center gap-1.5 pointer-events-auto">
+          <SegmentedControl<'osm' | 'dark'>
+            value={basemapMode}
+            onChange={onChangeBasemapMode}
+            size="xs"
+            ariaLabel={t('rail.toggleBasemap')}
+            className="bg-[var(--surface-elevated)]/95 backdrop-blur-md shadow-[var(--ring-card)] font-mono"
+            options={[
+              { value: 'osm', label: t('map.mapStyleOsm') },
+              { value: 'dark', label: t('map.mapStyleDark') },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomIn()}
+            title={t('map.zoomIn')}
+            aria-label={t('map.zoomIn')}
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => mapRef.current?.zoomOut()}
           title={t('map.zoomOut')}
           aria-label={t('map.zoomOut')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
+          className="pointer-events-auto min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
         >
           <Minus className="w-4 h-4" />
         </button>
@@ -750,7 +719,7 @@ export function MapViewport({
           }}
           title={t('map.centerOnDefault')}
           aria-label={t('map.centerOnDefault')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
+          className="pointer-events-auto min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
         >
           <LocateFixed className="w-4 h-4" />
         </button>

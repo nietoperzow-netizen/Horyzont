@@ -15,7 +15,7 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   fullWidth?: boolean;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
   className?: string;
   ariaLabel?: string;
 }
@@ -30,9 +30,13 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
 }: SegmentedControlProps<T>) {
   const buttonSizeClass =
-    size === 'sm'
-      ? 'min-h-[44px] md:min-h-[28px] px-2 text-[10px]'
-      : 'min-h-[44px] md:min-h-[32px] px-2.5 text-[11px]';
+    size === 'xs'
+      ? 'h-full px-2 text-[10px]'
+      : size === 'sm'
+        ? 'min-h-[44px] md:min-h-[28px] px-2 text-[10px]'
+        : 'min-h-[44px] md:min-h-[32px] px-2.5 text-[11px]';
+
+  const containerSizeClass = size === 'xs' ? 'h-[44px] md:h-8' : '';
 
   return (
     <div
@@ -40,7 +44,7 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       className={`${
         fullWidth ? 'flex w-full' : 'inline-flex'
-      } items-center gap-0.5 p-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] ${className}`}
+      } ${containerSizeClass} items-center gap-0.5 p-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;

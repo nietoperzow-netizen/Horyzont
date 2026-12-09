@@ -5,9 +5,41 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.33.1';
+export const APP_VERSION = '0.33.5';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.33.5',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto zbędny dolny przełącznik rozwijania/zwijania panelu bocznego z paska ActivityRail (panel otwierany i zamykany jest bezpośrednio przez aktywne ikony paneli) oraz wyczyszczono powiązane propsy i klucze tłumaczeń.',
+    summaryEn:
+      'Removed the redundant bottom side-panel collapse/expand toggle button from ActivityRail (panels toggle directly via their rail icons) and cleaned up unused props and translation keys.',
+  },
+  {
+    version: '0.33.4',
+    date: '2026-12-09',
+    summaryPl:
+      'Dopasowano wysokość przełącznika stylu mapy (Mapa / Ciemna) w prawym górnym rogu do dokładnej wysokości przycisku przybliżania (+) poprzez dodanie wariantu rozmiaru xs (32 px na desktopie / 44 px na urządzeniach mobilnych) w SegmentedControl.',
+    summaryEn:
+      'Matched the top-right basemap style switcher (Map / Dark) height exactly to the zoom-in (+) button (32px desktop / 44px mobile) by adding an xs size variant to SegmentedControl.',
+  },
+  {
+    version: '0.33.3',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto z paska bocznego ActivityRail zduplikowane przyciski wskazywania obserwatora, linii LoS oraz przełączania stylu mapy (dostępne w menu kontekstowym mapy), usunięto przyciski obserwatora i LoS z lewego górnego rogu mapy oraz przeniesiono przełącznik stylu mapy (Mapa / Ciemna) do prawego górnego rogu na wysokość i na lewo od przycisku przybliżania (+).',
+    summaryEn:
+      'Removed redundant observer pick, LoS target pick, and basemap style buttons from ActivityRail (already exposed via the map context menu), removed the top-left observer and LoS buttons from MapViewport, and moved the basemap style switcher (Map / Dark) to the top-right corner directly left of the zoom-in (+) button.',
+  },
+  {
+    version: '0.33.2',
+    date: '2026-12-09',
+    summaryPl:
+      'Ujednolicono nagłówek panelu drzewa przestrzeni roboczej (WorkspaceTreePanel) ze stylem pozostałych paneli bocznych poprzez usunięcie zbędnego przycisku zamykania oraz etykiety po prawej stronie nagłówka, pozostawiając belkę przycisków poniżej bez zmian.',
+    summaryEn:
+      'Aligned the Workspace Tree panel header (WorkspaceTreePanel) with all other sidebar panels by removing the extra close button and right-side header text while leaving the controls bar below unchanged.',
+  },
   {
     version: '0.33.1',
     date: '2026-12-09',

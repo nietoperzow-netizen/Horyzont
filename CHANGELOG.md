@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.33.5] - 2026-12-09
+- Removed the redundant bottom drawer collapse/expand toggle button (`onToggleDrawer`) from `ActivityRail.tsx`, its prop wiring in `WorkspaceShell.tsx`, and unused `rail.toggleDrawerClose`/`rail.toggleDrawerOpen` i18n keys.
+
+## [0.33.4] - 2026-12-09
+- Added `xs` size variant (`h-[44px] md:h-8`) to `SegmentedControl.tsx` and applied it to the top-right basemap switcher in `MapViewport.tsx` so its height matches the `+` zoom-in button pixel-for-pixel.
+
+## [0.33.3] - 2026-12-09
+- Removed redundant observer pick, LoS target pick, and basemap toggle buttons from `ActivityRail.tsx` and cleaned up unused props in `WorkspaceShell.tsx`.
+- Removed top-left observer pick and LoS target pick overlay buttons from `MapViewport.tsx`, and moved the `SegmentedControl` basemap switcher (`Map` / `Dark`) to the top-right corner directly to the left of the `+` zoom-in button.
+
+## [0.33.2] - 2026-12-09
+- Aligned `WorkspaceTreePanel` header with all other docked sidebar panels (`ObservationToolsPanel`, `SymbolLibraryPanel`, `ChatPanel`, `GpsServerPanel`) by removing `headerRight` and `onClose` from `PanelFrame`, keeping the action button bar below unchanged.
+
 ## [0.33.1] - 2026-12-09
 - Updated standalone POI map markers (`PoiMapOverlay.tsx`) to render the Lucide `MapPin` icon scaled for map visibility (`w-7 h-7`) and tip-anchored at `[lon, lat]`, preserving selected, high-priority, and draggable-draft styling.
 - Removed the priority `<select>` from the POI editor and the priority filter bar / text labels from the POI list (`PoiFloatingPanel.tsx`, `usePoiStore.ts`), adding Favorite (`Star`) and High-Priority (`AlertTriangle` `!`) toggle icon buttons immediately left of Cancel beneath operational notes (`pl.json`, `en.json`).
