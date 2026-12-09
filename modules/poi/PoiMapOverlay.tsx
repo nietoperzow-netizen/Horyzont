@@ -31,7 +31,10 @@ interface PoiMapOverlayProps {
   map: MapLibreMap | null;
   mapLoaded: boolean;
   basemapMode?: 'osm' | 'dark';
+  suppressInteractions?: boolean;
 }
+
+const DRAFT_TEMP_POI_ID = '__draft_poi__';
 
 interface ManagedStandaloneMarker {
   marker: maplibregl.Marker;
@@ -39,6 +42,10 @@ interface ManagedStandaloneMarker {
   pinEl: HTMLSpanElement;
   scopeBadgeEl: HTMLSpanElement;
   labelEl: HTMLSpanElement;
+  poiId: string;
+  isDraft: boolean;
+  isDragging: boolean;
+  suppressNextClick: boolean;
 }
 
 interface ManagedHighlightMarker {
@@ -50,12 +57,14 @@ interface ManagedHighlightMarker {
 function createStandalonePoiMarker(
   resolved: ResolvedPoiState,
   isSelected: boolean,
-  onSelect: (poiId: string) => void
+  isDraft: boolean,
+  suppressInteractions: boolean,
+  shouldSuppressClick: () => boolean,
+  onSelect: (poiId: string) => void,
+  onDragCoords: (lat: number, lon: number) => void
 ): ManagedStandaloneMarker {
   const rootEl = document.createElement('button');
   rootEl.type = 'button';
-  rootEl.className =
-    'group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none select-none';
   rootEl.setAttribute('aria-label', resolved.displayTitle);
 
   const pinWrap = document.createElement('span');
@@ -70,29 +79,96 @@ function createStandalonePoiMarker(
   rootEl.appendChild(pinWrap);
   rootEl.appendChild(labelEl);
 
-  rootEl.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    onSelect(resolved.item.id);
-  });
-
   const marker = new maplibregl.Marker({
     element: rootEl,
     anchor: 'center',
+    draggable: isDraft && !suppressInteractions,
   }).setLngLat([resolved.lon, resolved.lat]);
 
-  const managed = { marker, rootEl, pinEl, scopeBadgeEl, labelEl };
-  updateStandaloneMarkerVisuals(managed, resolved, isSelected);
+  const managed: ManagedStandaloneMarker = {
+    marker,
+    rootEl,
+    pinEl,
+    scopeBadgeEl,
+    labelEl,
+    poiId: resolved.item.id,
+    isDraft,
+    isDragging: false,
+    suppressNextClick: false,
+  };
+
+  rootEl.addEventListener('click', (ev) => {
+    if (shouldSuppressClick() || managed.suppressNextClick) {
+      return;
+    }
+    ev.stopPropagation();
+    onSelect(managed.poiId);
+  });
+
+  marker.on('dragstart', () => {
+    managed.isDragging = true;
+    managed.suppressNextClick = true;
+  });
+
+  marker.on('drag', () => {
+    if (!managed.isDraft) return;
+    const ll = marker.getLngLat();
+    onDragCoords(
+      Number(ll.lat.toFixed(6)),
+      Number(ll.lng.toFixed(6))
+    );
+  });
+
+  marker.on('dragend', () => {
+    managed.isDragging = false;
+    if (managed.isDraft) {
+      const ll = marker.getLngLat();
+      onDragCoords(
+        Number(ll.lat.toFixed(6)),
+        Number(ll.lng.toFixed(6))
+      );
+    }
+    window.setTimeout(() => {
+      managed.suppressNextClick = false;
+    }, 150);
+  });
+
+  updateStandaloneMarkerVisuals(
+    managed,
+    resolved,
+    isSelected,
+    isDraft,
+    suppressInteractions
+  );
   return managed;
 }
 
 function updateStandaloneMarkerVisuals(
   managed: ManagedStandaloneMarker,
   resolved: ResolvedPoiState,
-  isSelected: boolean
+  isSelected: boolean,
+  isDraft: boolean,
+  suppressInteractions: boolean
 ): void {
   const { item } = resolved;
-  managed.marker.setLngLat([resolved.lon, resolved.lat]);
+  managed.poiId = item.id;
+  managed.isDraft = isDraft;
+
+  if (!managed.isDragging) {
+    managed.marker.setLngLat([resolved.lon, resolved.lat]);
+  }
+
+  const canDrag = isDraft && !suppressInteractions;
+  managed.marker.setDraggable(canDrag);
+
   managed.rootEl.setAttribute('aria-label', resolved.displayTitle);
+  managed.rootEl.className = `group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 focus:outline-none select-none ${
+    suppressInteractions
+      ? 'pointer-events-none cursor-crosshair'
+      : canDrag
+        ? 'pointer-events-auto cursor-grab active:cursor-grabbing'
+        : 'pointer-events-auto cursor-pointer'
+  }`;
 
   const priorityBorder =
     item.priority === 'high'
@@ -101,23 +177,30 @@ function updateStandaloneMarkerVisuals(
         ? 'border-[var(--border-subtle)]'
         : 'border-[var(--accent-primary)]';
 
+  const draftRing = isDraft
+    ? 'ring-2 ring-[var(--accent-cyan)] ring-offset-1 ring-offset-[var(--surface-primary)]'
+    : '';
+
   managed.pinEl.className = `flex items-center justify-center w-6 h-6 rounded-[6px] border-2 shadow-[var(--ring-card)] transition-transform ${
     isSelected
       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border-[var(--accent-primary)] scale-110'
       : `bg-[var(--surface-elevated)] text-[var(--text-primary)] ${priorityBorder}`
-  }`;
+  } ${draftRing}`;
   managed.pinEl.textContent = item.priority === 'high' ? '!' : '◆';
   managed.pinEl.style.fontSize = '11px';
   managed.pinEl.style.fontWeight = '700';
 
   managed.scopeBadgeEl.className =
     'ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm';
-  managed.scopeBadgeEl.textContent = item.scope === 'hq' ? 'HQ' : item.opTeamId.slice(0, 5);
+  managed.scopeBadgeEl.textContent =
+    item.scope === 'hq' ? 'HQ' : item.opTeamId.slice(0, 5);
 
   managed.labelEl.className = `mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
     isSelected
       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--accent-primary)]'
-      : 'bg-[var(--surface-elevated)]/95 text-[var(--text-primary)] border border-[var(--border-subtle)]'
+      : isDraft
+        ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--accent-cyan)]'
+        : 'bg-[var(--surface-elevated)]/95 text-[var(--text-primary)] border border-[var(--border-subtle)]'
   }`;
   managed.labelEl.textContent = resolved.displayTitle;
 }
@@ -171,12 +254,20 @@ function updateHighlightMarkerVisuals(
   managed.badgeEl.textContent = hasPoi && hasFav ? 'POI★' : hasPoi ? 'POI' : '★';
 }
 
-export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
+export function PoiMapOverlay({
+  map,
+  mapLoaded,
+  suppressInteractions = false,
+}: PoiMapOverlayProps) {
   const { t } = useI18n();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+  const suppressInteractionsRef = useRef(suppressInteractions);
+  useEffect(() => {
+    suppressInteractionsRef.current = suppressInteractions;
+  }, [suppressInteractions]);
 
   const operationId = useAppStore((s) => s.operationId);
   const workspaceMode = useAppStore((s) => s.workspaceMode);
@@ -193,6 +284,7 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
   const syncOperationFavorites = usePoiStore((s) => s.syncOperationFavorites);
   const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
   const setSelectedPoiKey = usePoiStore((s) => s.setSelectedPoiKey);
+  const editorDraft = usePoiStore((s) => s.editorDraft);
   const toggleFavoritePoi = usePoiStore((s) => s.toggleFavoritePoi);
   const openEditPoiDraft = usePoiStore((s) => s.openEditPoiDraft);
 
@@ -392,6 +484,92 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     [resolvedScopedPois]
   );
 
+  const activeDraftPoiId = useMemo(() => {
+    if (
+      !editorDraft ||
+      editorDraft.linkMode !== 'coordinates' ||
+      !Number.isFinite(editorDraft.lat) ||
+      !Number.isFinite(editorDraft.lon)
+    ) {
+      return null;
+    }
+    return editorDraft.id ?? DRAFT_TEMP_POI_ID;
+  }, [editorDraft]);
+
+  const renderedStandalonePois = useMemo(() => {
+    if (
+      !editorDraft ||
+      editorDraft.linkMode !== 'coordinates' ||
+      !Number.isFinite(editorDraft.lat) ||
+      !Number.isFinite(editorDraft.lon)
+    ) {
+      return standalonePois;
+    }
+
+    const draftId = editorDraft.id ?? DRAFT_TEMP_POI_ID;
+    const draftTitle =
+      editorDraft.title.trim() || t('poi.draftMarkerFallback');
+    const existingIdx = standalonePois.findIndex((r) => r.item.id === draftId);
+
+    const draftResolved: ResolvedPoiState =
+      existingIdx >= 0
+        ? {
+            ...standalonePois[existingIdx],
+            item: {
+              ...standalonePois[existingIdx].item,
+              scope: editorDraft.scope,
+              opTeamId: editorDraft.opTeamId,
+              title: draftTitle,
+              role: editorDraft.role,
+              priority: editorDraft.priority,
+              notesMd: editorDraft.notesMd,
+              linkMode: 'coordinates',
+              lat: editorDraft.lat,
+              lon: editorDraft.lon,
+            },
+            lat: editorDraft.lat,
+            lon: editorDraft.lon,
+            displayTitle: draftTitle,
+          }
+        : {
+            item: {
+              id: draftId,
+              scope: editorDraft.scope,
+              opTeamId: editorDraft.opTeamId,
+              title: draftTitle,
+              role: editorDraft.role,
+              priority: editorDraft.priority,
+              notesMd: editorDraft.notesMd,
+              linkMode: 'coordinates',
+              lat: editorDraft.lat,
+              lon: editorDraft.lon,
+              createdAt: '',
+              updatedAt: '',
+              authorUid: operatorIdentity.uid,
+              authorName: operatorIdentity.displayName || operatorIdentity.uid,
+            },
+            lat: editorDraft.lat,
+            lon: editorDraft.lon,
+            displayTitle: draftTitle,
+            linkedObject: null,
+            linkedLayer: null,
+            sourceStatus: 'standalone',
+          };
+
+    if (existingIdx >= 0) {
+      const next = [...standalonePois];
+      next[existingIdx] = draftResolved;
+      return next;
+    }
+    return [...standalonePois, draftResolved];
+  }, [
+    editorDraft,
+    operatorIdentity.displayName,
+    operatorIdentity.uid,
+    standalonePois,
+    t,
+  ]);
+
   // Objects that should show a non-blocking POI / Favorite visual highlight ring
   const highlightedObjects = useMemo(() => {
     const agg = new Map<
@@ -443,12 +621,12 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     return agg;
   }, [favorites, hiddenFeatureIds, objectsById, resolvedScopedPois, visibleLayerIds]);
 
-  // Sync standalone POI pin markers
+  // Sync standalone POI pin markers (including live editable/draggable drafts)
   useEffect(() => {
     if (!map || !mapLoaded) return;
 
     const current = standaloneMarkersRef.current;
-    const nextIds = new Set(standalonePois.map((r) => r.item.id));
+    const nextIds = new Set(renderedStandalonePois.map((r) => r.item.id));
 
     for (const [id, managed] of current.entries()) {
       if (!nextIds.has(id)) {
@@ -457,24 +635,46 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
       }
     }
 
-    for (const resolved of standalonePois) {
-      const isSelected = selectedPoiKey === `poi:${resolved.item.id}`;
+    for (const resolved of renderedStandalonePois) {
+      const isDraft = activeDraftPoiId === resolved.item.id;
+      const isSelected =
+        selectedPoiKey === `poi:${resolved.item.id}` || isDraft;
       const existing = current.get(resolved.item.id);
       if (existing) {
-        updateStandaloneMarkerVisuals(existing, resolved, isSelected);
+        updateStandaloneMarkerVisuals(
+          existing,
+          resolved,
+          isSelected,
+          isDraft,
+          suppressInteractions
+        );
       } else {
         const created = createStandalonePoiMarker(
           resolved,
           isSelected,
+          isDraft,
+          suppressInteractions,
+          () => suppressInteractionsRef.current,
           (poiId) => {
+            if (poiId === DRAFT_TEMP_POI_ID) return;
             usePoiStore.getState().setSelectedPoiKey(`poi:${poiId}`);
+          },
+          (lat, lon) => {
+            usePoiStore.getState().updateEditorDraft({ lat, lon });
           }
         );
         created.marker.addTo(map);
         current.set(resolved.item.id, created);
       }
     }
-  }, [map, mapLoaded, selectedPoiKey, standalonePois]);
+  }, [
+    activeDraftPoiId,
+    map,
+    mapLoaded,
+    renderedStandalonePois,
+    selectedPoiKey,
+    suppressInteractions,
+  ]);
 
   // Sync linked-object highlight ring markers
   useEffect(() => {
@@ -533,8 +733,12 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
   const selectedPoiResolved = useMemo(() => {
     if (!selectedPoiKey || !selectedPoiKey.startsWith('poi:')) return null;
     const id = selectedPoiKey.slice(4);
-    return resolvedScopedPois.find((r) => r.item.id === id) ?? null;
-  }, [resolvedScopedPois, selectedPoiKey]);
+    return (
+      renderedStandalonePois.find((r) => r.item.id === id) ??
+      resolvedScopedPois.find((r) => r.item.id === id) ??
+      null
+    );
+  }, [renderedStandalonePois, resolvedScopedPois, selectedPoiKey]);
 
   if (!selectedPoiResolved || activeInspectorOwner !== 'poi') return null;
 

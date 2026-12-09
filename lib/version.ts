@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.31.0';
+export const APP_VERSION = '0.32.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.32.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Dodano podgląd na żywo tworzonego samodzielnego punktu POI bezpośrednio na mapie jeszcze przed zapisaniem oraz możliwość płynnego przesuwania nowego i edytowanego samodzielnego POI kursorem i LPM (oraz dotykiem) z natychmiastową aktualizacją współrzędnych. Naprawiono też pięć błędów interakcji mapowych: utratę zaznaczenia symboli/napisów/ramek mediów przez propagację zdarzenia click, wygaszanie wybranej karty GPS MOCKUP TRACKER przy wyłączeniu odbioru Traccara, przechwytywanie kliknięć przez piny POI i trackerów podczas trybów wskazywania punktu na mapie, kolejność Escape, czyszczenie pickMode i odświeżenie referencji w DevTools oraz brak podglądu obiektów zablokowanych w menu kontekstowym PPM.',
+    summaryEn:
+      'Added live map pin preview for standalone POI drafts prior to saving along with direct cursor+LPM (and touch) drag-to-move for both new and existing standalone POIs with real-time coordinate sync. Also fixed five map interaction bugs: immediate click deselection on point symbols/text annotations/media frames, clearing selected mock GPS cards when disabling the Traccar receiver, POI/tracker markers intercepting coordinate-pick mode clicks, DevTools Escape priority/pick-mode cleanup/stale focus reference and mobile positioning, and missing read-only inspection action in the right-click context menu for locked objects.',
+  },
   {
     version: '0.31.0',
     date: '2026-12-09',

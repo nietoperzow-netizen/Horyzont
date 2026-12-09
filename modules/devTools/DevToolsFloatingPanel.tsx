@@ -28,11 +28,20 @@ export function DevToolsFloatingPanel() {
   const setMockGpsCoords = useDevToolsStore((s) => s.setMockGpsCoords);
   const stepMockGpsHeading = useDevToolsStore((s) => s.stepMockGpsHeading);
 
+  const handleClose = () => {
+    setPanelOpen(false);
+    window.dispatchEvent(
+      new CustomEvent('horizon:request-pick-mode', {
+        detail: { mode: 'idle', onlyIfMode: 'pick_dev_mock_gps' },
+      })
+    );
+  };
+
   useEscapeAction(
     'dev-tools-floating-panel',
     panelOpen,
-    MAP_INTERACTION_RULES.escapePriority.activeDrawingTool + 5,
-    () => setPanelOpen(false)
+    MAP_INTERACTION_RULES.escapePriority.activeDrawingTool - 5,
+    handleClose
   );
 
   // Listen for map click coordinate picks in pick_dev_mock_gps mode
@@ -84,7 +93,8 @@ export function DevToolsFloatingPanel() {
     if (!mockGpsEnabled) {
       setMockGpsEnabled(true);
     }
-    useGpsServerStore.getState().focusDevice(mockGpsDevice);
+    const freshDevice = useDevToolsStore.getState().mockGpsDevice;
+    useGpsServerStore.getState().focusDevice(freshDevice);
   };
 
   return (
@@ -94,9 +104,9 @@ export function DevToolsFloatingPanel() {
       title={t('devTools.title')}
       subtitle={t('devTools.subtitle')}
       headerIcon={<Wrench className="w-3.5 h-3.5" />}
-      onClose={() => setPanelOpen(false)}
+      onClose={handleClose}
       closeLabel={t('app.closeLabel')}
-      className="fixed bottom-16 left-3 right-3 sm:left-auto sm:bottom-auto sm:top-14 sm:right-14 z-30 sm:w-[320px] max-h-[60vh]"
+      className="fixed top-14 left-3 right-3 sm:left-auto sm:top-14 sm:right-14 z-30 sm:w-[320px] max-h-[55vh] sm:max-h-[60vh]"
       bodyClassName="p-3 space-y-3"
     >
       <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] space-y-2.5">

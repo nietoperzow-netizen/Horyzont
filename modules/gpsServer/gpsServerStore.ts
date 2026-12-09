@@ -59,11 +59,22 @@ export interface GpsServerPluginState {
 export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
   enabled: true,
   setEnabled: (enabled) =>
-    set({
-      enabled,
-      connectionStatus: enabled ? 'connecting' : 'disconnected',
-      selectedDeviceId: enabled ? get().selectedDeviceId : null,
-      selectedDeviceIds: enabled ? get().selectedDeviceIds : [],
+    set((state) => {
+      if (enabled) {
+        return {
+          enabled: true,
+          connectionStatus: 'connecting',
+        };
+      }
+      const keptIds = state.selectedDeviceIds.filter((id) =>
+        id.startsWith('dev_mock_')
+      );
+      return {
+        enabled: false,
+        connectionStatus: 'disconnected',
+        selectedDeviceIds: keptIds,
+        selectedDeviceId: keptIds[keptIds.length - 1] ?? null,
+      };
     }),
   serverUrl: '/api/traccar-webhook/{uniqueId}',
   setServerUrl: (serverUrl) => set({ serverUrl }),

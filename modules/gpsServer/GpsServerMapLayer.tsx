@@ -28,6 +28,7 @@ interface GpsServerMapLayerProps {
   map: MapLibreMap | null;
   mapLoaded: boolean;
   basemapMode?: 'osm' | 'dark';
+  suppressInteractions?: boolean;
 }
 
 interface ManagedTrackerMarker {
@@ -128,12 +129,18 @@ function createTrackerMarker(
 function updateTrackerMarkerVisuals(
   managed: ManagedTrackerMarker,
   device: GpsDevicePosition,
-  isSelected: boolean
+  isSelected: boolean,
+  suppressInteractions: boolean
 ): void {
   const stale = isDeviceStale(device);
 
   managed.marker.setLngLat([device.lon, device.lat]);
   managed.rootEl.setAttribute('aria-label', device.name);
+  managed.rootEl.className = `group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 focus:outline-none select-none ${
+    suppressInteractions
+      ? 'pointer-events-none cursor-crosshair'
+      : 'pointer-events-auto cursor-pointer'
+  }`;
   managed.labelEl.textContent = device.name;
 
   managed.auraEl.className = `absolute w-7 h-7 rounded-full transition-colors ${
@@ -167,6 +174,7 @@ function updateTrackerMarkerVisuals(
 export function GpsServerMapLayer({
   map,
   mapLoaded,
+  suppressInteractions = false,
 }: GpsServerMapLayerProps) {
   const { t } = useI18n();
   const enabled = useGpsServerStore((s) => s.enabled);
@@ -191,6 +199,10 @@ export function GpsServerMapLayer({
   }, [enabled, devices, mockGpsEnabled, mockGpsDevice]);
 
   const markersRef = useRef<Map<string, ManagedTrackerMarker>>(new Map());
+  const suppressInteractionsRef = useRef(suppressInteractions);
+  useEffect(() => {
+    suppressInteractionsRef.current = suppressInteractions;
+  }, [suppressInteractions]);
 
   // Always-active background polling while telemetry layer is enabled
   useEffect(() => {
@@ -247,6 +259,7 @@ export function GpsServerMapLayer({
       let managed = markers.get(device.id);
       if (!managed) {
         managed = createTrackerMarker(device, (deviceId, ev) => {
+          if (suppressInteractionsRef.current) return;
           useGpsServerStore.getState().selectDevice(deviceId, {
             multi: isMultiSelectModifier(ev),
           });
@@ -257,10 +270,18 @@ export function GpsServerMapLayer({
       updateTrackerMarkerVisuals(
         managed,
         device,
-        selectedDeviceIds.includes(device.id)
+        selectedDeviceIds.includes(device.id),
+        suppressInteractions
       );
     }
-  }, [map, mapLoaded, trackersActive, effectiveDevices, selectedDeviceIds]);
+  }, [
+    map,
+    mapLoaded,
+    trackersActive,
+    effectiveDevices,
+    selectedDeviceIds,
+    suppressInteractions,
+  ]);
 
   // Clean up all markers only on unmount or map instance change
   useEffect(() => {

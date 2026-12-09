@@ -12,7 +12,12 @@ export interface HorizonPlugin {
   iconName?: string;
   titleI18nKey?: string;
   PanelComponent?: ComponentType;
-  MapOverlayComponent?: ComponentType<{ map: any; mapLoaded: boolean; basemapMode: 'osm' | 'dark' }>;
+  MapOverlayComponent?: ComponentType<{
+    map: any;
+    mapLoaded: boolean;
+    basemapMode: 'osm' | 'dark';
+    suppressInteractions?: boolean;
+  }>;
   init?: () => void;
   destroy?: () => void;
 }

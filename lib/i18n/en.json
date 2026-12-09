@@ -561,6 +561,7 @@
     "useObjectAsObserver": "Analyze visibility from here",
     "checkLosToObject": "Check LoS to object",
     "editObjectInPanel": "Show / edit in panel",
+    "inspectObjectInPanel": "Show info",
     "moveObjectOnMap": "Move object on map",
     "drawWeatherAreaHere": "Draw weather area",
     "copyCoords": "Copy coordinates",
@@ -767,7 +768,9 @@
     "editBtn": "Edit",
     "deleteBtn": "Delete",
     "latLabel": "Lat",
-    "lonLabel": "Lon"
+    "lonLabel": "Lon",
+    "draftMarkerFallback": "New POI",
+    "dragDraftHint": "Drag the pin directly on the map (left-click / touch) or use «Pick on map»."
   },
   "chat": {
     "title": "Tactical Chat",

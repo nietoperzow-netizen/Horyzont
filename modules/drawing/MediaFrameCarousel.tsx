@@ -217,6 +217,9 @@ export function MediaFrameCarousel({
       onTouchStart={(e) => {
         if (interactive) e.stopPropagation();
       }}
+      onClick={(e) => {
+        if (interactive) e.stopPropagation();
+      }}
       className={`absolute overflow-hidden select-none touch-pan-y ${
         interactive ? 'pointer-events-auto' : 'pointer-events-none'
       }`}

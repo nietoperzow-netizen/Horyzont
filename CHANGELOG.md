@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.32.0] - 2026-12-09
+- Added live map preview marker for standalone POI drafts prior to saving, with cursor+LPM (and touch) drag-to-move for both new and edited standalone POIs synced in real time with the POI editor coordinates (`PoiMapOverlay.tsx`, `PoiFloatingPanel.tsx`).
+- Fixed click propagation deselection on point symbols, text annotations (`MapDrawingModule.tsx`), and media frames (`MediaFrameCarousel.tsx`).
+- Preserved selected `dev_mock_*` GPS tracker cards when toggling the Traccar receiver off (`gpsServerStore.ts`), suppressed POI & GPS marker pointer events during active map pick modes (`pluginRegistry.ts`, `WorkspaceShell.tsx`, `GpsServerMapLayer.tsx`, `PoiMapOverlay.tsx`), enabled read-only inspection via right-click context menu on locked/non-edited layer objects, and fixed DevTools Escape priority, stale focus reference, pick-mode cleanup on close, and mobile top anchoring (`DevToolsFloatingPanel.tsx`).
+
 ## [0.31.0] - 2026-12-09
 - Added isolated Developer Options floating palette (`modules/devTools/DevToolsFloatingPanel.tsx`, `devToolsStore.ts`) triggered by a `DEV` button next to the version number in `TopHeader` (and `Ctrl+Shift+D`) without modifying existing side panels.
 - Added client-only `GPS MOCKUP TRACKER` toggle with map click coordinate picking (`pick_dev_mock_gps`), snap-to-map-center, focus, and heading rotation merged solely at the map display layer (`GpsServerMapLayer.tsx`).

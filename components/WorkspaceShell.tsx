@@ -518,8 +518,15 @@ export function WorkspaceShell() {
 
   useEffect(() => {
     const handleRequestPickMode = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ mode?: MapPickMode }>).detail;
-      if (detail?.mode) {
+      const detail = (
+        ev as CustomEvent<{ mode?: MapPickMode; onlyIfMode?: MapPickMode }>
+      ).detail;
+      if (!detail?.mode) return;
+      if (detail.onlyIfMode) {
+        setPickMode((prev) =>
+          prev === detail.onlyIfMode ? detail.mode! : prev
+        );
+      } else {
         handleChangePickMode(detail.mode);
       }
     };
@@ -2649,6 +2656,7 @@ export function WorkspaceShell() {
                             map={slotCtx.map}
                             mapLoaded={slotCtx.mapLoaded}
                             basemapMode={slotCtx.basemapMode}
+                            suppressInteractions={slotCtx.suppressInteractions}
                           />
                         </ErrorBoundary>
                       );

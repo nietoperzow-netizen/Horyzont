@@ -352,6 +352,11 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     setActiveTab(nextItem.scope);
     setSelectedPoiKey(`poi:${nextItem.id}`);
     setEditorDraft(null);
+    window.dispatchEvent(
+      new CustomEvent('horizon:request-pick-mode', {
+        detail: { mode: 'idle', onlyIfMode: 'pick_poi' },
+      })
+    );
     workspaceCommands.flyToCoords(nextItem.lat, nextItem.lon);
   };
 
@@ -530,7 +535,14 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
               {editorDraft.id ? t('poi.editFormTitle') : t('poi.createFormTitle')}
             </div>
             <IconCloseButton
-              onClick={() => setEditorDraft(null)}
+              onClick={() => {
+                setEditorDraft(null);
+                window.dispatchEvent(
+                  new CustomEvent('horizon:request-pick-mode', {
+                    detail: { mode: 'idle', onlyIfMode: 'pick_poi' },
+                  })
+                );
+              }}
               label={t('app.closeLabel')}
               size="sm"
             />
@@ -691,37 +703,42 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
             </div>
           </div>
 
-          {/* Coordinates (editable for standalone points) */}
+          {/* Coordinates (editable & draggable on map for standalone points) */}
           {editorDraft.linkMode === 'coordinates' && (
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                  {t('poi.latLabel')}
-                </label>
-                <input
-                  type="number"
-                  step="0.00001"
-                  value={Number.isFinite(editorDraft.lat) ? editorDraft.lat : 0}
-                  onChange={(e) =>
-                    updateEditorDraft({ lat: parseFloat(e.target.value) })
-                  }
-                  className="w-full min-h-[44px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
-                />
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
+                    {t('poi.latLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.00001"
+                    value={Number.isFinite(editorDraft.lat) ? editorDraft.lat : 0}
+                    onChange={(e) =>
+                      updateEditorDraft({ lat: parseFloat(e.target.value) })
+                    }
+                    className="w-full min-h-[44px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
+                    {t('poi.lonLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.00001"
+                    value={Number.isFinite(editorDraft.lon) ? editorDraft.lon : 0}
+                    onChange={(e) =>
+                      updateEditorDraft({ lon: parseFloat(e.target.value) })
+                    }
+                    className="w-full min-h-[44px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                  {t('poi.lonLabel')}
-                </label>
-                <input
-                  type="number"
-                  step="0.00001"
-                  value={Number.isFinite(editorDraft.lon) ? editorDraft.lon : 0}
-                  onChange={(e) =>
-                    updateEditorDraft({ lon: parseFloat(e.target.value) })
-                  }
-                  className="w-full min-h-[44px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
-                />
-              </div>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] leading-snug">
+                {t('poi.dragDraftHint')}
+              </p>
             </div>
           )}
 
@@ -742,7 +759,14 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setEditorDraft(null)}
+              onClick={() => {
+                setEditorDraft(null);
+                window.dispatchEvent(
+                  new CustomEvent('horizon:request-pick-mode', {
+                    detail: { mode: 'idle', onlyIfMode: 'pick_poi' },
+                  })
+                );
+              }}
               className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {t('poi.cancelBtn')}

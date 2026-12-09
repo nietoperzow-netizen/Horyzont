@@ -561,6 +561,7 @@
     "useObjectAsObserver": "Analizuj widoczność stąd",
     "checkLosToObject": "Sprawdź LoS do obiektu",
     "editObjectInPanel": "Pokaż / edytuj w panelu",
+    "inspectObjectInPanel": "Pokaż informacje",
     "moveObjectOnMap": "Przesuń obiekt na mapie",
     "drawWeatherAreaHere": "Narysuj obszar pogody",
     "copyCoords": "Kopiuj współrzędne",
@@ -767,7 +768,9 @@
     "editBtn": "Edytuj",
     "deleteBtn": "Usuń",
     "latLabel": "Szer. (Lat)",
-    "lonLabel": "Dł. (Lon)"
+    "lonLabel": "Dł. (Lon)",
+    "draftMarkerFallback": "Nowy POI",
+    "dragDraftHint": "Przeciągnij znacznik bezpośrednio na mapie (LPM / dotyk) lub użyj «Wskaż na mapie»."
   },
   "chat": {
     "title": "Czat Taktyczny",

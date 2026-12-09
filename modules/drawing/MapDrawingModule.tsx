@@ -473,21 +473,24 @@ export function MapDrawingModule({
     const unregisterObjectHit = contextMenuRegistry.register(
       'object-hit',
       (target): MapContextMenuSection[] => {
-        if (!target.hitObject) return [];
+        const obj = target.hitObject ?? target.inspectObject;
+        if (!obj) return [];
         const tr = tRef.current;
-        const obj = target.hitObject;
         const { editingLayerId: activeEditId, workspaceCommands: cmds } =
           useAppStore.getState();
         const isDrawingEl =
           Boolean(obj.horizonFeatureType) &&
           obj.horizonFeatureType !== 'map_object';
+        const isEditableObj = activeEditId === obj.layerId && !obj.locked;
 
         const objectActions: MapContextMenuSection['actions'] = [
           {
             id: 'obj-edit',
-            label: isDrawingEl
-              ? tr('contextMenu.editDrawingInPanel')
-              : tr('contextMenu.editObjectInPanel'),
+            label: isEditableObj
+              ? isDrawingEl
+                ? tr('contextMenu.editDrawingInPanel')
+                : tr('contextMenu.editObjectInPanel')
+              : tr('contextMenu.inspectObjectInPanel'),
             icon: 'edit',
             onSelect: () => {
               cmds.focusObject(obj);
@@ -2407,6 +2410,11 @@ export function MapDrawingModule({
                     window.addEventListener('pointermove', onWinMove);
                     window.addEventListener('pointerup', onWinUp);
                   }}
+                  onClick={(ev) => {
+                    if (!suppressInteractions && activeTool === 'select') {
+                      ev.stopPropagation();
+                    }
+                  }}
                   className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center ${
                     activeTool === 'select' && !suppressInteractions
                       ? isEditable
@@ -2536,6 +2544,11 @@ export function MapDrawingModule({
                     };
                     window.addEventListener('pointermove', onWinMove);
                     window.addEventListener('pointerup', onWinUp);
+                  }}
+                  onClick={(ev) => {
+                    if (!suppressInteractions && activeTool === 'select') {
+                      ev.stopPropagation();
+                    }
                   }}
                   className={`absolute -translate-x-1/2 -translate-y-1/2 font-[family-name:var(--font-display)] font-semibold leading-tight whitespace-nowrap px-1.5 py-0.5 rounded-[4px] ${
                     useHalo
