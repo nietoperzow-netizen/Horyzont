@@ -162,6 +162,13 @@ export interface AppStoreState {
   setEditingLayerId: (layerId: string | null) => void;
   selectedObjectId: string | null;
   setSelectedObjectId: (objectId: string | null) => void;
+  /**
+   * Coordinates mutually exclusive bottom-center map detail/inspector cards
+   * (e.g. 'layer_object', 'poi', 'drawing_tool') without coupling plugins.
+   */
+  activeInspectorOwner: string | null;
+  claimInspector: (owner: string) => void;
+  releaseInspector: (owner: string) => void;
   hiddenFeatureIds: string[];
   toggleFeatureVisibility: (objectId: string) => void;
   setMultipleFeaturesVisibility: (objectIds: string[], visible: boolean) => void;
@@ -239,7 +246,27 @@ export const useAppStore = create<AppStoreState>((set) => ({
   editingLayerId: null,
   setEditingLayerId: (editingLayerId) => set({ editingLayerId }),
   selectedObjectId: 'obj-po-jaworzyna',
-  setSelectedObjectId: (selectedObjectId) => set({ selectedObjectId }),
+  setSelectedObjectId: (selectedObjectId) =>
+    set((state) => ({
+      selectedObjectId,
+      activeInspectorOwner: selectedObjectId
+        ? 'layer_object'
+        : state.activeInspectorOwner === 'layer_object'
+          ? null
+          : state.activeInspectorOwner,
+    })),
+  activeInspectorOwner: 'layer_object',
+  claimInspector: (owner) =>
+    set((state) => ({
+      activeInspectorOwner: owner,
+      selectedObjectId: owner === 'layer_object' ? state.selectedObjectId : null,
+    })),
+  releaseInspector: (owner) =>
+    set((state) =>
+      state.activeInspectorOwner === owner
+        ? { activeInspectorOwner: null }
+        : state
+    ),
   hiddenFeatureIds: [],
   toggleFeatureVisibility: (objectId) =>
     set((state) => ({
@@ -283,9 +310,20 @@ export const useAppStore = create<AppStoreState>((set) => ({
     if (patch.activeModule) {
       contextMenuRegistry.setActive(patch.activeModule);
     }
-    set((state) => ({
-      ...state,
-      ...patch,
-    }));
+    set((state) => {
+      const nextInspectorOwner =
+        patch.selectedObjectId !== undefined
+          ? patch.selectedObjectId
+            ? 'layer_object'
+            : state.activeInspectorOwner === 'layer_object'
+              ? null
+              : state.activeInspectorOwner
+          : state.activeInspectorOwner;
+      return {
+        ...state,
+        ...patch,
+        activeInspectorOwner: nextInspectorOwner,
+      };
+    });
   },
 }));

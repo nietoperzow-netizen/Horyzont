@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.29.5';
+export const APP_VERSION = '0.29.6';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.29.6',
+    date: '2026-12-08',
+    summaryPl:
+      'Wprowadzono wzajemne wykluczanie dolnych okienek szczegółów (karta POI oraz inspektor obiektu/rysunku z Outlinera warstw) za pomocą niezależnego slotu activeInspectorOwner w appStore — jednocześnie wyświetlane jest wyłącznie jedno okno detali nad paskiem rysowania, bez wpływu na niezależną kartę telemetrii trackera GPS w lewym dolnym rogu.',
+    summaryEn:
+      'Enforced mutual exclusion between bottom-center detail cards (POI inspector and Layer Outliner / Drawing feature inspector) via a decoupled activeInspectorOwner slot in appStore so only one detail window is shown above the drawing toolbar at a time, while keeping the independent bottom-left GPS tracker detail card unaffected.',
+  },
   {
     version: '0.29.5',
     date: '2026-12-08',

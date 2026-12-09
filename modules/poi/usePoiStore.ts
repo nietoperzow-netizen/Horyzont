@@ -79,7 +79,14 @@ export const usePoiStore = create<PoiStoreState>((set, get) => ({
   priorityFilter: 'all',
   setPriorityFilter: (priorityFilter) => set({ priorityFilter }),
   selectedPoiKey: null,
-  setSelectedPoiKey: (selectedPoiKey) => set({ selectedPoiKey }),
+  setSelectedPoiKey: (selectedPoiKey) => {
+    set({ selectedPoiKey });
+    if (selectedPoiKey && selectedPoiKey.startsWith('poi:')) {
+      useAppStore.getState().claimInspector('poi');
+    } else {
+      useAppStore.getState().releaseInspector('poi');
+    }
+  },
   editorDraft: null,
   setEditorDraft: (editorDraft) => set({ editorDraft }),
   updateEditorDraft: (patch) =>

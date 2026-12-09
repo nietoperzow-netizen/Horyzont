@@ -71,7 +71,14 @@ export const useDrawingStore = create<DrawingStoreState>((set, get) => ({
   symbolPickerTarget: null,
   mapUnproject: null,
 
-  setActiveTool: (activeTool) => set({ activeTool }),
+  setActiveTool: (activeTool) => {
+    set({ activeTool });
+    if (activeTool === 'select') {
+      useAppStore.getState().releaseInspector('drawing_tool');
+    } else {
+      useAppStore.getState().claimInspector('drawing_tool');
+    }
+  },
   setDrawingBarOpen: (drawingBarOpen) => set({ drawingBarOpen }),
   toggleDrawingBar: () =>
     set((state) => ({ drawingBarOpen: !state.drawingBarOpen })),
@@ -122,6 +129,7 @@ export const useDrawingStore = create<DrawingStoreState>((set, get) => ({
   requestDrawingTool: (nextTool) => {
     if (nextTool === 'select') {
       set({ activeTool: 'select' });
+      useAppStore.getState().releaseInspector('drawing_tool');
       return;
     }
 
@@ -137,6 +145,7 @@ export const useDrawingStore = create<DrawingStoreState>((set, get) => ({
         .editable
     ) {
       set({ drawingBarOpen: true, activeTool: nextTool });
+      useAppStore.getState().claimInspector('drawing_tool');
       return;
     }
 

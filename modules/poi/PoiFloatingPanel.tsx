@@ -794,7 +794,12 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
           ) : (
             filteredFavorites.map((entry) => {
               const key = `fav:${entry.fav.id}`;
-              const isSelected = selectedPoiKey === key;
+              const poiKey = entry.linkedPoi
+                ? `poi:${entry.linkedPoi.item.id}`
+                : null;
+              const isSelected =
+                selectedPoiKey === key ||
+                (poiKey !== null && selectedPoiKey === poiKey);
               return (
                 <div
                   key={entry.fav.id}
@@ -808,12 +813,17 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedPoiKey(key);
-                        if (entry.linkedObject) {
+                        if (entry.fav.targetType === 'poi' && entry.linkedPoi) {
+                          setSelectedPoiKey(`poi:${entry.linkedPoi.item.id}`);
+                          workspaceCommands.flyToCoords(entry.lat, entry.lon);
+                        } else if (entry.linkedObject) {
+                          setSelectedPoiKey(key);
                           workspaceCommands.focusObject(entry.linkedObject, {
                             flyTo: true,
                           });
                         } else {
+                          setSelectedPoiKey(key);
+                          useAppStore.getState().releaseInspector('poi');
                           workspaceCommands.flyToCoords(entry.lat, entry.lon);
                         }
                       }}
@@ -862,7 +872,11 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedPoiKey(key);
+                          if (entry.fav.targetType === 'poi' && entry.linkedPoi) {
+                            setSelectedPoiKey(`poi:${entry.linkedPoi.item.id}`);
+                          } else {
+                            setSelectedPoiKey(key);
+                          }
                           workspaceCommands.flyToCoords(entry.lat, entry.lon);
                         }}
                         title={t('poi.centerBtn')}
@@ -942,13 +956,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                     type="button"
                     onClick={() => {
                       setSelectedPoiKey(key);
-                      if (resolved.linkedObject) {
-                        workspaceCommands.focusObject(resolved.linkedObject, {
-                          flyTo: true,
-                        });
-                      } else {
-                        workspaceCommands.flyToCoords(resolved.lat, resolved.lon);
-                      }
+                      workspaceCommands.flyToCoords(resolved.lat, resolved.lon);
                     }}
                     className="min-w-0 flex-1 text-left cursor-pointer space-y-1"
                   >

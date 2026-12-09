@@ -184,6 +184,7 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
   const layers = useAppStore((s) => s.layers);
   const hiddenFeatureIdsArr = useAppStore((s) => s.hiddenFeatureIds);
   const workspaceCommands = useAppStore((s) => s.workspaceCommands);
+  const activeInspectorOwner = useAppStore((s) => s.activeInspectorOwner);
 
   const favorites = usePoiStore((s) => s.favorites);
   const loadedOperationId = usePoiStore((s) => s.loadedOperationId);
@@ -206,6 +207,13 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
       syncOperationFavorites(operationId);
     }
   }, [loadedOperationId, operationId, syncOperationFavorites]);
+
+  // Dismiss POI detail selection whenever another bottom-center inspector (layer object / drawing tool) takes ownership
+  useEffect(() => {
+    if (activeInspectorOwner !== 'poi' && selectedPoiKey?.startsWith('poi:')) {
+      usePoiStore.getState().setSelectedPoiKey(null);
+    }
+  }, [activeInspectorOwner, selectedPoiKey]);
 
   useEffect(() => {
     const handleReset = () => {
@@ -522,7 +530,7 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     return resolvedScopedPois.find((r) => r.item.id === id) ?? null;
   }, [resolvedScopedPois, selectedPoiKey]);
 
-  if (!selectedPoiResolved) return null;
+  if (!selectedPoiResolved || activeInspectorOwner !== 'poi') return null;
 
   const { item } = selectedPoiResolved;
   const isFav = favorites.some(
@@ -539,7 +547,7 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     <div
       role="dialog"
       aria-label={selectedPoiResolved.displayTitle}
-      className="absolute bottom-14 left-1/2 -translate-x-1/2 z-30 w-[340px] max-w-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-3 space-y-2 pointer-events-auto"
+      className="absolute bottom-[106px] md:bottom-[62px] left-1/2 -translate-x-1/2 z-30 w-[340px] max-w-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-3 space-y-2 pointer-events-auto"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">

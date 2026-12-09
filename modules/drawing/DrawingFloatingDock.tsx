@@ -82,6 +82,7 @@ export function DrawingFloatingDock() {
   const operationManifest = useAppStore((s) => s.operationManifest);
   const workspaceCommands = useAppStore((s) => s.workspaceCommands);
   const setSelectedObjectId = useAppStore((s) => s.setSelectedObjectId);
+  const activeInspectorOwner = useAppStore((s) => s.activeInspectorOwner);
 
   const selectedObject = useMemo(
     () => objects.find((o) => o.id === selectedObjectId) ?? null,
@@ -121,12 +122,21 @@ export function DrawingFloatingDock() {
       ? 'point_symbol'
       : selectedObject?.horizonFeatureType;
 
+  const hiddenByExternalInspector =
+    activeInspectorOwner !== null &&
+    activeInspectorOwner !== 'layer_object' &&
+    activeInspectorOwner !== 'drawing_tool';
+
   const showInspector = Boolean(
-    activeTool === 'select' && selectedObject && selectedFeatureType
+    !hiddenByExternalInspector &&
+      activeTool === 'select' &&
+      selectedObject &&
+      selectedFeatureType &&
+      activeInspectorOwner === 'layer_object'
   );
-  const showSymbolBar = activeTool === 'symbol';
-  const showLineStyleBar = LINE_TOOLS.has(activeTool);
-  const showShapeStyleBar = SHAPE_TOOLS.has(activeTool);
+  const showSymbolBar = !hiddenByExternalInspector && activeTool === 'symbol';
+  const showLineStyleBar = !hiddenByExternalInspector && LINE_TOOLS.has(activeTool);
+  const showShapeStyleBar = !hiddenByExternalInspector && SHAPE_TOOLS.has(activeTool);
 
   if (!showInspector && !showSymbolBar && !showLineStyleBar && !showShapeStyleBar) {
     return null;

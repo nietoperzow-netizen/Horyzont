@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.29.6] - 2026-12-08
+- Enforced mutual exclusion between the bottom-center POI detail card and the Layer/Drawing feature inspector (`activeInspectorOwner` in `appStore`, `usePoiStore`, `PoiMapOverlay`, `PoiFloatingPanel`, `useDrawingStore`, `DrawingFloatingDock`), leaving the independent bottom-left GPS tracker detail card unaffected.
+
 ## [0.29.5] - 2026-12-08
 - Unified rendering and migration of legacy `map_object` / unset Point features (`Przełęcz Północna`, `Stromy Jar`, etc.) to `point_symbol` with Outliner-matched cartographic symbols (`normalizeAppStateBundle`, `parseGeoJsonToLayerImport`, `MapDrawingModule`, `MapViewport`, `hitTestDrawing`, `DrawingFloatingDock`).
 - Fixed right-click context menu & pointer passthrough for non-editable vs editable projected symbols and text annotations.
