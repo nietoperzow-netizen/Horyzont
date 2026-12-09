@@ -41,9 +41,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { updateUiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { resolveFeatureRenderColor } from '@/lib/drawing/drawingTypes';
 import { useI18n } from '@/lib/i18n';
+import { MAP_INTERACTION_RULES, useEscapeAction } from '@/lib/map/mapInteractions';
 import {
   buildDynamicLayerLocation,
   getLayerEditPermission,
@@ -62,6 +64,8 @@ import type {
   MapObject,
   VectorLayer,
 } from '@/lib/types/domain';
+import { PanelFrame } from '@/components/panels/PanelFrame';
+import { StatusNotice } from '@/ui/StatusNotice';
 import { SymbolGlyph } from '@/ui/SymbolGlyph';
 import { useLayersModule } from './useLayersStore';
 
@@ -241,6 +245,13 @@ export function LayerManagerModule() {
     window.addEventListener('click', handleWindowClick);
     return () => window.removeEventListener('click', handleWindowClick);
   }, [objectContextMenu]);
+
+  useEscapeAction(
+    'layer-object-context-menu',
+    Boolean(objectContextMenu),
+    MAP_INTERACTION_RULES.escapePriority.contextMenu,
+    () => setObjectContextMenu(null)
+  );
   const dragReorderRef = useRef<DragReorderState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -519,7 +530,7 @@ export function LayerManagerModule() {
   };
 
   const actionBtnClass =
-    'min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0';
+    'min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0';
 
   const buildLayerOutlinerEntries = (
     layer: VectorLayer,
@@ -783,7 +794,7 @@ export function LayerManagerModule() {
                   : t('layers.lockFeatureBtn')
               }
               aria-pressed={isObjLocked}
-              className={`min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center cursor-pointer shrink-0 ${
+              className={`min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center cursor-pointer shrink-0 ${
                 isObjLocked
                   ? 'text-[var(--status-warning)] bg-[var(--status-warning)]/10'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -816,7 +827,7 @@ export function LayerManagerModule() {
               isObjHidden ? t('layers.showFeature') : t('layers.hideFeature')
             }
             aria-pressed={!isObjHidden}
-            className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
           >
             {isObjHidden ? (
               <EyeOff className="w-3.5 h-3.5 text-[var(--text-subtle)]" />
@@ -831,7 +842,7 @@ export function LayerManagerModule() {
               onClick={() => workspaceCommands.deleteFeature(obj.id)}
               title={t('layers.deleteFeature')}
               aria-label={t('layers.deleteFeature')}
-              className="min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -1033,7 +1044,7 @@ export function LayerManagerModule() {
                 setMultiSelectedIds([]);
                 workspaceCommands.commitEditLayer();
               }}
-              className="flex-1 min-h-[40px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 cursor-pointer"
+              className="flex-1 min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] bg-[var(--status-clear)] text-[var(--accent-primary-fg)] text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5 shrink-0" />
               <span>{t('layers.commitEditBtn')}</span>
@@ -1044,7 +1055,7 @@ export function LayerManagerModule() {
               onClick={() => workspaceCommands.undoDraft()}
               title={t('drawing.undoBtn')}
               aria-label={t('drawing.undoBtn')}
-              className="min-w-[40px] min-h-[40px] md:min-w-[30px] md:min-h-[30px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-primary)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+              className="min-w-[44px] min-h-[44px] md:min-w-[30px] md:min-h-[30px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-primary)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
             </button>
@@ -1054,7 +1065,7 @@ export function LayerManagerModule() {
               onClick={() => workspaceCommands.redoDraft()}
               title={t('drawing.redoBtn')}
               aria-label={t('drawing.redoBtn')}
-              className="min-w-[40px] min-h-[40px] md:min-w-[30px] md:min-h-[30px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-primary)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+              className="min-w-[44px] min-h-[44px] md:min-w-[30px] md:min-h-[30px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-primary)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
             >
               <Redo2 className="w-3.5 h-3.5" />
             </button>
@@ -1065,7 +1076,7 @@ export function LayerManagerModule() {
                 workspaceCommands.discardEditLayer();
               }}
               title={t('layers.discardEditBtn')}
-              className="min-h-[40px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
+              className="min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">
@@ -1079,7 +1090,7 @@ export function LayerManagerModule() {
               <button
                 type="button"
                 onClick={() => workspaceCommands.selectActiveLayer(layer.id)}
-                className={`min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                     : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
@@ -1104,7 +1115,7 @@ export function LayerManagerModule() {
                       ? t('layers.otherLayerEditingNotice')
                       : t('layers.editLayerBtn')
                   }
-                  className="min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
                   <span>{t('layers.editLayerBtn')}</span>
@@ -1502,34 +1513,17 @@ export function LayerManagerModule() {
   };
 
   return (
-    <aside
-      aria-label={t('layers.title')}
-      data-panel-id="floating_layer_manager"
-      className="absolute top-3 left-3 z-20 w-[385px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden"
+    <PanelFrame
+      panelId="floating_layer_manager"
+      variant="floating"
+      title={t('layers.title')}
+      subtitle={`${userOpTeam.name} · ${editableLayers.length}/${layers.length}`}
+      onClose={() => updateUiLayoutPreferences({ layerManagerOpen: false })}
+      closeLabel={t('app.closeLabel')}
+      scrollable={false}
+      bodyClassName="flex-1 min-h-0 flex flex-col"
+      className="absolute top-3 left-3 z-20 w-[385px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)]"
     >
-      {/* Header */}
-      <header className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="font-[family-name:var(--font-display)] text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] truncate">
-            {t('layers.title')}
-          </div>
-          <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-            {userOpTeam.name} · {editableLayers.length}/{layers.length}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            updateUiLayoutPreferences({ layerManagerOpen: false })
-          }
-          title={t('app.closeLabel')}
-          aria-label={t('app.closeLabel')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </header>
-
       {/* Create & Import Controls */}
       <div className="shrink-0 p-3 border-b border-[var(--border-subtle)] space-y-2 bg-[var(--surface-primary)]">
         <form onSubmit={handleCreate} className="space-y-2">
@@ -1539,7 +1533,7 @@ export function LayerManagerModule() {
                 value={activeSelectValue}
                 onChange={(e) => setSelectedLayerCat(e.target.value)}
                 aria-label={t('layers.categoryLabel')}
-                className="min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                className="min-h-[44px] md:min-h-[32px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1.5 text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
               >
                 {layerCatOptions.map((cat) => (
                   <option key={cat} value={cat}>
@@ -1555,7 +1549,7 @@ export function LayerManagerModule() {
                 value={newLayerName}
                 onChange={(e) => setNewLayerName(e.target.value)}
                 placeholder={t('layers.layerNameOptionalPlaceholder')}
-                className="min-w-0 min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
+                className="min-w-0 min-h-[44px] md:min-h-[32px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)]"
               />
             </div>
 
@@ -1566,7 +1560,7 @@ export function LayerManagerModule() {
                 value={customLayerCat}
                 onChange={(e) => setCustomLayerCat(e.target.value)}
                 placeholder={t('layers.customLayerCatPlaceholder')}
-                className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-strong)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--text-primary)]"
+                className="w-full min-h-[44px] md:min-h-[32px] bg-[var(--canvas-bg)] border border-[var(--border-strong)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--text-primary)]"
               />
             )}
           </div>
@@ -1581,7 +1575,7 @@ export function LayerManagerModule() {
             <button
               type="submit"
               disabled={isCustomCatMode && !customLayerCat.trim()}
-              className="min-h-[40px] md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('layers.createBtn')}</span>
@@ -1593,7 +1587,7 @@ export function LayerManagerModule() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full min-h-[40px] md:min-h-0 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] transition-colors cursor-pointer"
+            className="w-full min-h-[44px] md:min-h-[32px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] transition-colors cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>{t('layers.importBtn')}</span>
@@ -1608,15 +1602,9 @@ export function LayerManagerModule() {
         </div>
 
         {feedback && (
-          <div
-            className={`text-[11px] font-mono ${
-              feedback.kind === 'error'
-                ? 'text-[var(--status-blocked)]'
-                : 'text-[var(--status-clear)]'
-            }`}
-          >
-            {feedback.text}
-          </div>
+          <StatusNotice tone={feedback.kind === 'error' ? 'danger' : 'success'}>
+            <span className="font-mono">{feedback.text}</span>
+          </StatusNotice>
         )}
       </div>
 
@@ -1671,93 +1659,96 @@ export function LayerManagerModule() {
         )}
       </div>
 
-      {objectContextMenu && (
-        <div
-          role="menu"
-          className="fixed z-[85] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] py-1 min-w-[196px]"
-          style={{
-            left: `${Math.max(12, Math.min(objectContextMenu.x, window.innerWidth - 210))}px`,
-            top: `${Math.max(12, Math.min(objectContextMenu.y, window.innerHeight - 190))}px`,
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {getLayerEditPermission(
-            objectContextMenu.layer,
-            operatorIdentity.uid,
-            workspaceMode
-          ).editable && (
+      {objectContextMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="menu"
+            className="fixed z-[85] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] py-1 min-w-[196px]"
+            style={{
+              left: `${Math.max(12, Math.min(objectContextMenu.x, window.innerWidth - 210))}px`,
+              top: `${Math.max(12, Math.min(objectContextMenu.y, window.innerHeight - 190))}px`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {getLayerEditPermission(
+              objectContextMenu.layer,
+              operatorIdentity.uid,
+              workspaceMode
+            ).editable && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  workspaceCommands.startEditLayer(objectContextMenu.layer.id);
+                  workspaceCommands.focusObject(objectContextMenu.obj, {
+                    flyTo: true,
+                  });
+                  setObjectContextMenu(null);
+                }}
+                className="w-full min-h-[44px] md:min-h-[34px] px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>{t('layers.editFeature')}</span>
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => {
-                workspaceCommands.startEditLayer(objectContextMenu.layer.id);
                 workspaceCommands.focusObject(objectContextMenu.obj, {
                   flyTo: true,
                 });
                 setObjectContextMenu(null);
               }}
-              className="w-full min-h-[44px] md:min-h-0 px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
+              className="w-full min-h-[44px] md:min-h-[34px] px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>{t('layers.editFeature')}</span>
+              <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span>{t('layers.focusFeature')}</span>
             </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              workspaceCommands.focusObject(objectContextMenu.obj, {
-                flyTo: true,
-              });
-              setObjectContextMenu(null);
-            }}
-            className="w-full min-h-[44px] md:min-h-0 px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
-          >
-            <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            <span>{t('layers.focusFeature')}</span>
-          </button>
-          <div
-            className="my-1 border-t border-[var(--border-subtle)]"
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(
-                  new CustomEvent('horizon:poi-promote-object', {
-                    detail: { obj: objectContextMenu.obj },
-                  })
-                );
-              }
-              setObjectContextMenu(null);
-            }}
-            className="w-full min-h-[44px] md:min-h-0 px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
-          >
-            <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-            <span>{t('layers.addToPoi')}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(
-                  new CustomEvent('horizon:poi-toggle-favorite-object', {
-                    detail: { obj: objectContextMenu.obj },
-                  })
-                );
-              }
-              setObjectContextMenu(null);
-            }}
-            className="w-full min-h-[44px] md:min-h-0 px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
-          >
-            <Star className="w-3.5 h-3.5 text-[var(--status-warning)]" />
-            <span>{t('layers.toggleFavorite')}</span>
-          </button>
-        </div>
-      )}
-    </aside>
+            <div
+              className="my-1 border-t border-[var(--border-subtle)]"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('horizon:poi-promote-object', {
+                      detail: { obj: objectContextMenu.obj },
+                    })
+                  );
+                }
+                setObjectContextMenu(null);
+              }}
+              className="w-full min-h-[44px] md:min-h-[34px] px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+              <span>{t('layers.addToPoi')}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('horizon:poi-toggle-favorite-object', {
+                      detail: { obj: objectContextMenu.obj },
+                    })
+                  );
+                }
+                setObjectContextMenu(null);
+              }}
+              className="w-full min-h-[44px] md:min-h-[34px] px-3 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2 cursor-pointer"
+            >
+              <Star className="w-3.5 h-3.5 text-[var(--status-warning)]" />
+              <span>{t('layers.toggleFavorite')}</span>
+            </button>
+          </div>,
+          document.body
+        )}
+    </PanelFrame>
   );
 }

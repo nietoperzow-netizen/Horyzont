@@ -8,14 +8,11 @@ import {
   Crosshair,
   Folder,
   FolderOpen,
-  Maximize2,
-  Minimize2,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
-import { DRAWING_COLOR_SWATCHES } from '@/lib/drawing/drawingTypes';
 import {
   BUILTIN_CORE_PACK_ID,
   getAllSymbolPacks,
@@ -26,6 +23,9 @@ import {
   type SymbolDefinition,
 } from '@/lib/symbols/symbolRegistry';
 import { PanelFrame } from '@/components/panels/PanelFrame';
+import { ColorSwatchPicker } from '@/ui/ColorSwatchPicker';
+import { ScaleModeToggle } from '@/ui/ScaleModeToggle';
+import { StatusNotice } from '@/ui/StatusNotice';
 import { SymbolGlyph } from '@/ui/SymbolGlyph';
 import { useDrawingStore } from './useDrawingStore';
 
@@ -214,7 +214,7 @@ export function SymbolLibraryPanel() {
             <button
               type="button"
               onClick={() => packInputRef.current?.click()}
-              className="min-h-[40px] md:min-h-[30px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] md:min-h-[30px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{t('drawing.importPackBtn')}</span>
@@ -233,51 +233,24 @@ export function SymbolLibraryPanel() {
             <span className="text-[10px] font-mono text-[var(--text-muted)]">
               {t('drawing.colorLabel')}
             </span>
-            <div className="flex items-center gap-1.5">
-              {DRAWING_COLOR_SWATCHES.map((sw) => (
-                <button
-                  key={sw.id}
-                  type="button"
-                  onClick={() => updateDraftStyle({ color: sw.hex })}
-                  aria-label={sw.id}
-                  className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border cursor-pointer transition-transform ${
-                    draftStyle.color.toLowerCase() === sw.hex.toLowerCase()
-                      ? 'border-[var(--border-strong)] scale-110'
-                      : 'border-[var(--border-subtle)]'
-                  }`}
-                  style={{ backgroundColor: sw.hex }}
-                />
-              ))}
-            </div>
+            <ColorSwatchPicker
+              size="sm"
+              value={draftStyle.color}
+              onChange={(hex) => updateDraftStyle({ color: hex })}
+              ariaLabel={t('drawing.colorLabel')}
+            />
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-mono text-[var(--text-muted)]">
               {t('drawing.symbolScaleLabel')}
             </span>
-            <button
-              type="button"
-              onClick={() =>
-                updateDraftStyle({
-                  symbolScaleMode:
-                    draftStyle.symbolScaleMode === 'fixed_screen'
-                      ? 'map_scaled'
-                      : 'fixed_screen',
-                })
-              }
-              className="min-h-[40px] md:min-h-[28px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {draftStyle.symbolScaleMode === 'fixed_screen' ? (
-                <Minimize2 className="w-3 h-3 shrink-0" />
-              ) : (
-                <Maximize2 className="w-3 h-3 shrink-0" />
-              )}
-              <span className="truncate">
-                {draftStyle.symbolScaleMode === 'fixed_screen'
-                  ? t('drawing.scaleScreenShort')
-                  : t('drawing.scaleMapShort')}
-              </span>
-            </button>
+            <ScaleModeToggle
+              size="sm"
+              compactLabels
+              value={draftStyle.symbolScaleMode}
+              onChange={(mode) => updateDraftStyle({ symbolScaleMode: mode })}
+            />
           </div>
         </div>
 
@@ -286,15 +259,9 @@ export function SymbolLibraryPanel() {
         </p>
 
         {packFeedback && (
-          <div
-            className={`text-[11px] font-mono px-1 ${
-              packFeedback.kind === 'error'
-                ? 'text-[var(--status-blocked)]'
-                : 'text-[var(--status-clear)]'
-            }`}
-          >
-            {packFeedback.text}
-          </div>
+          <StatusNotice tone={packFeedback.kind === 'error' ? 'danger' : 'success'}>
+            <span className="font-mono">{packFeedback.text}</span>
+          </StatusNotice>
         )}
 
         {/* Accordion Folder List */}
@@ -313,7 +280,7 @@ export function SymbolLibraryPanel() {
                     type="button"
                     onClick={() => togglePack(pack.id)}
                     aria-expanded={isExpanded}
-                    className="flex-1 min-w-0 min-h-[40px] md:min-h-[30px] flex items-center gap-2 text-left cursor-pointer px-1"
+                    className="flex-1 min-w-0 min-h-[44px] md:min-h-[30px] flex items-center gap-2 text-left cursor-pointer px-1"
                   >
                     {isExpanded ? (
                       <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
@@ -342,7 +309,7 @@ export function SymbolLibraryPanel() {
                       }}
                       title={t('drawing.removePackBtn')}
                       aria-label={t('drawing.removePackBtn')}
-                      className="min-w-[36px] min-h-[36px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
+                      className="min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

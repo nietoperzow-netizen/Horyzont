@@ -10,7 +10,6 @@ import {
   MapPin,
   Pencil,
   Star,
-  X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { MapContextMenuSection } from '@/lib/map/contextMenuTypes';
@@ -22,7 +21,10 @@ import {
 } from '@/lib/poi/poiCatalog';
 import { useAppStore } from '@/lib/store/appStore';
 import type { MapObject, PoiItem, VectorLayer } from '@/lib/types/domain';
+import { useDrawingStore } from '@/modules/drawing/useDrawingStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
+import { MapInspectorCard } from '@/ui/MapInspectorCard';
+import { StatusNotice } from '@/ui/StatusNotice';
 import { usePoiStore } from './usePoiStore';
 
 interface PoiMapOverlayProps {
@@ -210,10 +212,14 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
 
   // Dismiss POI detail selection whenever another bottom-center inspector (layer object / drawing tool) takes ownership
   useEffect(() => {
-    if (activeInspectorOwner !== 'poi' && selectedPoiKey?.startsWith('poi:')) {
+    if (activeInspectorOwner !== 'poi' && selectedPoiKey !== null) {
       usePoiStore.getState().setSelectedPoiKey(null);
     }
   }, [activeInspectorOwner, selectedPoiKey]);
+
+  const drawingDockVisible = useDrawingStore(
+    (s) => s.drawingBarOpen || s.activeTool !== 'select'
+  );
 
   useEffect(() => {
     const handleReset = () => {
@@ -543,25 +549,32 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     workspaceMode,
   });
 
+  const bottomOffsetClass = drawingDockVisible
+    ? 'bottom-[106px] md:bottom-[62px]'
+    : 'bottom-14 md:bottom-3';
+
   return (
     <div
       role="dialog"
       aria-label={selectedPoiResolved.displayTitle}
-      className="absolute bottom-[106px] md:bottom-[62px] left-1/2 -translate-x-1/2 z-30 w-[340px] max-w-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-3 space-y-2 pointer-events-auto"
+      className={`absolute ${bottomOffsetClass} left-1/2 -translate-x-1/2 z-30 w-[340px] max-w-[calc(100%-24px)] pointer-events-auto`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {item.linkMode === 'object' ? (
-              <Link2 className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
-            ) : (
-              <MapPin className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
-            )}
-            <span className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
-              {selectedPoiResolved.displayTitle}
-            </span>
-          </div>
-          <div className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] flex flex-wrap items-center gap-1 mt-0.5">
+      <MapInspectorCard
+        className="border-[var(--border-strong)]"
+        badge={
+          item.linkMode === 'object' ? (
+            <Link2 className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
+          ) : (
+            <MapPin className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
+          )
+        }
+        title={
+          <span className="font-[family-name:var(--font-display)] font-medium">
+            {selectedPoiResolved.displayTitle}
+          </span>
+        }
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-1">
             <span>
               {item.scope === 'hq' ? t('poi.tabHq') : `${t('poi.tabTeam')} / ${item.opTeamId}`}
             </span>
@@ -583,82 +596,78 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
                   ? t('poi.priorityLow')
                   : t('poi.priorityNormal')}
             </span>
+          </span>
+        }
+        onClose={() => setSelectedPoiKey(null)}
+        closeLabel={t('app.closeLabel')}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                toggleFavoritePoi(
+                  item,
+                  selectedPoiResolved.lat,
+                  selectedPoiResolved.lon,
+                  operationId
+                )
+              }
+              className={`min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 cursor-pointer ${
+                isFav
+                  ? 'border-[var(--status-warning)] text-[var(--status-warning)] bg-[var(--surface-primary)]'
+                  : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-primary)]'
+              }`}
+            >
+              <Star className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
+              <span>{isFav ? t('poi.favoritedShort') : t('poi.addFavoriteBtn')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                workspaceCommands.flyToCoords(
+                  selectedPoiResolved.lat,
+                  selectedPoiResolved.lon
+                )
+              }
+              className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
+            >
+              <LocateFixed className="w-3 h-3" />
+              <span>{t('poi.centerBtn')}</span>
+            </button>
+
+            {editable && (
+              <button
+                type="button"
+                onClick={() => openEditPoiDraft(item)}
+                className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>{t('poi.editBtn')}</span>
+              </button>
+            )}
           </div>
+        }
+      >
+        <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
+          {selectedPoiResolved.lat.toFixed(5)}, {selectedPoiResolved.lon.toFixed(5)}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSelectedPoiKey(null)}
-          aria-label={t('app.closeLabel')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
-        {selectedPoiResolved.lat.toFixed(5)}, {selectedPoiResolved.lon.toFixed(5)}
-      </div>
-
-      {selectedPoiResolved.sourceStatus === 'object_missing' && (
-        <div className="text-[10px] font-mono text-[var(--status-blocked)] flex items-center gap-1">
-          <AlertTriangle className="w-3 h-3 shrink-0" />
-          <span>{t('poi.statusSourceMissing')}</span>
-        </div>
-      )}
-
-      {item.notesMd && (
-        <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-          {item.notesMd}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
-        <button
-          type="button"
-          onClick={() =>
-            toggleFavoritePoi(
-              item,
-              selectedPoiResolved.lat,
-              selectedPoiResolved.lon,
-              operationId
-            )
-          }
-          className={`min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 cursor-pointer ${
-            isFav
-              ? 'border-[var(--status-warning)] text-[var(--status-warning)] bg-[var(--surface-primary)]'
-              : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-primary)]'
-          }`}
-        >
-          <Star className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
-          <span>{isFav ? t('poi.favoritedShort') : t('poi.addFavoriteBtn')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            workspaceCommands.flyToCoords(
-              selectedPoiResolved.lat,
-              selectedPoiResolved.lon
-            )
-          }
-          className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
-        >
-          <LocateFixed className="w-3 h-3" />
-          <span>{t('poi.centerBtn')}</span>
-        </button>
-
-        {editable && (
-          <button
-            type="button"
-            onClick={() => openEditPoiDraft(item)}
-            className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+        {selectedPoiResolved.sourceStatus === 'object_missing' && (
+          <StatusNotice
+            tone="danger"
+            icon={<AlertTriangle className="w-3.5 h-3.5" />}
           >
-            <Pencil className="w-3 h-3" />
-            <span>{t('poi.editBtn')}</span>
-          </button>
+            {t('poi.statusSourceMissing')}
+          </StatusNotice>
         )}
-      </div>
+
+        {item.notesMd && (
+          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            {item.notesMd}
+          </p>
+        )}
+      </MapInspectorCard>
     </div>
   );
 }

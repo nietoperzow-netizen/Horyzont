@@ -86,7 +86,8 @@
     "zoomOut": "Oddal",
     "legendVisible": "Obszar widoczny",
     "legendLosClear": "LoS drożny",
-    "legendLosBlocked": "LoS przesłonięty"
+    "legendLosBlocked": "LoS przesłonięty",
+    "elevationUnit": "m n.p.m."
   },
   "visibility": {
     "sectionTitle": "Analiza zasięgu i dróg widzenia",
@@ -352,7 +353,10 @@
     "importJsonError": "Nieprawidłowy format pliku JSON.",
     "resetScenarioBtn": "Przywróć dane startowe",
     "resetBrowserStateBtn": "Wyczyść stan i pamięć przeglądarki",
-    "resetBrowserStateSuccess": "Wyczyszczono pamięć przeglądarki. Za chwilę nastąpi restart."
+    "resetBrowserStateSuccess": "Wyczyszczono pamięć przeglądarki. Za chwilę nastąpi restart.",
+    "hqDefaultTeamName": "Zespół",
+    "hqTeamFolderLabel": "Warstwy",
+    "hqTeamMediaLabel": "Media"
   },
   "status": {
     "synced_hub": "Zsynchronizowano z Hubem",
@@ -405,7 +409,13 @@
     "interval10m": "10 min",
     "autoSyncLayerDone": "Zsynchronizowano warstwę na Google Drive",
     "pullSyncResult": "Pobrano aktualizacje operacji",
-    "offlineError": "Brak połączenia z siecią (tryb Offgrid) — zmiany zapisano lokalnie."
+    "offlineError": "Brak połączenia z siecią (tryb Offgrid) — zmiany zapisano lokalnie.",
+    "backendNasDesc": "Lokalny hub (Raspberry Pi / LAN) przez żądanie HTTP lub punkt końcowy REST.",
+    "backendLocalDesc": "Dane zapisywane wyłącznie w pamięci przeglądarki, folderze na dysku lub eksportowane do ZIP/JSON.",
+    "badgeDriveConnected": "Google Drive",
+    "badgeDriveDisconnected": "Drive (rozłączono)",
+    "badgeNas": "Lokalny NAS",
+    "badgeOffline": "Tylko lokalnie"
   },
   "modes": {
     "modalTitle": "Tryb pracy i operacja",
@@ -446,7 +456,12 @@
     "joinDownloading": "Pobieranie plików operacji...",
     "joinSuccess": "Pobrano operację",
     "joinLocalDiskBtn": "Otwórz z dysku lokalnego / pendrive",
-    "joinOrLocalDiskHint": "Alternatywnie: wskaż folder misji na pendrive lub dysku lokalnym"
+    "joinOrLocalDiskHint": "Alternatywnie: wskaż folder misji na pendrive lub dysku lokalnym",
+    "newOperationDefaultName": "Nowa operacja",
+    "localOperationDefaultName": "Operacja lokalna",
+    "localDiskManifestMissing": "Wybrany folder nie zawiera poprawnego pliku operation.json.",
+    "hqOpNamePlaceholder": "np. Operacja Karpaty 2026",
+    "hqOpIdPlaceholder": "np. operacja-karpaty-2026"
   },
   "overlays": {
     "triggerTitle": "Pogodowe warstwy mapy",
@@ -530,7 +545,9 @@
     "windApplyOptionsBtn": "Zastosuj ustawienia",
     "regionalBufferTitle": "Bufor regionalny",
     "regionalBufferDesc": "Pobiera stałe tło synoptyczne dla wybranego promienia. Narysowany obszar stanowi precyzyjną maskę widokową.",
-    "clipToRoiLabel": "Maska taktyczna (przytnij do narysowanego obszaru)"
+    "clipToRoiLabel": "Maska taktyczna (przytnij do narysowanego obszaru)",
+    "stateOn": "WŁ",
+    "stateOff": "WYŁ"
   },
   "contextMenu": {
     "ariaLabel": "Menu kontekstowe mapy",
@@ -747,7 +764,18 @@
     "removeFavoriteBtn": "Usuń z ulubionych",
     "favoritedShort": "W ulubionych",
     "editBtn": "Edytuj",
-    "deleteBtn": "Usuń"
+    "deleteBtn": "Usuń",
+    "latLabel": "Szer. (Lat)",
+    "lonLabel": "Dł. (Lon)"
+  },
+  "chat": {
+    "title": "Czat Taktyczny",
+    "channelTactical": "#taktyczny",
+    "channelHq": "#sztab-hq",
+    "channelGeneral": "#ogólny",
+    "attachMapCoords": "Dołącz współrzędne środka mapy",
+    "gpsShort": "GPS",
+    "inputPlaceholder": "Wpisz wiadomość lub meldunek..."
   }
 }
 

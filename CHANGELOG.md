@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.1] - 2026-12-09
+- Fixed ESLint / React Compiler rules (`react-hooks/refs`, `react-hooks/immutability`, `react-hooks/set-state-in-effect`) in `lib/map/mapInteractions.ts`, `modules/drawing/MapDrawingModule.tsx`, and `ui/ModalDialog.tsx` so `next build`, `eslint .`, and dev server startup pass cleanly.
+
+## [0.30.0] - 2026-12-09
+- Implemented centralized map interaction registry (`lib/map/mapInteractions.ts`): prioritized `Escape` cancellation ladder (`useEscapeAction`), empty-map left-click deselection preserving active draft layer edits, read-only inspection of objects on locked or non-edited layers, and vertical multi-tracker GPS inspector card stack (`Ctrl+Click` / `Cmd+Click`) with full telemetry preserved.
+- Unified modal shells (`ModalDialog`), floating & docked panels (`PanelFrame`), map inspector cards (`MapInspectorCard`), and shared micro-controls (`IconCloseButton`, `StatusNotice`, `SegmentedControl`, `ColorSwatchPicker`, `ScaleModeToggle`), and deduplicated `ActivityRail`.
+- Resolved `SyncStatusBadge` vs `MapViewport` coordinate collision, fixed invalid CSS tokens/utility classes (`--accent-text`, `py-0.2`, hardcoded fallback), fixed mobile touch targets (`>=44px`), and completed PL/EN i18n parity.
+
 ## [0.29.6] - 2026-12-08
 - Enforced mutual exclusion between the bottom-center POI detail card and the Layer/Drawing feature inspector (`activeInspectorOwner` in `appStore`, `usePoiStore`, `PoiMapOverlay`, `PoiFloatingPanel`, `useDrawingStore`, `DrawingFloatingDock`), leaving the independent bottom-left GPS tracker detail card unaffected.
 

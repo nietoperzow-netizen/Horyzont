@@ -8,18 +8,15 @@ import {
   Film,
   ImagePlus,
   Lock,
-  Maximize2,
-  Minimize2,
   Pencil,
   Plus,
   Radio,
   Trash2,
   Tv,
-  X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import {
-  DRAWING_COLOR_SWATCHES,
+  resolveFeatureRenderColor,
   type DrawingToolId,
 } from '@/lib/drawing/drawingTypes';
 import { putLocalMediaFile } from '@/lib/media/localMediaStore';
@@ -34,15 +31,21 @@ import {
 } from '@/lib/operation/operationManifest';
 import { useAppStore } from '@/lib/store/appStore';
 import {
+  findSymbolById,
   getAllSymbolPacks,
   getSymbolLabel,
   getSymbolPackName,
+  mapObjectKindToDefaultSymbolId,
 } from '@/lib/symbols/symbolRegistry';
 import type {
-  HorizonScaleMode,
   PhotoAttachmentRef,
   TextSizePreset,
 } from '@/lib/types/domain';
+import { ColorSwatchPicker } from '@/ui/ColorSwatchPicker';
+import { MapInspectorCard } from '@/ui/MapInspectorCard';
+import { ScaleModeToggle } from '@/ui/ScaleModeToggle';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { StatusNotice } from '@/ui/StatusNotice';
 import { SymbolGlyph } from '@/ui/SymbolGlyph';
 import { useDrawingStore } from './useDrawingStore';
 
@@ -69,6 +72,7 @@ export function DrawingFloatingDock() {
   const [showStreamPresets, setShowStreamPresets] = useState(false);
 
   const activeTool = useDrawingStore((s) => s.activeTool);
+  const drawingBarOpen = useDrawingStore((s) => s.drawingBarOpen);
   const draftStyle = useDrawingStore((s) => s.draftStyle);
   const customSymbolPacks = useDrawingStore((s) => s.customSymbolPacks);
   const updateDraftStyle = useDrawingStore((s) => s.updateDraftStyle);
@@ -83,6 +87,7 @@ export function DrawingFloatingDock() {
   const workspaceCommands = useAppStore((s) => s.workspaceCommands);
   const setSelectedObjectId = useAppStore((s) => s.setSelectedObjectId);
   const activeInspectorOwner = useAppStore((s) => s.activeInspectorOwner);
+  const basemapMode = useAppStore((s) => s.mapContext.basemapMode);
 
   const selectedObject = useMemo(
     () => objects.find((o) => o.id === selectedObjectId) ?? null,
@@ -150,6 +155,21 @@ export function DrawingFloatingDock() {
       selectedObject.layerId === editingLayerId &&
       !selectedObject.locked
   );
+
+  const selectedResolvedColor = selectedObject
+    ? resolveFeatureRenderColor(selectedObject, basemapMode)
+    : draftStyle.color;
+
+  const selectedHeaderSymbol =
+    selectedObject && selectedFeatureType === 'point_symbol'
+      ? findSymbolById(
+          selectedObject.horizonStyle?.symbolId ??
+            mapObjectKindToDefaultSymbolId(selectedObject.kind),
+          customSymbolPacks
+        )
+      : null;
+
+  const isToolbarVisible = drawingBarOpen || activeTool !== 'select';
 
   const handleAttachLocalMediaFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -273,22 +293,34 @@ export function DrawingFloatingDock() {
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute bottom-[106px] md:bottom-[62px] left-1/2 -translate-x-1/2 z-[22] w-[calc(100%-20px)] sm:w-auto sm:min-w-[340px] max-w-[540px] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] overflow-hidden"
+      className={`pointer-events-auto absolute ${
+        isToolbarVisible ? 'bottom-[106px] md:bottom-[62px]' : 'bottom-14 md:bottom-3'
+      } left-1/2 -translate-x-1/2 z-[22] w-[calc(100%-20px)] sm:w-auto sm:min-w-[340px] max-w-[540px]`}
     >
       {/* Mode A: Selected Feature Inspector */}
       {showInspector && selectedObject && (
-        <div className="flex flex-col max-h-[42vh]">
-          <div className="px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2 shrink-0">
-            <div className="min-w-0">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                {t('drawing.selectedFeatureTitle')}
-              </div>
-              <div className="text-xs font-medium text-[var(--text-primary)] truncate">
-                {selectedObject.name}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
+        <MapInspectorCard
+          badge={
+            selectedHeaderSymbol ? (
+              <span className="w-7 h-7 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] flex items-center justify-center">
+                <SymbolGlyph
+                  symbol={selectedHeaderSymbol}
+                  size={18}
+                  color={selectedResolvedColor}
+                />
+              </span>
+            ) : undefined
+          }
+          title={selectedObject.name}
+          subtitle={
+            <>
+              {t('drawing.selectedFeatureTitle')} ·{' '}
+              {selectedObject.lat.toFixed(5)}, {selectedObject.lon.toFixed(5)} ·{' '}
+              {Math.round(selectedObject.groundElevationM)} {t('map.elevationUnit')}
+            </>
+          }
+          headerActions={
+            <>
               {selectedObject.locked && (
                 <span className="text-[10px] font-mono text-[var(--status-warning)] flex items-center gap-1 px-1.5">
                   <Lock className="w-3 h-3" />
@@ -301,371 +333,294 @@ export function DrawingFloatingDock() {
                   onClick={() => workspaceCommands.deleteFeature(selectedObject.id)}
                   title={t('objects.delete')}
                   aria-label={t('objects.delete')}
-                  className="min-w-[40px] min-h-[40px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] flex items-center justify-center cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--status-blocked)] flex items-center justify-center cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setSelectedObjectId(null)}
-                aria-label={t('app.closeLabel')}
-                className="min-w-[40px] min-h-[40px] md:min-w-[28px] md:min-h-[28px] rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+            </>
+          }
+          onClose={() => setSelectedObjectId(null)}
+          closeLabel={t('app.closeLabel')}
+          className="flex flex-col max-h-[44vh]"
+          bodyClassName="p-3 space-y-2.5 overflow-y-auto"
+        >
+          {selectedEditable ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={selectedObject.name}
+                  onChange={(e) =>
+                    workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                      name: e.target.value,
+                    })
+                  }
+                  placeholder={t('objects.name')}
+                  className="w-full min-h-[44px] md:min-h-[30px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+                <input
+                  type="text"
+                  value={selectedObject.notesMd}
+                  onChange={(e) =>
+                    workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                      notesMd: e.target.value,
+                    })
+                  }
+                  placeholder={t('drawing.symbolNotesOptionalPlaceholder')}
+                  className="w-full min-h-[44px] md:min-h-[30px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+              </div>
 
-          <div className="p-3 space-y-2.5 overflow-y-auto">
-            {selectedEditable ? (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={selectedObject.name}
-                    onChange={(e) =>
-                      workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                        name: e.target.value,
-                      })
-                    }
-                    placeholder={t('objects.name')}
-                    className="w-full min-h-[38px] md:min-h-[30px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                  />
-                  <input
-                    type="text"
-                    value={selectedObject.notesMd}
-                    onChange={(e) =>
-                      workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                        notesMd: e.target.value,
-                      })
-                    }
-                    placeholder={t('drawing.symbolNotesOptionalPlaceholder')}
-                    className="w-full min-h-[38px] md:min-h-[30px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                  />
-                </div>
+              {/* Color Swatches */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                  {t('drawing.colorLabel')}
+                </span>
+                <ColorSwatchPicker
+                  size="sm"
+                  value={selectedObject.horizonStyle?.color ?? selectedResolvedColor}
+                  onChange={(hex) =>
+                    workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                      horizonStyle: {
+                        ...selectedObject.horizonStyle,
+                        color: hex,
+                      },
+                    })
+                  }
+                  ariaLabel={t('drawing.colorLabel')}
+                />
+              </div>
 
-                {/* Color Swatches */}
-                <div className="flex items-center justify-between gap-2">
+              {/* Vector Stroke Width */}
+              {(selectedObject.horizonFeatureType === 'vector_drawing' ||
+                selectedObject.horizonFeatureType === 'media_frame') && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                    {t('drawing.colorLabel')}
+                    {t('drawing.strokeWidthLabel')}
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    {DRAWING_COLOR_SWATCHES.map((sw) => {
-                      const currentColor = (
-                        selectedObject.horizonStyle?.color ?? '#171717'
-                      ).toLowerCase();
-                      const active = currentColor === sw.hex.toLowerCase();
-                      return (
-                        <button
-                          key={sw.id}
-                          type="button"
-                          onClick={() =>
-                            workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                              horizonStyle: {
-                                ...selectedObject.horizonStyle,
-                                color: sw.hex,
-                              },
-                            })
-                          }
-                          aria-label={sw.id}
-                          aria-pressed={active}
-                          className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border cursor-pointer transition-transform ${
-                            active
-                              ? 'border-[var(--border-strong)] scale-110 ring-1 ring-[var(--accent-cyan)]'
-                              : 'border-[var(--border-subtle)]'
-                          }`}
-                          style={{ backgroundColor: sw.hex }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Vector Stroke Width & Line Style */}
-                {(selectedObject.horizonFeatureType === 'vector_drawing' ||
-                  selectedObject.horizonFeatureType === 'media_frame') && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                      {t('drawing.strokeWidthLabel')}
-                    </span>
-                    <div className="grid grid-cols-4 gap-1">
-                      {[1.5, 2.5, 4, 6].map((w) => {
-                        const currentW =
-                          selectedObject.horizonStyle?.strokeWidth ?? 2.5;
-                        const active = Math.abs(currentW - w) < 0.05;
-                        return (
-                          <button
-                            key={w}
-                            type="button"
-                            onClick={() =>
-                              workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                                horizonStyle: {
-                                  ...selectedObject.horizonStyle,
-                                  strokeWidth: w,
-                                },
-                              })
-                            }
-                            aria-pressed={active}
-                            className={`min-w-[38px] min-h-[34px] md:min-w-[32px] md:min-h-[26px] px-1.5 rounded-[6px] border text-[10px] font-mono tabular-nums cursor-pointer ${
-                              active
-                                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            {w}px
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Polygon Fill Toggle */}
-                {selectedObject.horizonFeatureType === 'vector_drawing' &&
-                  selectedObject.geometryType === 'Polygon' && (() => {
-                    const isFillEnabled =
-                      selectedObject.horizonStyle?.fillEnabled !== false;
-                    return (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                          {t('drawing.fillLabel')}
-                        </span>
-                        <button
-                          type="button"
-                          aria-pressed={isFillEnabled}
-                          onClick={() =>
-                            workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                              horizonStyle: {
-                                ...selectedObject.horizonStyle,
-                                fillEnabled: !isFillEnabled,
-                                fillOpacity:
-                                  selectedObject.horizonStyle?.fillOpacity ?? 0.12,
-                              },
-                            })
-                          }
-                          className={`min-h-[34px] md:min-h-[26px] px-3 rounded-[6px] border text-[10px] font-mono cursor-pointer transition-colors ${
-                            isFillEnabled
-                              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                              : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {isFillEnabled ? t('drawing.fillOn') : t('drawing.fillOff')}
-                        </button>
-                      </div>
-                    );
-                  })()}
-
-                {/* Text Size & Halo */}
-                {selectedObject.horizonFeatureType === 'text_annotation' && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1">
-                      {(['sm', 'md', 'lg'] as TextSizePreset[]).map((sz) => {
-                        const active =
-                          (selectedObject.horizonStyle?.textSize ?? 'md') === sz;
-                        return (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() =>
-                              workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                                horizonStyle: {
-                                  ...selectedObject.horizonStyle,
-                                  textSize: sz,
-                                },
-                              })
-                            }
-                            className={`min-w-[36px] min-h-[34px] md:min-h-[26px] px-2 rounded-[6px] border text-[10px] font-mono cursor-pointer ${
-                              active
-                                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                            }`}
-                          >
-                            {sz.toUpperCase()}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        workspaceCommands.updateDrawingFeature(selectedObject.id, {
-                          horizonStyle: {
-                            ...selectedObject.horizonStyle,
-                            textHalo: !(
-                              selectedObject.horizonStyle?.textHalo !== false
-                            ),
-                          },
-                        })
-                      }
-                      className={`min-h-[34px] md:min-h-[26px] px-2.5 rounded-[6px] border text-[10px] font-mono cursor-pointer ${
-                        selectedObject.horizonStyle?.textHalo !== false
-                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                          : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {t('drawing.textHaloLabel')}
-                    </button>
-                  </div>
-                )}
-
-                {/* Symbol Type Switcher */}
-                {selectedFeatureType === 'point_symbol' && (
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
-                      {t('drawing.symbolTypeLabel')}
-                    </span>
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                      {allPacks.flatMap((pack) =>
-                        pack.symbols.map((sym) => {
-                          const active =
-                            selectedObject.horizonStyle?.symbolId === sym.id;
-                          const label = getSymbolLabel(sym, locale);
-                          return (
-                            <button
-                              key={sym.id}
-                              type="button"
-                              title={label}
-                              aria-label={label}
-                              aria-pressed={active}
-                              onClick={() =>
-                                workspaceCommands.updateDrawingFeature(
-                                  selectedObject.id,
-                                  {
-                                    kind: sym.defaultMapKind,
-                                    horizonStyle: {
-                                      ...selectedObject.horizonStyle,
-                                      symbolId: sym.id,
-                                      packId: sym.packId,
-                                    },
-                                  }
-                                )
-                              }
-                              className={`min-w-[40px] min-h-[40px] md:min-w-[34px] md:min-h-[34px] rounded-[6px] border flex items-center justify-center p-1 transition-colors cursor-pointer shrink-0 ${
-                                active
-                                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                                  : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                              }`}
-                            >
-                              <SymbolGlyph
-                                symbol={sym}
-                                size={18}
-                                color={
-                                  active
-                                    ? 'var(--accent-primary-fg)'
-                                    : selectedObject.horizonStyle?.color ?? '#171717'
-                                }
-                              />
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Scale Mode for Symbol & Text */}
-                {(selectedFeatureType === 'point_symbol' ||
-                  selectedFeatureType === 'text_annotation') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextMode: HorizonScaleMode =
-                        selectedObject.horizonStyle?.scaleMode === 'map_scaled'
-                          ? 'fixed_screen'
-                          : 'map_scaled';
+                  <SegmentedControl
+                    size="sm"
+                    value={String(selectedObject.horizonStyle?.strokeWidth ?? 2.5)}
+                    onChange={(val) =>
                       workspaceCommands.updateDrawingFeature(selectedObject.id, {
                         horizonStyle: {
                           ...selectedObject.horizonStyle,
-                          scaleMode: nextMode,
+                          strokeWidth: Number(val),
                         },
-                      });
-                    }}
-                    className="w-full min-h-[38px] md:min-h-[28px] px-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
+                      })
+                    }
+                    ariaLabel={t('drawing.strokeWidthLabel')}
+                    options={[1.5, 2.5, 4, 6].map((w) => ({
+                      value: String(w),
+                      label: `${w}px`,
+                    }))}
+                  />
+                </div>
+              )}
+
+              {/* Polygon Fill Toggle */}
+              {selectedObject.horizonFeatureType === 'vector_drawing' &&
+                selectedObject.geometryType === 'Polygon' && (() => {
+                  const isFillEnabled =
+                    selectedObject.horizonStyle?.fillEnabled !== false;
+                  return (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                        {t('drawing.fillLabel')}
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={isFillEnabled}
+                        onClick={() =>
+                          workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                            horizonStyle: {
+                              ...selectedObject.horizonStyle,
+                              fillEnabled: !isFillEnabled,
+                              fillOpacity:
+                                selectedObject.horizonStyle?.fillOpacity ?? 0.12,
+                            },
+                          })
+                        }
+                        className={`min-h-[44px] md:min-h-[26px] px-3 rounded-[6px] border text-[10px] font-mono cursor-pointer transition-colors ${
+                          isFillEnabled
+                            ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                            : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {isFillEnabled ? t('drawing.fillOn') : t('drawing.fillOff')}
+                      </button>
+                    </div>
+                  );
+                })()}
+
+              {/* Text Size & Halo */}
+              {selectedObject.horizonFeatureType === 'text_annotation' && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SegmentedControl<TextSizePreset>
+                    size="sm"
+                    value={selectedObject.horizonStyle?.textSize ?? 'md'}
+                    onChange={(sz) =>
+                      workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                        horizonStyle: {
+                          ...selectedObject.horizonStyle,
+                          textSize: sz,
+                        },
+                      })
+                    }
+                    options={(['sm', 'md', 'lg'] as TextSizePreset[]).map((sz) => ({
+                      value: sz,
+                      label: sz.toUpperCase(),
+                    }))}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                        horizonStyle: {
+                          ...selectedObject.horizonStyle,
+                          textHalo: !(
+                            selectedObject.horizonStyle?.textHalo !== false
+                          ),
+                        },
+                      })
+                    }
+                    className={`min-h-[44px] md:min-h-[26px] px-2.5 rounded-[6px] border text-[10px] font-mono cursor-pointer ${
+                      selectedObject.horizonStyle?.textHalo !== false
+                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                        : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                    }`}
                   >
-                    {selectedObject.horizonStyle?.scaleMode === 'map_scaled' ? (
-                      <Maximize2 className="w-3.5 h-3.5" />
-                    ) : (
-                      <Minimize2 className="w-3.5 h-3.5" />
-                    )}
-                    <span>
-                      {selectedObject.horizonStyle?.scaleMode === 'map_scaled'
-                        ? t('drawing.scaleMapZoom')
-                        : t('drawing.scaleFixedScreen')}
-                    </span>
+                    {t('drawing.textHaloLabel')}
                   </button>
-                )}
+                </div>
+              )}
 
-                {/* Media Attachment & Stream Linker */}
-                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                      {t('drawing.mediaAttachmentsTitle')} (
-                      {selectedObject.attachments?.length ?? 0})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => mediaInputRef.current?.click()}
-                      className="min-h-[34px] md:min-h-[26px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
-                    >
-                      <ImagePlus className="w-3 h-3" />
-                      <span>{t('drawing.pickMediaFilesBtn')}</span>
-                    </button>
-                    <input
-                      ref={mediaInputRef}
-                      type="file"
-                      multiple
-                      accept="image/*,video/*"
-                      onChange={handleAttachLocalMediaFiles}
-                      className="hidden"
-                    />
+              {/* Symbol Type Switcher */}
+              {selectedFeatureType === 'point_symbol' && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] block">
+                    {t('drawing.symbolTypeLabel')}
+                  </span>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {allPacks.flatMap((pack) =>
+                      pack.symbols.map((sym) => {
+                        const active =
+                          selectedObject.horizonStyle?.symbolId === sym.id;
+                        const label = getSymbolLabel(sym, locale);
+                        return (
+                          <button
+                            key={sym.id}
+                            type="button"
+                            title={label}
+                            aria-label={label}
+                            aria-pressed={active}
+                            onClick={() =>
+                              workspaceCommands.updateDrawingFeature(
+                                selectedObject.id,
+                                {
+                                  kind: sym.defaultMapKind,
+                                  horizonStyle: {
+                                    ...selectedObject.horizonStyle,
+                                    symbolId: sym.id,
+                                    packId: sym.packId,
+                                  },
+                                }
+                              )
+                            }
+                            className={`min-w-[44px] min-h-[44px] md:min-w-[34px] md:min-h-[34px] rounded-[6px] border flex items-center justify-center p-1 transition-colors cursor-pointer shrink-0 ${
+                              active
+                                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                                : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                            }`}
+                          >
+                            <SymbolGlyph
+                              symbol={sym}
+                              size={18}
+                              color={
+                                active
+                                  ? 'var(--accent-primary-fg)'
+                                  : selectedResolvedColor
+                              }
+                            />
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
+                </div>
+              )}
 
-                  {/* 3-Way Media Kind Selector */}
-                  <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMediaTypeDraft('photo');
-                        setShowStreamPresets(false);
-                      }}
-                      className={`flex-1 min-h-[30px] md:min-h-[24px] rounded-[4px] text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                        mediaTypeDraft === 'photo'
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <Camera className="w-3 h-3" />
-                      <span>{t('drawing.mediaTypePhoto')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMediaTypeDraft('video');
-                        setShowStreamPresets(false);
-                      }}
-                      className={`flex-1 min-h-[30px] md:min-h-[24px] rounded-[4px] text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                        mediaTypeDraft === 'video'
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <Film className="w-3 h-3" />
-                      <span>{t('drawing.mediaTypeVideo')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMediaTypeDraft('stream')}
-                      className={`flex-1 min-h-[30px] md:min-h-[24px] rounded-[4px] text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                        mediaTypeDraft === 'stream'
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <Radio className="w-3 h-3" />
-                      <span>{t('drawing.mediaTypeStream')}</span>
-                    </button>
-                  </div>
+              {/* Scale Mode for Symbol & Text */}
+              {(selectedFeatureType === 'point_symbol' ||
+                selectedFeatureType === 'text_annotation') && (
+                <ScaleModeToggle
+                  value={selectedObject.horizonStyle?.scaleMode ?? 'fixed_screen'}
+                  onChange={(nextMode) =>
+                    workspaceCommands.updateDrawingFeature(selectedObject.id, {
+                      horizonStyle: {
+                        ...selectedObject.horizonStyle,
+                        scaleMode: nextMode,
+                      },
+                    })
+                  }
+                  fullWidth
+                  size="sm"
+                />
+              )}
+
+              {/* Media Attachment & Stream Linker */}
+              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                    {t('drawing.mediaAttachmentsTitle')} (
+                    {selectedObject.attachments?.length ?? 0})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => mediaInputRef.current?.click()}
+                    className="min-h-[44px] md:min-h-[26px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[10px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
+                  >
+                    <ImagePlus className="w-3 h-3" />
+                    <span>{t('drawing.pickMediaFilesBtn')}</span>
+                  </button>
+                  <input
+                    ref={mediaInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*,video/*"
+                    onChange={handleAttachLocalMediaFiles}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* 3-Way Media Kind Selector */}
+                <SegmentedControl<'photo' | 'video' | 'stream'>
+                  size="sm"
+                  fullWidth
+                  value={mediaTypeDraft}
+                  onChange={(val) => {
+                    setMediaTypeDraft(val);
+                    if (val !== 'stream') setShowStreamPresets(false);
+                  }}
+                  options={[
+                    {
+                      value: 'photo',
+                      icon: <Camera className="w-3 h-3 shrink-0" />,
+                      label: t('drawing.mediaTypePhoto'),
+                    },
+                    {
+                      value: 'video',
+                      icon: <Film className="w-3 h-3 shrink-0" />,
+                      label: t('drawing.mediaTypeVideo'),
+                    },
+                    {
+                      value: 'stream',
+                      icon: <Radio className="w-3 h-3 shrink-0" />,
+                      label: t('drawing.mediaTypeStream'),
+                    },
+                  ]}
+                />
 
                   <form onSubmit={handleAddMediaPathRef} className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
@@ -753,7 +708,7 @@ export function DrawingFloatingDock() {
                               {isStream ? (
                                 <span className="flex items-center gap-1 shrink-0">
                                   <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
-                                  <span className="px-1 py-0.2 rounded-[2px] bg-[var(--status-clear)]/20 border border-[var(--status-clear)]/40 text-[var(--status-clear)] text-[8px] font-mono font-bold leading-none">
+                                  <span className="px-1 py-0.5 rounded-[4px] bg-[var(--status-clear)]/20 border border-[var(--status-clear)]/40 text-[var(--status-clear)] text-[8px] font-mono font-bold leading-none">
                                     LIVE
                                   </span>
                                 </span>
@@ -801,35 +756,45 @@ export function DrawingFloatingDock() {
                     </div>
                   )}
                 </div>
-              </>
-            ) : (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            </>
+          ) : (
+            <div className="space-y-2">
+              {selectedObject.notesMd?.trim() && (
+                <p className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">
+                  {selectedObject.notesMd}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatusNotice
+                  tone={selectedObject.locked ? 'warning' : 'info'}
+                  icon={selectedObject.locked ? <Lock className="w-3.5 h-3.5" /> : undefined}
+                  className="flex-1 min-w-[180px]"
+                >
                   {selectedObject.locked
                     ? t('layers.objectLockedNotice')
                     : t('drawing.selectedReadonlyHint')}
-                </p>
+                </StatusNotice>
                 {canUnlockSelectedLayer && !selectedObject.locked && (
                   <button
                     type="button"
                     onClick={() =>
                       workspaceCommands.startEditLayer(selectedObject.layerId)
                     }
-                    className="min-h-[38px] md:min-h-[28px] px-2.5 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="min-h-[44px] md:min-h-[28px] px-2.5 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1 shrink-0 cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>{t('layers.editLayerBtn')}</span>
                   </button>
                 )}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </MapInspectorCard>
       )}
 
       {/* Mode B: Horizontal Symbol Tool Dock */}
       {!showInspector && showSymbolBar && resolvedPack && (
-        <div className="p-2.5 space-y-2">
+        <div className="p-2.5 space-y-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95 backdrop-blur-md shadow-[var(--shadow-popover)]">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             {/* Pack selector chips */}
             <div className="flex items-center gap-1 overflow-x-auto max-w-full">
@@ -840,7 +805,7 @@ export function DrawingFloatingDock() {
                     key={pack.id}
                     type="button"
                     onClick={() => setActiveSymbolPackId(pack.id)}
-                    className={`min-h-[30px] md:min-h-[24px] px-2 rounded-[6px] border text-[10px] font-mono whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[36px] md:min-h-[24px] px-2 rounded-[6px] border text-[10px] font-mono whitespace-nowrap cursor-pointer ${
                       isActivePack
                         ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                         : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -853,44 +818,19 @@ export function DrawingFloatingDock() {
             </div>
 
             {/* Color & Scale */}
-            <div className="flex items-center gap-1.5">
-              {DRAWING_COLOR_SWATCHES.map((sw) => (
-                <button
-                  key={sw.id}
-                  type="button"
-                  onClick={() => updateDraftStyle({ color: sw.hex })}
-                  aria-label={sw.id}
-                  className={`w-6 h-6 md:w-4 md:h-4 rounded-[4px] border cursor-pointer transition-transform ${
-                    draftStyle.color.toLowerCase() === sw.hex.toLowerCase()
-                      ? 'border-[var(--border-strong)] scale-110'
-                      : 'border-[var(--border-subtle)]'
-                  }`}
-                  style={{ backgroundColor: sw.hex }}
-                />
-              ))}
-              <button
-                type="button"
-                onClick={() =>
-                  updateDraftStyle({
-                    symbolScaleMode:
-                      draftStyle.symbolScaleMode === 'fixed_screen'
-                        ? 'map_scaled'
-                        : 'fixed_screen',
-                  })
-                }
-                className="min-h-[30px] md:min-h-[24px] px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[10px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
-              >
-                {draftStyle.symbolScaleMode === 'fixed_screen' ? (
-                  <Minimize2 className="w-3 h-3" />
-                ) : (
-                  <Maximize2 className="w-3 h-3" />
-                )}
-                <span>
-                  {draftStyle.symbolScaleMode === 'fixed_screen'
-                    ? t('drawing.scaleScreenShort')
-                    : t('drawing.scaleMapShort')}
-                </span>
-              </button>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <ColorSwatchPicker
+                size="sm"
+                value={draftStyle.color}
+                onChange={(hex) => updateDraftStyle({ color: hex })}
+                ariaLabel={t('drawing.colorLabel')}
+              />
+              <ScaleModeToggle
+                value={draftStyle.symbolScaleMode}
+                onChange={(mode) => updateDraftStyle({ symbolScaleMode: mode })}
+                compactLabels
+                size="sm"
+              />
             </div>
           </div>
 
@@ -926,84 +866,50 @@ export function DrawingFloatingDock() {
 
       {/* Mode C & D: Line or Shape Tool Style Dock */}
       {!showInspector && (showLineStyleBar || showShapeStyleBar) && (
-        <div className="p-2.5 space-y-2">
+        <div className="p-2.5 space-y-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95 backdrop-blur-md shadow-[var(--shadow-popover)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {DRAWING_COLOR_SWATCHES.map((sw) => (
-                <button
-                  key={sw.id}
-                  type="button"
-                  onClick={() => updateDraftStyle({ color: sw.hex })}
-                  aria-label={sw.id}
-                  className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border cursor-pointer transition-transform ${
-                    draftStyle.color.toLowerCase() === sw.hex.toLowerCase()
-                      ? 'border-[var(--border-strong)] scale-110'
-                      : 'border-[var(--border-subtle)]'
-                  }`}
-                  style={{ backgroundColor: sw.hex }}
-                />
-              ))}
-            </div>
+            <ColorSwatchPicker
+              size="sm"
+              value={draftStyle.color}
+              onChange={(hex) => updateDraftStyle({ color: hex })}
+              ariaLabel={t('drawing.colorLabel')}
+            />
 
-            <div className="flex items-center gap-1">
-              {[1.5, 2.5, 4, 6].map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => updateDraftStyle({ strokeWidth: w })}
-                  className={`min-w-[38px] min-h-[34px] md:min-w-[30px] md:min-h-[26px] px-1.5 rounded-[6px] border text-[10px] font-mono tabular-nums cursor-pointer ${
-                    draftStyle.strokeWidth === w
-                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                      : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {w}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              value={String(draftStyle.strokeWidth)}
+              onChange={(val) => updateDraftStyle({ strokeWidth: Number(val) })}
+              ariaLabel={t('drawing.strokeWidthLabel')}
+              options={[1.5, 2.5, 4, 6].map((w) => ({
+                value: String(w),
+                label: String(w),
+              }))}
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => updateDraftStyle({ roughness: 1 })}
-                className={`min-h-[34px] md:min-h-[26px] px-2 rounded-[6px] border text-[10px] font-mono cursor-pointer ${
-                  draftStyle.roughness > 0
-                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                    : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                }`}
-              >
-                {t('drawing.sketchExcalidraw')}
-              </button>
-              <button
-                type="button"
-                onClick={() => updateDraftStyle({ roughness: 0 })}
-                className={`min-h-[34px] md:min-h-[26px] px-2 rounded-[6px] border text-[10px] font-mono cursor-pointer ${
-                  draftStyle.roughness === 0
-                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                    : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                }`}
-              >
-                {t('drawing.sketchTechnical')}
-              </button>
-            </div>
+            <SegmentedControl<'sketch' | 'technical'>
+              size="sm"
+              value={draftStyle.roughness > 0 ? 'sketch' : 'technical'}
+              onChange={(val) =>
+                updateDraftStyle({ roughness: val === 'sketch' ? 1 : 0 })
+              }
+              options={[
+                { value: 'sketch', label: t('drawing.sketchExcalidraw') },
+                { value: 'technical', label: t('drawing.sketchTechnical') },
+              ]}
+            />
 
-            <div className="flex items-center gap-1">
-              {(['solid', 'dashed', 'dotted'] as const).map((dash) => (
-                <button
-                  key={dash}
-                  type="button"
-                  onClick={() => updateDraftStyle({ lineDash: dash })}
-                  className={`min-h-[34px] md:min-h-[26px] px-2 rounded-[6px] border text-[10px] font-mono cursor-pointer ${
-                    draftStyle.lineDash === dash
-                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                      : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {t(`drawing.dash_${dash}`)}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <SegmentedControl<'solid' | 'dashed' | 'dotted'>
+                size="sm"
+                value={draftStyle.lineDash}
+                onChange={(dash) => updateDraftStyle({ lineDash: dash })}
+                options={(['solid', 'dashed', 'dotted'] as const).map((dash) => ({
+                  value: dash,
+                  label: t(`drawing.dash_${dash}`),
+                }))}
+              />
 
               {showShapeStyleBar && activeTool !== 'media_frame' && (
                 <button
@@ -1012,7 +918,7 @@ export function DrawingFloatingDock() {
                   onClick={() =>
                     updateDraftStyle({ fillEnabled: !draftStyle.fillEnabled })
                   }
-                  className={`min-h-[34px] md:min-h-[26px] px-2.5 rounded-[6px] border text-[10px] font-mono cursor-pointer transition-colors ${
+                  className={`min-h-[44px] md:min-h-[28px] px-2.5 rounded-[6px] border text-[10px] font-mono cursor-pointer transition-colors ${
                     draftStyle.fillEnabled
                       ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                       : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)]'

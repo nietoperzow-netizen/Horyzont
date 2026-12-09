@@ -133,9 +133,7 @@ export function MediaFrameCarousel({
       onPointerDown={(e) => {
         if (!interactive || e.button === 2) return;
         const isLocked = Boolean(frame.obj.locked);
-        if (!isLocked) {
-          e.stopPropagation();
-        }
+        e.stopPropagation();
 
         // Desktop mouse during active edit mode translates frame on map (unless locked)
         if (isEditingLayer && !isLocked && e.pointerType !== 'touch') {
@@ -144,13 +142,9 @@ export function MediaFrameCarousel({
         }
 
         if (attachments.length <= 1) {
-          if (!isLocked) {
-            onSelectObject(frame.obj);
-          }
+          onSelectObject(frame.obj);
           return;
         }
-
-        e.stopPropagation();
 
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -206,7 +200,7 @@ export function MediaFrameCarousel({
           } else {
             goPrev();
           }
-        } else if (!s.moved && !frame.obj.locked && isEditingLayer) {
+        } else if (!s.moved) {
           onSelectObject(frame.obj);
         }
       }}
@@ -330,7 +324,7 @@ export function MediaFrameCarousel({
           {isStreamOrLive ? (
             <span className="flex items-center gap-1 shrink-0">
               <Radio className="w-3 h-3 text-[var(--status-clear)] shrink-0 animate-pulse" />
-              <span className="px-1 py-0.2 rounded-[2px] bg-[var(--status-clear)]/20 border border-[var(--status-clear)]/40 text-[var(--status-clear)] text-[8px] font-mono font-bold tracking-wider uppercase leading-none">
+              <span className="px-1 py-0.5 rounded-[4px] bg-[var(--status-clear)]/20 border border-[var(--status-clear)]/40 text-[var(--status-clear)] text-[8px] font-mono font-bold tracking-wider uppercase leading-none">
                 {t('drawing.mediaLiveBadge')}
               </span>
             </span>

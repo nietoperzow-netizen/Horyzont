@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { MessageSquare, Send, Radio, Shield, MapPin, X } from 'lucide-react';
+import { MapPin, Send } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useChatStore } from './chatStore';
 import { useAppStore } from '@/lib/store/appStore';
 import { PanelFrame } from '@/components/panels/PanelFrame';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 
 export function ChatPanel() {
   const { t } = useI18n();
@@ -36,30 +37,24 @@ export function ChatPanel() {
   return (
     <PanelFrame
       panelId="chat"
-      title={t('chat.title') || 'Komunikator Sztabowy (Chat)'}
+      title={t('chat.title')}
       scrollable={false}
       bodyClassName="flex-1 min-h-0 flex flex-col"
     >
       {/* Channel selector header */}
-      <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center gap-1.5">
-        {(['tactical', 'hq_direct', 'broadcast'] as const).map((ch) => {
-          const active = activeChannel === ch;
-          const label = ch === 'tactical' ? 'Taktyczny' : ch === 'hq_direct' ? 'Sztab HQ' : 'Ogólny';
-          return (
-            <button
-              key={ch}
-              type="button"
-              onClick={() => setActiveChannel(ch)}
-              className={`px-2.5 py-1 rounded-[6px] border text-[11px] font-mono transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-hover)]'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
+      <div className="shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]">
+        <SegmentedControl
+          fullWidth
+          size="sm"
+          ariaLabel={t('chat.title')}
+          value={activeChannel}
+          onChange={setActiveChannel}
+          options={[
+            { value: 'tactical', label: <span className="font-mono">{t('chat.channelTactical')}</span> },
+            { value: 'hq_direct', label: <span className="font-mono">{t('chat.channelHq')}</span> },
+            { value: 'broadcast', label: <span className="font-mono">{t('chat.channelGeneral')}</span> },
+          ]}
+        />
       </div>
 
       {/* Message history */}
@@ -99,27 +94,31 @@ export function ChatPanel() {
           <button
             type="button"
             onClick={() => setAttachCoords(!attachCoords)}
-            className={`min-h-[36px] px-2.5 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`min-h-[44px] md:min-h-[36px] px-2.5 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 cursor-pointer transition-colors ${
               attachCoords
                 ? 'bg-[var(--status-clear)]/15 border-[var(--status-clear)] text-[var(--status-clear)]'
                 : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
-            title="Dołącz aktualne współrzędne mapy"
+            title={t('chat.attachMapCoords')}
+            aria-label={t('chat.attachMapCoords')}
+            aria-pressed={attachCoords}
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>GPS</span>
+            <span>{t('chat.gpsShort')}</span>
           </button>
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Napisz meldunek na czacie..."
-            className="flex-1 min-h-[36px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-3 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            placeholder={t('chat.inputPlaceholder')}
+            aria-label={t('chat.inputPlaceholder')}
+            className="flex-1 min-h-[44px] md:min-h-[36px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-3 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
           />
           <button
             type="submit"
             disabled={!inputText.trim()}
-            className="min-h-[36px] px-3 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-medium flex items-center justify-center cursor-pointer shrink-0"
+            aria-label={t('chat.inputPlaceholder')}
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[36px] px-3 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-medium flex items-center justify-center cursor-pointer shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
           </button>

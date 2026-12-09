@@ -10,6 +10,7 @@ interface SyncStatusBadgeProps {
   networkMode: 'online_hub' | 'offgrid';
   workspaceMode: WorkspaceMode;
   onOpenSyncModal: () => void;
+  inline?: boolean;
 }
 
 export function SyncStatusBadge({
@@ -17,6 +18,7 @@ export function SyncStatusBadge({
   networkMode,
   workspaceMode,
   onOpenSyncModal,
+  inline = false,
 }: SyncStatusBadgeProps) {
   const { t } = useI18n();
 
@@ -40,21 +42,29 @@ export function SyncStatusBadge({
     if (networkMode === 'offgrid') return t('header.offgridMode');
     switch (syncConfig.backend) {
       case 'google_drive':
-        return syncConfig.googleDriveConnected ? 'Google Drive' : 'Google Drive';
+        return syncConfig.googleDriveConnected
+          ? t('sync.badgeDriveConnected')
+          : t('sync.badgeDriveDisconnected');
       case 'nas_ip':
-        return 'NAS / IP';
+        return t('sync.badgeNas');
       case 'local_offline':
       default:
-        return 'Offline';
+        return t('sync.badgeOffline');
     }
   };
 
   return (
-    <div className="absolute top-3 left-3 z-20 pointer-events-auto">
+    <div
+      className={
+        inline
+          ? 'pointer-events-auto'
+          : 'absolute top-3 left-3 z-20 pointer-events-auto'
+      }
+    >
       <button
         type="button"
         onClick={onOpenSyncModal}
-        className="flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] bg-[var(--surface-elevated)]/90 backdrop-blur-md border border-[var(--border-strong)] shadow-[var(--shadow-popover)] text-xs font-mono text-[var(--text-primary)] hover:border-[var(--border-hover)] transition-colors cursor-pointer"
+        className="min-h-[44px] md:min-h-[32px] flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] bg-[var(--surface-elevated)]/90 backdrop-blur-md border border-[var(--border-strong)] shadow-[var(--shadow-popover)] text-xs font-mono text-[var(--text-primary)] hover:border-[var(--border-hover)] transition-colors cursor-pointer"
         title={t('sync.badgeTitle')}
       >
         {getBackendIcon()}

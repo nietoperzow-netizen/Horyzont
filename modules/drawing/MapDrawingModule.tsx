@@ -44,6 +44,11 @@ import type {
   MapContextMenuSection,
   MapContextMenuTarget,
 } from '@/lib/map/contextMenuTypes';
+import {
+  canEditOrDragMapObject,
+  MAP_INTERACTION_RULES,
+  useEscapeAction,
+} from '@/lib/map/mapInteractions';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   findSymbolById,
@@ -373,8 +378,16 @@ export function MapDrawingModule({
         }
         const state = useAppStore.getState();
         if (state.selectedObjectId) {
-          e.preventDefault();
-          state.workspaceCommands.deleteFeature(state.selectedObjectId);
+          const selObj = state.objects.find((o) => o.id === state.selectedObjectId);
+          if (
+            canEditOrDragMapObject({
+              obj: selObj,
+              editingLayerId: state.editingLayerId,
+            })
+          ) {
+            e.preventDefault();
+            state.workspaceCommands.deleteFeature(state.selectedObjectId);
+          }
         }
       }
     };
@@ -528,6 +541,28 @@ export function MapDrawingModule({
   const [polygonDraftPts, setPolygonDraftPts] = useState<Array<[number, number]>>(
     []
   );
+  const polygonSessionActiveRef = useRef(false);
+
+  useEscapeAction(
+    'drawing-polygon-draft',
+    activeTool === 'polygon' && polygonDraftPts.length > 0,
+    MAP_INTERACTION_RULES.escapePriority.drawingPopoverOrDraft,
+    () => {
+      polygonSessionActiveRef.current = false;
+      setPolygonDraftPts([]);
+    }
+  );
+
+  useEscapeAction(
+    'drawing-active-tool',
+    activeTool !== 'select',
+    MAP_INTERACTION_RULES.escapePriority.activeDrawingTool,
+    () => {
+      setTextAnchorTarget(null);
+      setSymbolPickerTarget(null);
+      requestDrawingTool('select');
+    }
+  );
   const [dragTranslatePreview, setDragTranslatePreview] = useState<{
     id: string;
     dLat: number;
@@ -633,8 +668,6 @@ export function MapDrawingModule({
     dragTranslatePreview,
     geometryPreview,
   ]);
-
-  const polygonSessionActiveRef = useRef(false);
 
   // Track polygon tool activation in ref without calling setState synchronously inside effect
   useEffect(() => {
@@ -1236,8 +1269,7 @@ export function MapDrawingModule({
       );
       if (
         !hit ||
-        hit.locked ||
-        hit.layerId !== editingLayerId ||
+        !canEditOrDragMapObject({ obj: hit, editingLayerId }) ||
         (hit.horizonFeatureType !== 'vector_drawing' &&
           hit.horizonFeatureType !== 'media_frame')
       ) {
@@ -2322,14 +2354,12 @@ export function MapDrawingModule({
                     if (
                       ev.button !== 0 ||
                       suppressInteractions ||
-                      activeTool !== 'select' ||
-                      isLockedObj ||
-                      !isEditable
+                      activeTool !== 'select'
                     )
                       return;
                     ev.stopPropagation();
                     workspaceCommands.focusObject(obj);
-                    if (!isEditable || !map) return;
+                    if (!canEditOrDragMapObject({ obj, editingLayerId }) || !map) return;
                     const rect = containerRef.current?.getBoundingClientRect();
                     if (!rect) return;
                     const lngLat = map.unproject([
@@ -2378,11 +2408,10 @@ export function MapDrawingModule({
                     window.addEventListener('pointerup', onWinUp);
                   }}
                   className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center ${
-                    activeTool === 'select' &&
-                    !suppressInteractions &&
-                    !isLockedObj &&
-                    isEditable
-                      ? 'pointer-events-auto cursor-grab'
+                    activeTool === 'select' && !suppressInteractions
+                      ? isEditable
+                        ? 'pointer-events-auto cursor-grab'
+                        : 'pointer-events-auto cursor-pointer'
                       : 'pointer-events-none'
                   }`}
                 >
@@ -2455,14 +2484,12 @@ export function MapDrawingModule({
                     if (
                       ev.button !== 0 ||
                       suppressInteractions ||
-                      activeTool !== 'select' ||
-                      isLockedObj ||
-                      !isEditable
+                      activeTool !== 'select'
                     )
                       return;
                     ev.stopPropagation();
                     workspaceCommands.focusObject(obj);
-                    if (!isEditable || !map) return;
+                    if (!canEditOrDragMapObject({ obj, editingLayerId }) || !map) return;
                     const rect = containerRef.current?.getBoundingClientRect();
                     if (!rect) return;
                     const lngLat = map.unproject([
@@ -2515,11 +2542,10 @@ export function MapDrawingModule({
                       ? 'bg-[var(--surface-elevated)]/85 border border-[var(--border-subtle)] shadow-xs'
                       : ''
                   } ${isSelected ? 'ring-2 ring-[var(--accent-cyan)]' : ''} ${
-                    activeTool === 'select' &&
-                    !suppressInteractions &&
-                    !isLockedObj &&
-                    isEditable
-                      ? 'pointer-events-auto cursor-grab'
+                    activeTool === 'select' && !suppressInteractions
+                      ? isEditable
+                        ? 'pointer-events-auto cursor-grab'
+                        : 'pointer-events-auto cursor-pointer'
                       : 'pointer-events-none'
                   }`}
                 >

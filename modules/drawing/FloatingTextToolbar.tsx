@@ -1,11 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Maximize2, Minimize2, Sparkles, X } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { DRAWING_COLOR_SWATCHES } from '@/lib/drawing/drawingTypes';
+import { MAP_INTERACTION_RULES, useEscapeAction } from '@/lib/map/mapInteractions';
 import { useAppStore } from '@/lib/store/appStore';
 import type { HorizonScaleMode, TextSizePreset } from '@/lib/types/domain';
+import { ColorSwatchPicker } from '@/ui/ColorSwatchPicker';
+import { IconCloseButton } from '@/ui/IconCloseButton';
+import { ScaleModeToggle } from '@/ui/ScaleModeToggle';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import { useDrawingStore, type TextAnchorTarget } from './useDrawingStore';
 
 interface TextAnnotationPayload {
@@ -48,18 +52,16 @@ function FloatingTextToolbarInner({
     return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+  useEscapeAction(
+    'floating-text-toolbar',
+    true,
+    MAP_INTERACTION_RULES.escapePriority.drawingPopoverOrDraft,
+    onCancel,
+    { allowInInput: true }
+  );
 
-  const barWidth = Math.min(440, Math.max(280, anchor.containerWidth - 24));
-  const estimatedHeight = 108;
+  const barWidth = Math.min(460, Math.max(280, anchor.containerWidth - 24));
+  const estimatedHeight = 112;
   const isNarrow = anchor.containerWidth < 640;
 
   const clampedLeft = Math.max(
@@ -124,63 +126,40 @@ function FloatingTextToolbarInner({
             <Check className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">{t('drawing.confirmBtn')}</span>
           </button>
-          <button
-            type="button"
+          <IconCloseButton
             onClick={onCancel}
-            title={t('drawing.cancelBtn')}
-            aria-label={t('drawing.cancelBtn')}
-            className="min-w-[44px] min-h-[44px] md:min-w-[34px] md:min-h-[34px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            label={t('drawing.cancelBtn')}
+            size="md"
+          />
         </div>
 
         {/* Row 2: Compact Horizontal Formatting Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 border-t border-[var(--border-subtle)]">
-          {/* Size S / M / L */}
-          <div className="flex items-center gap-0.5 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] p-0.5">
-            {(['sm', 'md', 'lg'] as TextSizePreset[]).map((sz) => (
-              <button
-                key={sz}
-                type="button"
-                onClick={() => setTextSize(sz)}
-                className={`min-w-[36px] min-h-[36px] md:min-w-[26px] md:min-h-[26px] rounded-[4px] text-[10px] font-mono uppercase transition-colors cursor-pointer ${
-                  textSize === sz
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+          <SegmentedControl<TextSizePreset>
+            value={textSize}
+            onChange={setTextSize}
+            size="sm"
+            options={[
+              { value: 'sm', label: 'S' },
+              { value: 'md', label: 'M' },
+              { value: 'lg', label: 'L' },
+            ]}
+          />
 
-          {/* Color Swatches */}
-          <div className="flex items-center gap-1">
-            {DRAWING_COLOR_SWATCHES.map((swatch) => (
-              <button
-                key={swatch.id}
-                type="button"
-                onClick={() => setColor(swatch.hex)}
-                aria-label={swatch.id}
-                className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border flex items-center justify-center cursor-pointer transition-transform ${
-                  color.toLowerCase() === swatch.hex.toLowerCase()
-                    ? 'border-[var(--border-strong)] scale-110'
-                    : 'border-[var(--border-subtle)]'
-                }`}
-                style={{ backgroundColor: swatch.hex }}
-              />
-            ))}
-          </div>
+          <ColorSwatchPicker
+            value={color}
+            onChange={setColor}
+            ariaLabel={t('drawing.colorLabel')}
+            size="sm"
+          />
 
-          {/* Halo + Scale Mode */}
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setTextHalo((prev) => !prev)}
               aria-pressed={textHalo}
               title={t('drawing.textHaloLabel')}
-              className={`min-h-[36px] md:min-h-[26px] px-2 rounded-[4px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer ${
+              className={`min-h-[44px] md:min-h-[28px] px-2 rounded-[6px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer ${
                 textHalo
                   ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                   : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)]'
@@ -190,31 +169,12 @@ function FloatingTextToolbarInner({
               <span>{t('drawing.textHaloShort')}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                setScaleMode((prev) =>
-                  prev === 'fixed_screen' ? 'map_scaled' : 'fixed_screen'
-                )
-              }
-              title={
-                scaleMode === 'fixed_screen'
-                  ? t('drawing.scaleFixedScreen')
-                  : t('drawing.scaleMapZoom')
-              }
-              className="min-h-[36px] md:min-h-[26px] px-2 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[10px] font-mono text-[var(--text-primary)] flex items-center gap-1 cursor-pointer"
-            >
-              {scaleMode === 'fixed_screen' ? (
-                <Minimize2 className="w-3 h-3" />
-              ) : (
-                <Maximize2 className="w-3 h-3" />
-              )}
-              <span>
-                {scaleMode === 'fixed_screen'
-                  ? t('drawing.scaleScreenShort')
-                  : t('drawing.scaleMapShort')}
-              </span>
-            </button>
+            <ScaleModeToggle
+              value={scaleMode}
+              onChange={setScaleMode}
+              compactLabels
+              size="sm"
+            />
           </div>
         </div>
       </form>

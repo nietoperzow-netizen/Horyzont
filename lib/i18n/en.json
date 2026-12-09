@@ -86,7 +86,8 @@
     "zoomOut": "Zoom out",
     "legendVisible": "Visible area",
     "legendLosClear": "LoS clear",
-    "legendLosBlocked": "LoS blocked"
+    "legendLosBlocked": "LoS blocked",
+    "elevationUnit": "m ASL"
   },
   "visibility": {
     "sectionTitle": "Viewshed & Line-of-Sight Analysis",
@@ -352,7 +353,10 @@
     "importJsonError": "Invalid JSON bundle format.",
     "resetScenarioBtn": "Reset sample scenario",
     "resetBrowserStateBtn": "Clear state & browser memory",
-    "resetBrowserStateSuccess": "Browser memory cleared. Restarting now."
+    "resetBrowserStateSuccess": "Browser memory cleared. Restarting now.",
+    "hqDefaultTeamName": "Team",
+    "hqTeamFolderLabel": "Layers",
+    "hqTeamMediaLabel": "Media"
   },
   "status": {
     "synced_hub": "Synced with Hub",
@@ -405,7 +409,13 @@
     "interval10m": "10 min",
     "autoSyncLayerDone": "Layer synchronized to Google Drive",
     "pullSyncResult": "Pulled operation updates",
-    "offlineError": "Network unavailable (Offgrid mode) — changes saved locally."
+    "offlineError": "Network unavailable (Offgrid mode) — changes saved locally.",
+    "backendNasDesc": "Local hub (Raspberry Pi / LAN) over HTTP request or REST endpoint.",
+    "backendLocalDesc": "Data persisted solely in browser storage, disk folder, or exported to ZIP/JSON.",
+    "badgeDriveConnected": "Google Drive",
+    "badgeDriveDisconnected": "Drive (disconnected)",
+    "badgeNas": "Local NAS",
+    "badgeOffline": "Local only"
   },
   "modes": {
     "modalTitle": "Workspace Mode & Operation",
@@ -446,7 +456,12 @@
     "joinDownloading": "Downloading operation files...",
     "joinSuccess": "Operation downloaded",
     "joinLocalDiskBtn": "Open from local disk / pendrive",
-    "joinOrLocalDiskHint": "Alternatively: select mission folder on pendrive or local disk"
+    "joinOrLocalDiskHint": "Alternatively: select mission folder on pendrive or local disk",
+    "newOperationDefaultName": "New operation",
+    "localOperationDefaultName": "Local operation",
+    "localDiskManifestMissing": "Selected folder does not contain a valid operation.json file.",
+    "hqOpNamePlaceholder": "e.g. Operation Carpathians 2026",
+    "hqOpIdPlaceholder": "e.g. operation-carpathians-2026"
   },
   "overlays": {
     "triggerTitle": "Weather Map Layers",
@@ -530,7 +545,9 @@
     "windApplyOptionsBtn": "Apply settings",
     "regionalBufferTitle": "Regional Buffer",
     "regionalBufferDesc": "Fetches a coherent synoptic background for the chosen radius. The drawn area acts as a precise tactical clipping mask.",
-    "clipToRoiLabel": "Tactical mask (clip to drawn area)"
+    "clipToRoiLabel": "Tactical mask (clip to drawn area)",
+    "stateOn": "ON",
+    "stateOff": "OFF"
   },
   "contextMenu": {
     "ariaLabel": "Map context menu",
@@ -747,7 +764,18 @@
     "removeFavoriteBtn": "Remove favorite",
     "favoritedShort": "Favorited",
     "editBtn": "Edit",
-    "deleteBtn": "Delete"
+    "deleteBtn": "Delete",
+    "latLabel": "Lat",
+    "lonLabel": "Lon"
+  },
+  "chat": {
+    "title": "Tactical Chat",
+    "channelTactical": "#tactical",
+    "channelHq": "#hq-direct",
+    "channelGeneral": "#broadcast",
+    "attachMapCoords": "Attach map center coordinates",
+    "gpsShort": "GPS",
+    "inputPlaceholder": "Type message or report..."
   }
 }
 

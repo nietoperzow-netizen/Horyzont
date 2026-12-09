@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.29.6';
+export const APP_VERSION = '0.30.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.30.1',
+    date: '2026-12-09',
+    summaryPl:
+      'Naprawiono błędy reguł React Hooks / React Compiler (aktualizacja referencji w useEffect w mapInteractions.ts, kolejność deklaracji polygonSessionActiveRef przed useEscapeAction w MapDrawingModule.tsx oraz detekcja montowania po stronie klienta przez useSyncExternalStore w ModalDialog.tsx), przywracając poprawne budowanie produkcyjne i start serwera.',
+    summaryEn:
+      'Fixed React Hooks / React Compiler lint errors (moved handlerRef assignment into useEffect in mapInteractions.ts, declared polygonSessionActiveRef before useEscapeAction in MapDrawingModule.tsx, and replaced effect setState with useSyncExternalStore in ModalDialog.tsx), restoring clean builds and dev server startup.',
+  },
+  {
+    version: '0.30.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Wdrożono centralny rejestr reguł interakcji mapowych (lib/map/mapInteractions.ts): priorytetową obsługę klawisza Escape, regułę odznaczania kliknięciem w pustą mapę z ochroną aktywnej sesji edycji, podgląd obiektów na zablokowanych warstwach bez otwierania paska rysowania oraz pionowy stos kart trackerów GPS (Ctrl+LPM dla wielu trackerów jednocześnie z zachowaniem pełnej telemetrii). Ujednolicono okna modalne (ModalDialog), pływające i boczne panele (PanelFrame), karty informacyjne mapy (MapInspectorCard) oraz mikro-kontrolki UI, usunięto kolizję wskaźnika synchronizacji z przyciskami mapy, poprawiono cele dotykowe (>=44 px na urządzeniach mobilnych) i zsynchronizowano słowniki i18n PL/EN.',
+    summaryEn:
+      'Implemented centralized map interaction rules (lib/map/mapInteractions.ts): prioritized Escape handler stack, empty-map left-click deselection preserving active draft layer edits, read-only inspection of locked/non-edited layer features without opening the drawing bar, and multi-tracker GPS vertical card stack (Ctrl+Click toggles multiple tracker cards independently while keeping full telemetry). Unified modals (ModalDialog), floating/docked panels (PanelFrame), map inspector cards (MapInspectorCard), and UI micro-controls; resolved sync badge layout overlap, upgraded mobile touch targets (>=44px), fixed missing CSS tokens/i18n strings, and synchronized PL/EN translation dictionaries.',
+  },
   {
     version: '0.29.6',
     date: '2026-12-08',

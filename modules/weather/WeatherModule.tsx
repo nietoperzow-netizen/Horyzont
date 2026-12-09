@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { MAP_INTERACTION_RULES, useEscapeAction } from '@/lib/map/mapInteractions';
 import type {
   MapContextMenuSection,
   MapContextMenuTarget,
@@ -59,7 +60,10 @@ import type {
   WeatherPointSample,
   WindRenderOptions,
 } from '@/lib/overlays/types';
+import { PanelFrame } from '@/components/panels/PanelFrame';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
+import { ModalDialog } from '@/ui/ModalDialog';
+import { StatusNotice } from '@/ui/StatusNotice';
 import {
   buildScalarFieldCanvas,
   createWindParticles,
@@ -277,33 +281,37 @@ export function WeatherModule({
     clipToRoi,
   ]);
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (renamingAreaId) {
-          setRenamingAreaId(null);
-        } else if (drawMode !== 'idle') {
-          setDrawMode('idle');
-          setPreviewBounds(null);
-          setDrawingEndScreenPos(null);
-          firstCornerRef.current = null;
-        } else if (editingAreaId) {
-          if (originalBoundsBeforeEditRef.current) {
-            const orig = originalBoundsBeforeEditRef.current;
-            setAreas((prev) =>
-              prev.map((a) => (a.id === editingAreaId ? { ...a, bounds: orig } : a))
-            );
-          }
-          originalBoundsBeforeEditRef.current = null;
-          setEditingAreaId(null);
-        } else if (paletteOpen) {
-          setPaletteOpen(false);
-        }
+  useEscapeAction(
+    'weather-transient-mode',
+    drawMode !== 'idle' || editingAreaId !== null,
+    MAP_INTERACTION_RULES.escapePriority.transientMapMode,
+    () => {
+      if (drawMode !== 'idle') {
+        setDrawMode('idle');
+        setPreviewBounds(null);
+        setDrawingEndScreenPos(null);
+        firstCornerRef.current = null;
+        return;
       }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [drawMode, editingAreaId, paletteOpen, renamingAreaId]);
+      if (editingAreaId) {
+        if (originalBoundsBeforeEditRef.current) {
+          const orig = originalBoundsBeforeEditRef.current;
+          setAreas((prev) =>
+            prev.map((a) => (a.id === editingAreaId ? { ...a, bounds: orig } : a))
+          );
+        }
+        originalBoundsBeforeEditRef.current = null;
+        setEditingAreaId(null);
+      }
+    }
+  );
+
+  useEscapeAction(
+    'weather-palette-floating',
+    paletteOpen,
+    MAP_INTERACTION_RULES.escapePriority.gpsTrackerCards - 1,
+    () => setPaletteOpen(false)
+  );
 
   const activeArea = useMemo(() => {
     return areas.find((a) => a.id === activeAreaId) ?? areas[0] ?? null;
@@ -1191,7 +1199,7 @@ export function WeatherModule({
             <button
               type="button"
               onClick={handleCancelPreview}
-              className="min-h-[32px] px-2 py-0.5 rounded-[4px] bg-[var(--surface-primary)]/15 hover:bg-[var(--surface-primary)]/25 text-[11px] font-mono shrink-0 cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] px-2.5 py-0.5 rounded-[4px] bg-[var(--surface-primary)]/15 hover:bg-[var(--surface-primary)]/25 text-[11px] font-mono shrink-0 cursor-pointer"
             >
               {t('overlays.cancelDrawBtn')}
             </button>
@@ -1257,7 +1265,7 @@ export function WeatherModule({
             }}
             placeholder={t('overlays.renameArea')}
             aria-label={t('overlays.renameArea')}
-            className="bg-[var(--canvas-bg)] border border-[var(--border-subtle)] focus:border-[var(--accent-cyan)] rounded-[4px] px-2 py-1 text-xs text-[var(--text-primary)] font-mono max-w-[150px]"
+            className="min-h-[44px] md:min-h-[32px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] focus:border-[var(--accent-cyan)] rounded-[4px] px-2 py-1 text-xs text-[var(--text-primary)] font-mono max-w-[150px]"
           />
           <button
             type="button"
@@ -1267,7 +1275,7 @@ export function WeatherModule({
             onPointerCancel={handleAreaMovePointerUp}
             title={t('overlays.moveAreaAria')}
             aria-label={t('overlays.moveAreaAria')}
-            className="min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-[11px] flex items-center gap-1 cursor-move touch-none"
+            className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-[11px] flex items-center gap-1 cursor-move touch-none"
           >
             <Move className="w-3.5 h-3.5" />
             <span>{t('overlays.moveAreaAria')}</span>
@@ -1276,7 +1284,7 @@ export function WeatherModule({
             <button
               type="button"
               onClick={handleConfirmModifyArea}
-              className="min-h-[32px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{t('overlays.confirmModifyBtn')}</span>
@@ -1284,7 +1292,7 @@ export function WeatherModule({
             <button
               type="button"
               onClick={handleCancelModifyArea}
-              className="min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-[11px] flex items-center gap-1 cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-[11px] flex items-center gap-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               <span>{t('overlays.cancelModifyBtn')}</span>
@@ -1357,309 +1365,238 @@ export function WeatherModule({
           );
         })}
 
-      {renamingAreaId && (
-        <div className="absolute inset-0 z-40 pointer-events-auto bg-[var(--canvas-bg)]/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveRename}
-            className="w-full max-w-[320px] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-3.5 space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="font-[family-name:var(--font-display)] text-sm font-medium text-[var(--text-primary)]">
-                {t('overlays.renameArea')}
-              </h4>
-              <button
-                type="button"
-                onClick={() => setRenamingAreaId(null)}
-                aria-label={t('app.closeLabel')}
-                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <input
-              type="text"
-              autoFocus
-              value={renameDraft}
-              onChange={(e) => setRenameDraft(e.target.value)}
-              placeholder={t('overlays.renamePrompt')}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRenamingAreaId(null)}
-                className="min-h-[36px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                {t('overlays.cancelDrawBtn')}
-              </button>
-              <button
-                type="submit"
-                className="min-h-[36px] px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-xs font-medium cursor-pointer"
-              >
-                {t('overlays.renameSaveBtn')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <ModalDialog
+        open={Boolean(renamingAreaId)}
+        onClose={() => setRenamingAreaId(null)}
+        maxWidthClass="max-w-[340px]"
+        title={t('overlays.renameArea')}
+        closeLabel={t('app.closeLabel')}
+        bodyClassName="p-4 space-y-3"
+        footer={
+          <div className="w-full flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRenamingAreaId(null)}
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              {t('overlays.cancelDrawBtn')}
+            </button>
+            <button
+              type="submit"
+              form="weather-rename-area-form"
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-xs font-medium cursor-pointer"
+            >
+              {t('overlays.renameSaveBtn')}
+            </button>
+          </div>
+        }
+      >
+        <form id="weather-rename-area-form" onSubmit={handleSaveRename}>
+          <input
+            type="text"
+            autoFocus
+            value={renameDraft}
+            onChange={(e) => setRenameDraft(e.target.value)}
+            placeholder={t('overlays.renamePrompt')}
+            className="w-full min-h-[44px] md:min-h-[36px] px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+          />
+        </form>
+      </ModalDialog>
 
       {paletteOpen && (
-        <div
-          role="dialog"
-          aria-label={t('overlays.paletteTitle')}
-          className="pointer-events-auto absolute top-3 right-3 sm:right-[96px] z-30 w-[min(344px,calc(100%-24px))] sm:w-[344px] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden"
-        >
-          <header className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-start justify-between gap-2">
-            <div className="min-w-0 space-y-0.5">
-              <h3 className="font-[family-name:var(--font-display)] text-sm font-medium text-[var(--text-primary)] truncate">
-                {t('overlays.paletteTitle')}
-              </h3>
-              <p className="text-[11px] font-mono text-[var(--text-muted)] flex flex-wrap items-center gap-1.5">
-                <span>{t('overlays.providerOpenMeteo')}</span>
-                {fetchedTimeLabel && activeArea?.snapshot && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">
-                      {activeArea.snapshot.fromCache || isOffgrid
-                        ? t('overlays.cachedSourceLabel')
-                        : `${t('overlays.updatedAtLabel')} ${fetchedTimeLabel}`}
-                    </span>
-                  </>
-                )}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              {areas.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setGlobalWeatherActive((prev) => !prev)}
-                  title={
-                    globalWeatherActive
-                      ? t('overlays.weatherToggleOn')
-                      : t('overlays.weatherToggleOff')
-                  }
-                  className={`min-h-[30px] px-2 rounded-[6px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer ${
-                    globalWeatherActive
-                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                      : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {globalWeatherActive ? (
-                    <Eye className="w-3 h-3" />
-                  ) : (
-                    <EyeOff className="w-3 h-3" />
-                  )}
-                  <span>{globalWeatherActive ? 'ON' : 'OFF'}</span>
-                </button>
+        <PanelFrame
+          panelId="floating_weather_palette"
+          variant="floating"
+          title={t('overlays.paletteTitle')}
+          subtitle={
+            <span className="font-mono flex flex-wrap items-center gap-1.5">
+              <span>{t('overlays.providerOpenMeteo')}</span>
+              {fetchedTimeLabel && activeArea?.snapshot && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">
+                    {activeArea.snapshot.fromCache || isOffgrid
+                      ? t('overlays.cachedSourceLabel')
+                      : `${t('overlays.updatedAtLabel')} ${fetchedTimeLabel}`}
+                  </span>
+                </>
               )}
+            </span>
+          }
+          headerRight={
+            areas.length > 0 ? (
               <button
                 type="button"
-                onClick={() => setPaletteOpen(false)}
-                aria-label={t('app.closeLabel')}
-                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] shrink-0 cursor-pointer"
+                onClick={() => setGlobalWeatherActive((prev) => !prev)}
+                title={
+                  globalWeatherActive
+                    ? t('overlays.weatherToggleOn')
+                    : t('overlays.weatherToggleOff')
+                }
+                className={`min-h-[44px] md:min-h-[28px] px-2.5 rounded-[6px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer ${
+                  globalWeatherActive
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                    : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                }`}
               >
-                <X className="w-4 h-4" />
+                {globalWeatherActive ? (
+                  <Eye className="w-3 h-3" />
+                ) : (
+                  <EyeOff className="w-3 h-3" />
+                )}
+                <span>
+                  {globalWeatherActive ? t('overlays.stateOn') : t('overlays.stateOff')}
+                </span>
+              </button>
+            ) : undefined
+          }
+          onClose={() => setPaletteOpen(false)}
+          closeLabel={t('app.closeLabel')}
+          scrollable={true}
+          bodyClassName="p-3.5 space-y-3.5"
+          className="pointer-events-auto absolute top-3 right-3 sm:right-[96px] z-30 w-[min(344px,calc(100%-24px))] sm:w-[344px] max-h-[calc(100%-24px)]"
+        >
+          {isOffgrid && (
+            <StatusNotice tone="warning" icon={<WifiOff className="w-3.5 h-3.5" />}>
+              <span className="font-mono">{t('overlays.offgridCachedBanner')}</span>
+            </StatusNotice>
+          )}
+
+          {errorMsg && (
+            <StatusNotice tone="danger">
+              <span className="font-mono">{errorMsg}</span>
+            </StatusNotice>
+          )}
+
+          <div className="space-y-2 pb-3 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-medium text-[var(--text-primary)]">
+                {areas.length === 0
+                  ? t('overlays.noAreaTitle')
+                  : `${t('overlays.areasCountLabel')} (${areas.length})`}
+              </div>
+              <button
+                type="button"
+                onClick={handleStartDrawArea}
+                className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>{t('overlays.drawAreaBtn')}</span>
               </button>
             </div>
-          </header>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
-            {isOffgrid && (
-              <div className="px-2.5 py-2 rounded-[6px] border border-[var(--status-warning)]/35 bg-[var(--canvas-bg)] text-[11px] font-mono text-[var(--status-warning)] flex items-center gap-2">
-                <WifiOff className="w-3.5 h-3.5 shrink-0" />
-                <span className="leading-snug">{t('overlays.offgridCachedBanner')}</span>
-              </div>
-            )}
-
-            {errorMsg && (
-              <div className="px-2.5 py-2 rounded-[6px] border border-[var(--status-blocked)]/35 bg-[var(--canvas-bg)] text-[11px] font-mono text-[var(--status-blocked)]">
-                {errorMsg}
-              </div>
-            )}
-
-            <div className="space-y-2 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-medium text-[var(--text-primary)]">
-                  {areas.length === 0
-                    ? t('overlays.noAreaTitle')
-                    : `${t('overlays.areasCountLabel')} (${areas.length})`}
-                </div>
-                <button
-                  type="button"
-                  onClick={handleStartDrawArea}
-                  className="min-h-[34px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>{t('overlays.drawAreaBtn')}</span>
-                </button>
-              </div>
-
-              {areas.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  {t('overlays.noAreaDesc')}
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {areas.map((a) => (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => setActiveAreaId(a.id)}
-                        className={`min-h-[32px] px-2.5 py-1 rounded-[6px] border text-xs font-mono flex items-center gap-1.5 cursor-pointer ${
-                          a.id === activeArea?.id
-                            ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                            : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                        }`}
-                      >
-                        <span className="truncate">{a.name}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {activeArea && (
-                    <div className="space-y-1.5 pt-1 text-[11px] font-mono">
-                      <div className="flex items-center justify-between text-[var(--text-muted)]">
-                        <span>{t('overlays.areaBoundsLabel')}</span>
-                        <span className="tabular-nums text-[var(--text-primary)]">
-                          {activeArea.bounds.south.toFixed(2)}–{activeArea.bounds.north.toFixed(2)}°N
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleStartModifyArea(activeArea.id)}
-                          className="min-h-[36px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{t('overlays.modifyArea')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenRenameArea(activeArea.id)}
-                          className="min-h-[36px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <Edit2 className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{t('overlays.renameArea')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGlobalWeatherActive(true);
-                            loadWeatherForArea(activeArea.id, activeArea.bounds);
-                          }}
-                          disabled={isLoading || isOffgrid}
-                          className="min-h-[36px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] disabled:opacity-45 text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <RefreshCw
-                            className={`w-3 h-3 shrink-0 ${isLoading ? 'animate-spin' : ''}`}
-                          />
-                          <span className="truncate">{t('overlays.refreshBtn')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAreaById(activeArea.id)}
-                          className="min-h-[36px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--status-blocked)] flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{t('overlays.deleteArea')}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {areas.length > 1 && (
+            {areas.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                {t('overlays.noAreaDesc')}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {areas.map((a) => (
                     <button
+                      key={a.id}
                       type="button"
-                      onClick={handleResetAllAreas}
-                      className="w-full text-center text-[11px] font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] underline pt-1 cursor-pointer"
+                      onClick={() => setActiveAreaId(a.id)}
+                      className={`min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded-[6px] border text-xs font-mono flex items-center gap-1.5 cursor-pointer ${
+                        a.id === activeArea?.id
+                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                          : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                      }`}
                     >
-                      {t('overlays.resetAreaBtn')}
+                      <span className="truncate">{a.name}</span>
                     </button>
-                  )}
+                  ))}
                 </div>
-              )}
-            </div>
 
-            {activeArea && (
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-mono text-[var(--text-muted)] flex items-center justify-between">
-                  <span>{t('overlays.layersSectionTitle')}</span>
-                  <span className="text-[10px] text-[var(--accent-cyan)] font-medium">
-                    {activeArea.name}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  {OPEN_METEO_LAYERS.map((layer) => {
-                    const Icon = getLayerIcon(layer.id);
-                    const active = activeArea.activeLayers.includes(layer.id);
-                    if (layer.id === 'wind') {
-                      return (
-                        <div
-                          key={layer.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => handleToggleLayer(layer.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleToggleLayer(layer.id);
-                            }
-                          }}
-                          aria-pressed={active}
-                          className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded-[6px] border text-left transition-colors flex items-center justify-between gap-2.5 cursor-pointer ${
-                            active
-                              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                              : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Icon className="w-3.5 h-3.5 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-medium truncate">
-                                {t(layer.labelKey)}
-                              </div>
-                              <div
-                                className={`text-[10px] truncate ${
-                                  active
-                                    ? 'text-[var(--accent-primary-fg)]/75'
-                                    : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {t(layer.descriptionKey)}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setWindOptionsModalOpen(true);
-                              }}
-                              title={t('overlays.windOptionsTitle')}
-                              aria-label={t('overlays.windOptionsTitle')}
-                              className={`min-h-[26px] px-2 rounded-[4px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer transition-colors ${
-                                active
-                                  ? 'bg-[var(--surface-primary)]/20 border-[var(--accent-primary-fg)]/30 text-[var(--accent-primary-fg)] hover:bg-[var(--surface-primary)]/35'
-                                  : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                              }`}
-                            >
-                              <Settings className="w-3 h-3 shrink-0" />
-                              <span>{t('overlays.windOptionsBtn')}</span>
-                            </button>
-                            <span className="text-[10px] font-mono tabular-nums opacity-80">
-                              {active ? 'ON' : 'OFF'}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    }
-                    return (
+                {activeArea && (
+                  <div className="space-y-1.5 pt-1 text-[11px] font-mono">
+                    <div className="flex items-center justify-between text-[var(--text-muted)]">
+                      <span>{t('overlays.areaBoundsLabel')}</span>
+                      <span className="tabular-nums text-[var(--text-primary)]">
+                        {activeArea.bounds.south.toFixed(2)}–{activeArea.bounds.north.toFixed(2)}°N
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
-                        key={layer.id}
                         type="button"
+                        onClick={() => handleStartModifyArea(activeArea.id)}
+                        className="min-h-[44px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{t('overlays.modifyArea')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRenameArea(activeArea.id)}
+                        className="min-h-[44px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Edit2 className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{t('overlays.renameArea')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGlobalWeatherActive(true);
+                          loadWeatherForArea(activeArea.id, activeArea.bounds);
+                        }}
+                        disabled={isLoading || isOffgrid}
+                        className="min-h-[44px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] disabled:opacity-45 text-[11px] font-mono text-[var(--text-primary)] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 shrink-0 ${isLoading ? 'animate-spin' : ''}`}
+                        />
+                        <span className="truncate">{t('overlays.refreshBtn')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAreaById(activeArea.id)}
+                        className="min-h-[44px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--status-blocked)] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{t('overlays.deleteArea')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {areas.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleResetAllAreas}
+                    className="w-full min-h-[44px] md:min-h-0 text-center text-[11px] font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] underline pt-1 cursor-pointer"
+                  >
+                    {t('overlays.resetAreaBtn')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {activeArea && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-mono text-[var(--text-muted)] flex items-center justify-between">
+                <span>{t('overlays.layersSectionTitle')}</span>
+                <span className="text-[10px] text-[var(--accent-cyan)] font-medium">
+                  {activeArea.name}
+                </span>
+              </div>
+              <div className="space-y-1">
+                {OPEN_METEO_LAYERS.map((layer) => {
+                  const Icon = getLayerIcon(layer.id);
+                  const active = activeArea.activeLayers.includes(layer.id);
+                  if (layer.id === 'wind') {
+                    return (
+                      <div
+                        key={layer.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleToggleLayer(layer.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleToggleLayer(layer.id);
+                          }
+                        }}
                         aria-pressed={active}
                         className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded-[6px] border text-left transition-colors flex items-center justify-between gap-2.5 cursor-pointer ${
                           active
@@ -1684,15 +1621,69 @@ export function WeatherModule({
                             </div>
                           </div>
                         </div>
-                        <span className="text-[10px] font-mono tabular-nums shrink-0 opacity-80">
-                          {active ? 'ON' : 'OFF'}
-                        </span>
-                      </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setWindOptionsModalOpen(true);
+                            }}
+                            title={t('overlays.windOptionsTitle')}
+                            aria-label={t('overlays.windOptionsTitle')}
+                            className={`min-h-[36px] md:min-h-[26px] px-2 rounded-[4px] border text-[10px] font-mono flex items-center gap-1 cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--surface-primary)]/20 border-[var(--accent-primary-fg)]/30 text-[var(--accent-primary-fg)] hover:bg-[var(--surface-primary)]/35'
+                                : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                            }`}
+                          >
+                            <Settings className="w-3 h-3 shrink-0" />
+                            <span>{t('overlays.windOptionsBtn')}</span>
+                          </button>
+                          <span className="text-[10px] font-mono tabular-nums opacity-80">
+                            {active ? t('overlays.stateOn') : t('overlays.stateOff')}
+                          </span>
+                        </div>
+                      </div>
                     );
-                  })}
-                </div>
+                  }
+                  return (
+                    <button
+                      key={layer.id}
+                      type="button"
+                      onClick={() => handleToggleLayer(layer.id)}
+                      aria-pressed={active}
+                      className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 py-1.5 rounded-[6px] border text-left transition-colors flex items-center justify-between gap-2.5 cursor-pointer ${
+                        active
+                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                          : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium truncate">
+                            {t(layer.labelKey)}
+                          </div>
+                          <div
+                            className={`text-[10px] truncate ${
+                              active
+                                ? 'text-[var(--accent-primary-fg)]/75'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {t(layer.descriptionKey)}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono tabular-nums shrink-0 opacity-80">
+                        {active ? t('overlays.stateOn') : t('overlays.stateOff')}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
+          )}
 
             {activeArea?.snapshot && (
               <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
@@ -1783,7 +1774,7 @@ export function WeatherModule({
                         title={locale === 'pl' ? opt.descPl : opt.descEn}
                         className={`min-h-[44px] md:min-h-[32px] px-2 py-1.5 rounded-[6px] border text-xs font-mono font-medium transition-colors cursor-pointer flex flex-col items-center justify-center ${
                           isSelected
-                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)] shadow-xs'
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border-[var(--accent-primary)] shadow-xs'
                             : 'bg-[var(--canvas-bg)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
                         }`}
                       >
@@ -1885,8 +1876,7 @@ export function WeatherModule({
                 <span>{t('overlays.loadingGrid')}</span>
               </div>
             )}
-          </div>
-        </div>
+        </PanelFrame>
       )}
 
       <WindOptionsModal

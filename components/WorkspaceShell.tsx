@@ -92,7 +92,7 @@ import {
 import '@/modules/chat';
 import '@/modules/gpsServer';
 import '@/modules/poi';
-import { PoiFloatingPanel } from '@/modules/poi';
+import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
   useAppStore,
@@ -109,6 +109,12 @@ import type {
   MapContextMenuSection,
   MapContextMenuTarget,
 } from '@/lib/map/contextMenuTypes';
+import {
+  canEditOrDragMapObject,
+  MAP_INTERACTION_RULES,
+  shouldKeepSelectionOnEmptyMapClick,
+  useEscapeAction,
+} from '@/lib/map/mapInteractions';
 import {
   getPanelsForSlot,
   type SidebarPanelId,
@@ -185,6 +191,7 @@ export function WorkspaceShell() {
   });
 
   const selectedObjectId = useAppStore((s) => s.selectedObjectId);
+  const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
   const hiddenFeatureIdsArr = useAppStore((s) => s.hiddenFeatureIds);
   const hiddenFeatureIds = useMemo(
     () => new Set(hiddenFeatureIdsArr),
@@ -284,6 +291,11 @@ export function WorkspaceShell() {
     const otherObjects = bundle.objects.filter((o) => o.layerId !== editingLayerId);
     return [...draftLayerObjects, ...otherObjects];
   }, [bundle.objects, editingLayerId, draftLayerObjects]);
+
+  const effectiveObjectsRef = useRef<MapObject[]>(effectiveObjects);
+  useEffect(() => {
+    effectiveObjectsRef.current = effectiveObjects;
+  }, [effectiveObjects]);
 
   const effectiveLayers = useMemo(() => {
     if (!editingLayerId || !draftLayerGroups) return bundle.layers;
@@ -453,6 +465,41 @@ export function WorkspaceShell() {
       setMovingObjectId(null);
     }
     setPickMode(nextMode);
+  }, []);
+
+  useEscapeAction(
+    'workspace-pick-mode',
+    pickMode !== 'idle',
+    MAP_INTERACTION_RULES.escapePriority.transientMapMode,
+    () => handleChangePickMode('idle')
+  );
+
+  useEscapeAction(
+    'workspace-map-selection',
+    selectedObjectId !== null || selectedPoiKey !== null,
+    MAP_INTERACTION_RULES.escapePriority.mapSelection,
+    () => {
+      useAppStore.getState().setSelectedObjectId(null);
+      usePoiStore.getState().setSelectedPoiKey(null);
+      setMovingObjectId(null);
+    }
+  );
+
+  const handleEmptyMapClick = useCallback(() => {
+    const curSelectedId = useAppStore.getState().selectedObjectId;
+    const curSelectedObj = curSelectedId
+      ? effectiveObjectsRef.current.find((o) => o.id === curSelectedId)
+      : null;
+    if (
+      shouldKeepSelectionOnEmptyMapClick({
+        editingLayerId: editingLayerIdRef.current,
+        selectedObject: curSelectedObj,
+      })
+    ) {
+      return;
+    }
+    useAppStore.getState().setSelectedObjectId(null);
+    usePoiStore.getState().setSelectedPoiKey(null);
   }, []);
 
   useEffect(() => {
@@ -1055,18 +1102,21 @@ export function WorkspaceShell() {
 
   const handleFocusObject = useCallback(
     (obj: MapObject, opts?: { flyTo?: boolean }) => {
+      usePoiStore.getState().setSelectedPoiKey(null);
+      useDrawingStore.getState().setActiveTool('select');
       useAppStore.getState().setSelectedObjectId(obj.id);
       if (opts?.flyTo) {
         setFlyToTarget({ lat: obj.lat, lon: obj.lon, ts: Date.now() });
       }
-      const isDrawingEl =
-        !obj.horizonFeatureType || obj.horizonFeatureType !== 'map_object' || !obj.geometryType || obj.geometryType === 'Point';
-      if (isDrawingEl) {
+      if (
+        canEditOrDragMapObject({
+          obj,
+          editingLayerId: editingLayerIdRef.current,
+        })
+      ) {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('horizon:drawing-open-inspector'));
         }
-      } else {
-        updateUiLayoutPreferences({ layerManagerOpen: true });
       }
     },
     []
@@ -2398,7 +2448,14 @@ export function WorkspaceShell() {
       <TopHeader
         networkMode={bundle.networkMode}
         onToggleNetworkMode={handleToggleNetworkMode}
-        pendingQueueCount={0}
+        pendingQueueCount={
+          bundle.layers.filter(
+            (l) =>
+              editingLayerId === l.id ||
+              !l.lastSyncedHash ||
+              l.lastSyncedHash !== l.contentHash
+          ).length
+        }
         workspaceMode={bundle.workspaceMode ?? 'hq_create'}
         operationName={bundle.operationName}
         identityLocked={Boolean(bundle.identityLocked)}
@@ -2496,12 +2553,6 @@ export function WorkspaceShell() {
               data-slot-id="main_stage"
               className="relative flex-1 min-h-0 flex flex-col"
             >
-              <SyncStatusBadge
-                syncConfig={bundle.syncConfig ?? syncConfig}
-                networkMode={bundle.networkMode}
-                workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-                onOpenSyncModal={() => setSyncModalOpen(true)}
-              />
               <MapViewport
                 objects={visibleObjects}
                 editingLayerId={editingLayerId}
@@ -2528,9 +2579,19 @@ export function WorkspaceShell() {
                 }}
                 onMoveObjectCoords={handleMoveObjectCoords}
                 onSelectObject={(obj) => handleFocusObject(obj)}
+                onEmptyMapClick={handleEmptyMapClick}
                 onChangeMapCamera={handleChangeMapCamera}
                 flyToTarget={flyToTarget}
                 drawingActive={activeDrawingTool !== 'select'}
+                topLeftSlot={
+                  <SyncStatusBadge
+                    inline
+                    syncConfig={bundle.syncConfig ?? syncConfig}
+                    networkMode={bundle.networkMode}
+                    workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+                    onOpenSyncModal={() => setSyncModalOpen(true)}
+                  />
+                }
                 renderOverlaySlot={(slotCtx) => (
                   <>
                     <ErrorBoundary moduleId="weather" compact>
