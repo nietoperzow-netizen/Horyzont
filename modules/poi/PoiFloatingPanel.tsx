@@ -31,13 +31,11 @@ import { useAppStore } from '@/lib/store/appStore';
 import type {
   MapObject,
   PoiItem,
-  PoiPriority,
   PoiScope,
   VectorLayer,
 } from '@/lib/types/domain';
 import { PanelFrame } from '@/components/panels/PanelFrame';
 import { IconCloseButton } from '@/ui/IconCloseButton';
-import { SegmentedControl } from '@/ui/SegmentedControl';
 import { usePoiStore, type PoiPanelTab } from './usePoiStore';
 
 function makeId(prefix: string): string {
@@ -67,8 +65,6 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
   const setActiveTab = usePoiStore((s) => s.setActiveTab);
   const searchQuery = usePoiStore((s) => s.searchQuery);
   const setSearchQuery = usePoiStore((s) => s.setSearchQuery);
-  const priorityFilter = usePoiStore((s) => s.priorityFilter);
-  const setPriorityFilter = usePoiStore((s) => s.setPriorityFilter);
   const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
   const setSelectedPoiKey = usePoiStore((s) => s.setSelectedPoiKey);
   const editorDraft = usePoiStore((s) => s.editorDraft);
@@ -248,12 +244,6 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     const q = searchQuery.trim().toLowerCase();
     return list
       .filter((entry) => {
-        if (
-          priorityFilter !== 'all' &&
-          entry.item.priority !== priorityFilter
-        ) {
-          return false;
-        }
         if (!q) return true;
         return (
           entry.displayTitle.toLowerCase().includes(q) ||
@@ -268,7 +258,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
         if (diff !== 0) return diff;
         return b.item.updatedAt.localeCompare(a.item.updatedAt);
       });
-  }, [activeTab, priorityFilter, resolvedHqPois, resolvedTeamPois, searchQuery]);
+  }, [activeTab, resolvedHqPois, resolvedTeamPois, searchQuery]);
 
   const filteredFavorites = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -349,6 +339,13 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     };
 
     workspaceCommands.upsertPoiItem(nextItem);
+    if (
+      !editorDraft.id &&
+      editorDraft.isFavorite &&
+      !favoritedPoiIds.has(nextItem.id)
+    ) {
+      toggleFavoritePoi(nextItem, nextItem.lat, nextItem.lon, operationId);
+    }
     setActiveTab(nextItem.scope);
     setSelectedPoiKey(`poi:${nextItem.id}`);
     setEditorDraft(null);
@@ -360,28 +357,12 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     workspaceCommands.flyToCoords(nextItem.lat, nextItem.lon);
   };
 
-  const renderPriorityLabel = (priority: PoiPriority) => {
-    if (priority === 'high') {
-      return (
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--status-blocked)]">
-          <AlertTriangle className="w-3 h-3 shrink-0" />
-          <span>{t('poi.priorityHigh')}</span>
-        </span>
-      );
-    }
-    if (priority === 'low') {
-      return (
-        <span className="font-mono text-[10px] text-[var(--text-subtle)]">
-          {t('poi.priorityLow')}
-        </span>
-      );
-    }
-    return (
-      <span className="font-mono text-[10px] text-[var(--text-muted)]">
-        {t('poi.priorityNormal')}
-      </span>
-    );
-  };
+  const isDraftFavorite = editorDraft
+    ? editorDraft.id
+      ? favoritedPoiIds.has(editorDraft.id)
+      : Boolean(editorDraft.isFavorite)
+    : false;
+  const isDraftHighPriority = editorDraft?.priority === 'high';
 
   const tabItems: Array<{
     id: PoiPanelTab;
@@ -488,27 +469,6 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
             </button>
           )}
         </div>
-
-        {activeTab !== 'favorites' && (
-          <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-            <span className="text-[var(--text-muted)] shrink-0">
-              {t('poi.priorityLabel')}:
-            </span>
-            <SegmentedControl
-              size="sm"
-              ariaLabel={t('poi.priorityLabel')}
-              value={priorityFilter}
-              onChange={setPriorityFilter}
-              className="overflow-x-auto"
-              options={[
-                { value: 'all', label: t('poi.filterAll') },
-                { value: 'high', label: t('poi.priorityHigh') },
-                { value: 'normal', label: t('poi.priorityNormal') },
-                { value: 'low', label: t('poi.priorityLow') },
-              ]}
-            />
-          </div>
-        )}
 
         {activeTab === 'hq' && workspaceMode === 'field_join' && (
           <div className="text-[10px] font-mono text-[var(--text-muted)] flex items-center gap-1.5">
@@ -668,39 +628,18 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
             />
           </div>
 
-          {/* Role & Priority */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                {t('poi.fieldRole')}
-              </label>
-              <input
-                type="text"
-                value={editorDraft.role}
-                onChange={(e) => updateEditorDraft({ role: e.target.value })}
-                placeholder={t('poi.fieldRolePlaceholder')}
-                className="w-full min-h-[44px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                {t('poi.priorityLabel')}
-              </label>
-              <select
-                value={editorDraft.priority}
-                onChange={(e) =>
-                  updateEditorDraft({
-                    priority: e.target.value as PoiPriority,
-                  })
-                }
-                className="w-full min-h-[44px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)]"
-              >
-                <option value="high">{t('poi.priorityHigh')}</option>
-                <option value="normal">{t('poi.priorityNormal')}</option>
-                <option value="low">{t('poi.priorityLow')}</option>
-              </select>
-            </div>
+          {/* Role */}
+          <div>
+            <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
+              {t('poi.fieldRole')}
+            </label>
+            <input
+              type="text"
+              value={editorDraft.role}
+              onChange={(e) => updateEditorDraft({ role: e.target.value })}
+              placeholder={t('poi.fieldRolePlaceholder')}
+              className="w-full min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            />
           </div>
 
           {/* Coordinates (editable & draggable on map for standalone points) */}
@@ -756,7 +695,65 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (editorDraft.id) {
+                  const existing = poiById.get(editorDraft.id)?.item;
+                  if (existing) {
+                    toggleFavoritePoi(
+                      existing,
+                      editorDraft.lat,
+                      editorDraft.lon,
+                      operationId
+                    );
+                  }
+                } else {
+                  updateEditorDraft({ isFavorite: !editorDraft.isFavorite });
+                }
+              }}
+              title={
+                isDraftFavorite
+                  ? t('poi.removeFavoriteBtn')
+                  : t('poi.addFavoriteBtn')
+              }
+              aria-label={
+                isDraftFavorite
+                  ? t('poi.removeFavoriteBtn')
+                  : t('poi.addFavoriteBtn')
+              }
+              aria-pressed={isDraftFavorite}
+              className={`min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                isDraftFavorite
+                  ? 'border-[var(--status-warning)] bg-[var(--status-warning)]/10 text-[var(--status-warning)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+              }`}
+            >
+              <Star
+                className={`w-4 h-4 shrink-0 ${isDraftFavorite ? 'fill-current' : ''}`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateEditorDraft({
+                  priority: isDraftHighPriority ? 'normal' : 'high',
+                })
+              }
+              title={t('poi.toggleHighPriorityBtn')}
+              aria-label={t('poi.toggleHighPriorityBtn')}
+              aria-pressed={isDraftHighPriority}
+              className={`min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                isDraftHighPriority
+                  ? 'border-[var(--status-blocked)] bg-[var(--status-blocked)]/10 text-[var(--status-blocked)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -767,13 +764,13 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                   })
                 );
               }}
-              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap shrink-0"
             >
               {t('poi.cancelBtn')}
             </button>
             <button
               type="submit"
-              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-medium cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               {t('poi.saveBtn')}
             </button>
@@ -972,25 +969,29 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                       <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                         {resolved.displayTitle}
                       </span>
+                      {item.priority === 'high' && (
+                        <AlertTriangle
+                          className="w-3.5 h-3.5 text-[var(--status-blocked)] shrink-0"
+                          aria-label={t('poi.priorityHigh')}
+                        />
+                      )}
                     </div>
 
                     <div className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] flex flex-wrap items-center gap-1">
-                      {renderPriorityLabel(item.priority)}
                       {item.role && (
                         <>
-                          <span aria-hidden="true">·</span>
                           <span className="text-[var(--text-secondary)]">
                             {item.role}
                           </span>
+                          <span aria-hidden="true">·</span>
                         </>
                       )}
                       {item.scope === 'team' && (
                         <>
-                          <span aria-hidden="true">·</span>
                           <span>{item.opTeamId}</span>
+                          <span aria-hidden="true">·</span>
                         </>
                       )}
-                      <span aria-hidden="true">·</span>
                       <span>
                         {resolved.lat.toFixed(4)}, {resolved.lon.toFixed(4)}
                       </span>

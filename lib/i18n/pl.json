@@ -770,7 +770,8 @@
     "latLabel": "Szer. (Lat)",
     "lonLabel": "Dł. (Lon)",
     "draftMarkerFallback": "Nowy POI",
-    "dragDraftHint": "Przeciągnij znacznik bezpośrednio na mapie (LPM / dotyk) lub użyj «Wskaż na mapie»."
+    "dragDraftHint": "Przeciągnij znacznik bezpośrednio na mapie (LPM / dotyk) lub użyj «Wskaż na mapie».",
+    "toggleHighPriorityBtn": "Przełącz wysoki priorytet"
   },
   "chat": {
     "title": "Czat Taktyczny",

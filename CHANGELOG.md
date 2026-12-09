@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.33.1] - 2026-12-09
+- Updated standalone POI map markers (`PoiMapOverlay.tsx`) to render the Lucide `MapPin` icon scaled for map visibility (`w-7 h-7`) and tip-anchored at `[lon, lat]`, preserving selected, high-priority, and draggable-draft styling.
+- Removed the priority `<select>` from the POI editor and the priority filter bar / text labels from the POI list (`PoiFloatingPanel.tsx`, `usePoiStore.ts`), adding Favorite (`Star`) and High-Priority (`AlertTriangle` `!`) toggle icon buttons immediately left of Cancel beneath operational notes (`pl.json`, `en.json`).
+
 ## [0.33.0] - 2026-12-09
 - Fixed MapLibre marker positioning offset and header overlap (`GpsServerMapLayer.tsx`, `PoiMapOverlay.tsx`, `MapViewport.tsx`, `WorkspaceShell.tsx`, `TopHeader.tsx`): preserved `.maplibregl-marker` classes via `classList` instead of overwriting `rootEl.className`, positioned labels/badges out of flow so pins sit pixel-centered on `[lon, lat]`, and isolated/clipped `main_stage` and `map_stage` beneath `TopHeader`.
 - Expanded Developer Options (`devToolsStore.ts`, `DevToolsFloatingPanel.tsx`, `GpsServerMapLayer.tsx`) to support up to 4 simultaneous `GPS MOCKUP` trackers (`#1`–`#4`) with slot switching, add/remove actions, and per-slot coordinate picking, centering, and heading rotation.

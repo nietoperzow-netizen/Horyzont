@@ -770,7 +770,8 @@
     "latLabel": "Lat",
     "lonLabel": "Lon",
     "draftMarkerFallback": "New POI",
-    "dragDraftHint": "Drag the pin directly on the map (left-click / touch) or use «Pick on map»."
+    "dragDraftHint": "Drag the pin directly on the map (left-click / touch) or use «Pick on map».",
+    "toggleHighPriorityBtn": "Toggle high priority"
   },
   "chat": {
     "title": "Tactical Chat",

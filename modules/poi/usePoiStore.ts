@@ -31,6 +31,7 @@ export interface PoiEditorDraft {
   notesMd: string;
   lat: number;
   lon: number;
+  isFavorite?: boolean;
 }
 
 function makePoiId(prefix: string): string {
@@ -45,8 +46,6 @@ export interface PoiStoreState {
   setActiveTab: (tab: PoiPanelTab) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
-  priorityFilter: 'all' | PoiPriority;
-  setPriorityFilter: (filter: 'all' | PoiPriority) => void;
   selectedPoiKey: string | null;
   setSelectedPoiKey: (key: string | null) => void;
   editorDraft: PoiEditorDraft | null;
@@ -76,8 +75,6 @@ export const usePoiStore = create<PoiStoreState>((set, get) => ({
   setActiveTab: (activeTab) => set({ activeTab }),
   searchQuery: '',
   setSearchQuery: (searchQuery) => set({ searchQuery }),
-  priorityFilter: 'all',
-  setPriorityFilter: (priorityFilter) => set({ priorityFilter }),
   selectedPoiKey: null,
   setSelectedPoiKey: (selectedPoiKey) => {
     set({ selectedPoiKey });

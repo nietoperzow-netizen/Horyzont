@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.33.0';
+export const APP_VERSION = '0.33.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.33.1',
+    date: '2026-12-09',
+    summaryPl:
+      'Zmieniono znacznik samodzielnych punktów POI na mapie na standardową ikonę MapPin z biblioteki Lucide przeskalowaną do rozmiaru mapowego i zakotwiczoną ostrym grotem na dokładnych współrzędnych (z zachowaniem stanów zaznaczenia, edycji i wysokiego priorytetu). Usunięto wybór oraz filtr priorytetu z formularza POI i listy punktów, zastępując go dwoma przyciskami ikonowymi po lewej stronie przycisku Anuluj pod polem notatki operacyjnej: gwiazdką dodawania do ulubionych oraz przyciskiem z wykrzyknikiem w trójkącie przełączającym wysoki priorytet.',
+    summaryEn:
+      'Updated standalone POI map markers to use the standard Lucide MapPin icon scaled for map legibility and anchored by its bottom tip at exact coordinates (preserving selected, draft-drag, and high-priority visual states). Removed priority dropdown and filter controls from the POI form and list, replacing them with two quick icon toggle buttons immediately left of Cancel below the operational notes field: Favorite Star and High-Priority AlertTriangle (!).',
+  },
   {
     version: '0.33.0',
     date: '2026-12-09',

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
@@ -40,6 +41,7 @@ interface ManagedStandaloneMarker {
   marker: maplibregl.Marker;
   rootEl: HTMLButtonElement;
   pinEl: HTMLSpanElement;
+  pinRoot: Root;
   scopeBadgeEl: HTMLSpanElement;
   labelEl: HTMLSpanElement;
   poiId: string;
@@ -66,14 +68,16 @@ function createStandalonePoiMarker(
   const rootEl = document.createElement('button');
   rootEl.type = 'button';
   rootEl.className =
-    'group flex items-center justify-center w-11 h-11 bg-transparent border-0 p-0 focus:outline-none select-none';
+    'group flex items-end justify-center w-11 h-11 bg-transparent border-0 p-0 focus:outline-none select-none';
   rootEl.setAttribute('aria-label', resolved.displayTitle);
 
   const pinWrap = document.createElement('span');
   pinWrap.className =
-    'relative flex items-center justify-center w-6 h-6 pointer-events-none';
+    'relative flex items-end justify-center w-8 h-8 pointer-events-none';
 
   const pinEl = document.createElement('span');
+  pinEl.className = 'flex items-center justify-center';
+  const pinRoot = createRoot(pinEl);
   const scopeBadgeEl = document.createElement('span');
   pinWrap.appendChild(pinEl);
   pinWrap.appendChild(scopeBadgeEl);
@@ -84,7 +88,8 @@ function createStandalonePoiMarker(
 
   const marker = new maplibregl.Marker({
     element: rootEl,
-    anchor: 'center',
+    anchor: 'bottom',
+    offset: [0, 2],
     draggable: isDraft && !suppressInteractions,
   }).setLngLat([resolved.lon, resolved.lat]);
 
@@ -92,6 +97,7 @@ function createStandalonePoiMarker(
     marker,
     rootEl,
     pinEl,
+    pinRoot,
     scopeBadgeEl,
     labelEl,
     poiId: resolved.item.id,
@@ -172,32 +178,29 @@ function updateStandaloneMarkerVisuals(
   managed.rootEl.classList.toggle('active:cursor-grabbing', !suppressInteractions && canDrag);
   managed.rootEl.classList.toggle('cursor-pointer', !suppressInteractions && !canDrag);
 
-  const priorityBorder =
-    item.priority === 'high'
-      ? 'border-[var(--status-blocked)]'
-      : item.priority === 'low'
-        ? 'border-[var(--border-subtle)]'
-        : 'border-[var(--accent-primary)]';
+  managed.pinEl.className = isDraft
+    ? 'flex items-center justify-center rounded-full ring-2 ring-[var(--accent-cyan)] bg-[var(--surface-elevated)]/85'
+    : 'flex items-center justify-center';
 
-  const draftRing = isDraft
-    ? 'ring-2 ring-[var(--accent-cyan)] ring-offset-1 ring-offset-[var(--surface-primary)]'
-    : '';
+  const pinColorClass = isSelected
+    ? 'text-[var(--accent-primary-fg)] fill-[var(--accent-primary)] scale-110'
+    : item.priority === 'high'
+      ? 'text-[var(--status-blocked)] fill-[var(--surface-elevated)]'
+      : 'text-[var(--text-primary)] fill-[var(--surface-elevated)]';
 
-  managed.pinEl.className = `flex items-center justify-center w-6 h-6 rounded-[6px] border-2 shadow-[var(--ring-card)] transition-transform ${
-    isSelected
-      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border-[var(--accent-primary)] scale-110'
-      : `bg-[var(--surface-elevated)] text-[var(--text-primary)] ${priorityBorder}`
-  } ${draftRing}`;
-  managed.pinEl.textContent = item.priority === 'high' ? '!' : '◆';
-  managed.pinEl.style.fontSize = '11px';
-  managed.pinEl.style.fontWeight = '700';
+  managed.pinRoot.render(
+    <MapPin
+      className={`w-7 h-7 ${pinColorClass} shrink-0 drop-shadow-sm transition-transform`}
+      strokeWidth={2}
+    />
+  );
 
   managed.scopeBadgeEl.className =
-    'absolute left-full ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm pointer-events-none whitespace-nowrap';
+    'absolute -top-0.5 left-full ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm pointer-events-none whitespace-nowrap';
   managed.scopeBadgeEl.textContent =
     item.scope === 'hq' ? 'HQ' : item.opTeamId.slice(0, 5);
 
-  managed.labelEl.className = `absolute top-full left-1/2 -translate-x-1/2 mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
+  managed.labelEl.className = `absolute top-full left-1/2 -translate-x-1/2 mt-1 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
     isSelected
       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--accent-primary)]'
       : isDraft
@@ -633,6 +636,7 @@ export function PoiMapOverlay({
     for (const [id, managed] of current.entries()) {
       if (!nextIds.has(id)) {
         managed.marker.remove();
+        queueMicrotask(() => managed.pinRoot.unmount());
         current.delete(id);
       }
     }
@@ -722,6 +726,7 @@ export function PoiMapOverlay({
     return () => {
       for (const managed of standaloneMap.values()) {
         managed.marker.remove();
+        queueMicrotask(() => managed.pinRoot.unmount());
       }
       standaloneMap.clear();
       for (const managed of highlightMap.values()) {
@@ -790,18 +795,15 @@ export function PoiMapOverlay({
                 <span>{item.role}</span>
               </>
             )}
-            <span aria-hidden="true">·</span>
-            <span
-              className={
-                item.priority === 'high' ? 'text-[var(--status-blocked)] font-medium' : ''
-              }
-            >
-              {item.priority === 'high'
-                ? t('poi.priorityHigh')
-                : item.priority === 'low'
-                  ? t('poi.priorityLow')
-                  : t('poi.priorityNormal')}
-            </span>
+            {item.priority === 'high' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-0.5 text-[var(--status-blocked)] font-medium">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>{t('poi.priorityHigh')}</span>
+                </span>
+              </>
+            )}
           </span>
         }
         onClose={() => setSelectedPoiKey(null)}
