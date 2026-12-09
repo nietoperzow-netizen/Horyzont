@@ -618,11 +618,11 @@ export function MapViewport({
   return (
     <div
       data-panel-id="map_stage"
-      className="relative w-full h-full min-h-0 bg-[var(--canvas-bg)]"
+      className="relative w-full h-full min-h-0 overflow-hidden isolate bg-[var(--canvas-bg)]"
     >
       <div
         ref={containerRef}
-        className={`w-full h-full ${
+        className={`w-full h-full overflow-hidden ${
           pickMode !== 'idle' || drawingActive ? 'cursor-crosshair' : ''
         }`}
       />

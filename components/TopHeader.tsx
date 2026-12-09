@@ -138,7 +138,7 @@ export function TopHeader({
   };
 
   return (
-    <header className="h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
+    <header className="relative z-30 h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
       {/* Zone 1: Brand Wordmark (no icon) + Version trigger */}
       <div className="flex items-center gap-2.5 shrink-0">
         <span

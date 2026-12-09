@@ -65,10 +65,13 @@ function createStandalonePoiMarker(
 ): ManagedStandaloneMarker {
   const rootEl = document.createElement('button');
   rootEl.type = 'button';
+  rootEl.className =
+    'group flex items-center justify-center w-11 h-11 bg-transparent border-0 p-0 focus:outline-none select-none';
   rootEl.setAttribute('aria-label', resolved.displayTitle);
 
   const pinWrap = document.createElement('span');
-  pinWrap.className = 'relative flex items-center justify-center pointer-events-none';
+  pinWrap.className =
+    'relative flex items-center justify-center w-6 h-6 pointer-events-none';
 
   const pinEl = document.createElement('span');
   const scopeBadgeEl = document.createElement('span');
@@ -162,13 +165,12 @@ function updateStandaloneMarkerVisuals(
   managed.marker.setDraggable(canDrag);
 
   managed.rootEl.setAttribute('aria-label', resolved.displayTitle);
-  managed.rootEl.className = `group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 focus:outline-none select-none ${
-    suppressInteractions
-      ? 'pointer-events-none cursor-crosshair'
-      : canDrag
-        ? 'pointer-events-auto cursor-grab active:cursor-grabbing'
-        : 'pointer-events-auto cursor-pointer'
-  }`;
+  managed.rootEl.classList.toggle('pointer-events-none', suppressInteractions);
+  managed.rootEl.classList.toggle('pointer-events-auto', !suppressInteractions);
+  managed.rootEl.classList.toggle('cursor-crosshair', suppressInteractions);
+  managed.rootEl.classList.toggle('cursor-grab', !suppressInteractions && canDrag);
+  managed.rootEl.classList.toggle('active:cursor-grabbing', !suppressInteractions && canDrag);
+  managed.rootEl.classList.toggle('cursor-pointer', !suppressInteractions && !canDrag);
 
   const priorityBorder =
     item.priority === 'high'
@@ -191,11 +193,11 @@ function updateStandaloneMarkerVisuals(
   managed.pinEl.style.fontWeight = '700';
 
   managed.scopeBadgeEl.className =
-    'ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm';
+    'absolute left-full ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm pointer-events-none whitespace-nowrap';
   managed.scopeBadgeEl.textContent =
     item.scope === 'hq' ? 'HQ' : item.opTeamId.slice(0, 5);
 
-  managed.labelEl.className = `mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
+  managed.labelEl.className = `absolute top-full left-1/2 -translate-x-1/2 mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
     isSelected
       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--accent-primary)]'
       : isDraft

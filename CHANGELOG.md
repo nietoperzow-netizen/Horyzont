@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.33.0] - 2026-12-09
+- Fixed MapLibre marker positioning offset and header overlap (`GpsServerMapLayer.tsx`, `PoiMapOverlay.tsx`, `MapViewport.tsx`, `WorkspaceShell.tsx`, `TopHeader.tsx`): preserved `.maplibregl-marker` classes via `classList` instead of overwriting `rootEl.className`, positioned labels/badges out of flow so pins sit pixel-centered on `[lon, lat]`, and isolated/clipped `main_stage` and `map_stage` beneath `TopHeader`.
+- Expanded Developer Options (`devToolsStore.ts`, `DevToolsFloatingPanel.tsx`, `GpsServerMapLayer.tsx`) to support up to 4 simultaneous `GPS MOCKUP` trackers (`#1`–`#4`) with slot switching, add/remove actions, and per-slot coordinate picking, centering, and heading rotation.
+
 ## [0.32.0] - 2026-12-09
 - Added live map preview marker for standalone POI drafts prior to saving, with cursor+LPM (and touch) drag-to-move for both new and edited standalone POIs synced in real time with the POI editor coordinates (`PoiMapOverlay.tsx`, `PoiFloatingPanel.tsx`).
 - Fixed click propagation deselection on point symbols, text annotations (`MapDrawingModule.tsx`), and media frames (`MediaFrameCarousel.tsx`).

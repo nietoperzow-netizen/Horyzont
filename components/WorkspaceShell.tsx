@@ -2574,7 +2574,7 @@ export function WorkspaceShell() {
           <section className="flex-1 min-w-0 min-h-0 flex flex-col">
             <div
               data-slot-id="main_stage"
-              className="relative flex-1 min-h-0 flex flex-col"
+              className="relative flex-1 min-h-0 flex flex-col overflow-hidden isolate z-0"
             >
               <MapViewport
                 objects={visibleObjects}

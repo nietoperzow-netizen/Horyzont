@@ -792,6 +792,8 @@
     "placeAtCenterBtn": "Środek mapy",
     "focusTrackerBtn": "Centruj",
     "rotateHeadingBtn": "Obróć kurs (+45°)",
+    "addSlotBtn": "Dodaj",
+    "removeSlotBtn": "Usuń punkt testowy",
     "localOnlyNotice": "Funkcje w tej palecie działają wyłącznie lokalnie w pamięci przeglądarki i nie wpływają na produkcyjne warstwy ani webhook Traccara."
   }
 }

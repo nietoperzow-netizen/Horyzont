@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.32.0';
+export const APP_VERSION = '0.33.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.33.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Naprawiono przesunięcie znaczników GPS oraz POI względem klikniętej pozycji na mapie oraz ich wychodzenie ponad górną belkę aplikacji (zachowano klasę pozycjonującą maplibregl-marker przy aktualizacjach DOM, przeniesiono etykiety i plakietki poza przepływ centrowania znacznika oraz dodano izolację warstw z-index i overflow-hidden na kontenerze mapy i belce TopHeader). Rozbudowano Paletę Opcji Deweloperskich o obsługę do 4 jednoczesnych punktów testowych GPS MOCKUP (dodawanie, przełączanie aktywnego slotu #1–#4, wskazywanie pozycji na mapie, centrowanie, obrót kursu i usuwanie) w celu wygodnego testowania stosu kart telemetrii z Ctrl+LPM.',
+    summaryEn:
+      'Fixed GPS tracker and POI marker coordinate offset relative to the clicked cursor position and prevented markers from painting above the top application header (preserved MapLibre marker positioning classes during DOM updates, moved badges/labels out of marker centering flow, and added stacking isolation and overflow clipping on the map stage and TopHeader). Expanded Developer Options to support up to 4 simultaneous GPS MOCKUP tracker points (#1–#4 slot switching, add/remove, map coordinate picking, focus, and heading rotation) for testing multi-tracker Ctrl+Click card stacks.',
+  },
   {
     version: '0.32.0',
     date: '2026-12-09',

@@ -792,6 +792,8 @@
     "placeAtCenterBtn": "Map center",
     "focusTrackerBtn": "Focus",
     "rotateHeadingBtn": "Rotate heading (+45°)",
+    "addSlotBtn": "Add",
+    "removeSlotBtn": "Remove test tracker",
     "localOnlyNotice": "Controls in this palette run locally in browser memory only and never modify production layers or the Traccar webhook."
   }
 }

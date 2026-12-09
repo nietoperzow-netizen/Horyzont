@@ -67,7 +67,7 @@ function createTrackerMarker(
   const rootEl = document.createElement('button');
   rootEl.type = 'button';
   rootEl.className =
-    'group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none select-none';
+    'group flex items-center justify-center w-11 h-11 bg-transparent border-0 p-0 focus:outline-none select-none';
   rootEl.setAttribute('aria-label', device.name);
 
   const markerCoreWrap = document.createElement('span');
@@ -99,7 +99,7 @@ function createTrackerMarker(
 
   const labelEl = document.createElement('span');
   labelEl.className =
-    'mt-0.5 px-1.5 py-0.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none';
+    'absolute top-full left-1/2 -translate-x-1/2 mt-0.5 px-1.5 py-0.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none';
   labelEl.textContent = device.name;
 
   rootEl.appendChild(markerCoreWrap);
@@ -136,11 +136,10 @@ function updateTrackerMarkerVisuals(
 
   managed.marker.setLngLat([device.lon, device.lat]);
   managed.rootEl.setAttribute('aria-label', device.name);
-  managed.rootEl.className = `group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 focus:outline-none select-none ${
-    suppressInteractions
-      ? 'pointer-events-none cursor-crosshair'
-      : 'pointer-events-auto cursor-pointer'
-  }`;
+  managed.rootEl.classList.toggle('pointer-events-none', suppressInteractions);
+  managed.rootEl.classList.toggle('pointer-events-auto', !suppressInteractions);
+  managed.rootEl.classList.toggle('cursor-crosshair', suppressInteractions);
+  managed.rootEl.classList.toggle('cursor-pointer', !suppressInteractions);
   managed.labelEl.textContent = device.name;
 
   managed.auraEl.className = `absolute w-7 h-7 rounded-full transition-colors ${
@@ -157,7 +156,7 @@ function updateTrackerMarkerVisuals(
       : 'border-b-[var(--status-clear)]'
   }`;
 
-  managed.labelEl.className = `mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
+  managed.labelEl.className = `absolute top-full left-1/2 -translate-x-1/2 mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
     isSelected
       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--accent-primary)]'
       : 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
@@ -185,18 +184,19 @@ export function GpsServerMapLayer({
   const dismissDevice = useGpsServerStore((s) => s.dismissDevice);
   const focusRequest = useGpsServerStore((s) => s.focusRequest);
   const mockGpsEnabled = useDevToolsStore((s) => s.mockGpsEnabled);
-  const mockGpsDevice = useDevToolsStore((s) => s.mockGpsDevice);
+  const mockGpsDevices = useDevToolsStore((s) => s.mockGpsDevices);
 
   const trackersActive = enabled || mockGpsEnabled;
 
   const effectiveDevices = useMemo(() => {
     const base = enabled ? devices : [];
-    if (!mockGpsEnabled) return base;
+    if (!mockGpsEnabled || mockGpsDevices.length === 0) return base;
+    const mockIds = new Set(mockGpsDevices.map((m) => m.id));
     return [
-      ...base.filter((d) => d.id !== mockGpsDevice.id),
-      mockGpsDevice,
+      ...base.filter((d) => !mockIds.has(d.id)),
+      ...mockGpsDevices,
     ];
-  }, [enabled, devices, mockGpsEnabled, mockGpsDevice]);
+  }, [enabled, devices, mockGpsEnabled, mockGpsDevices]);
 
   const markersRef = useRef<Map<string, ManagedTrackerMarker>>(new Map());
   const suppressInteractionsRef = useRef(suppressInteractions);
