@@ -80,6 +80,7 @@
     "pickingTargetHint": "Click anywhere on the map to compute LoS line and terrain profile",
     "pickingObjectHint": "Click on the map to place the new object",
     "pickingPoiHint": "Click on the map to pick coordinates for this POI",
+    "pickingDevMockGpsHint": "Click on the map to set GPS MOCKUP TRACKER position",
     "pickingMoveObjectHint": "Click new coordinates on the map for the selected object",
     "centerOnDefault": "Center area",
     "zoomIn": "Zoom in",
@@ -776,6 +777,19 @@
     "attachMapCoords": "Attach map center coordinates",
     "gpsShort": "GPS",
     "inputPlaceholder": "Type message or report..."
+  },
+  "devTools": {
+    "triggerLabel": "DEV",
+    "triggerTitle": "Developer options (Ctrl+Shift+D)",
+    "title": "Developer Options",
+    "subtitle": "Preview & testing tools",
+    "mockGpsLabel": "GPS MOCKUP TRACKER",
+    "mockGpsHint": "Browser-only test marker without server or Redis writes",
+    "pickPositionBtn": "Pick position on map",
+    "placeAtCenterBtn": "Map center",
+    "focusTrackerBtn": "Focus",
+    "rotateHeadingBtn": "Rotate heading (+45°)",
+    "localOnlyNotice": "Controls in this palette run locally in browser memory only and never modify production layers or the Traccar webhook."
   }
 }
 

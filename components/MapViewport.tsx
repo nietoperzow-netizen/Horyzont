@@ -37,7 +37,8 @@ export type MapPickMode =
   | 'pick_observer'
   | 'pick_target'
   | 'move_object'
-  | 'pick_poi';
+  | 'pick_poi'
+  | 'pick_dev_mock_gps';
 
 export interface MapViewportOverlayContext {
   map: maplibregl.Map | null;
@@ -559,6 +560,13 @@ export function MapViewport({
           })
         );
         callbacksRef.current.onChangePickMode('idle');
+      } else if (mode === 'pick_dev_mock_gps') {
+        window.dispatchEvent(
+          new CustomEvent('horizon:pick-dev-mock-gps', {
+            detail: { lat, lon: lng, elevM: sample.elevationM },
+          })
+        );
+        callbacksRef.current.onChangePickMode('idle');
       } else if (mode === 'move_object' && movingObjectIdRef.current) {
         callbacksRef.current.onMoveObjectCoords(
           movingObjectIdRef.current,
@@ -675,7 +683,9 @@ export function MapViewport({
                   ? t('map.pickingTargetHint')
                   : pickMode === 'pick_poi'
                     ? t('map.pickingPoiHint')
-                    : t('map.pickingMoveObjectHint')}
+                    : pickMode === 'pick_dev_mock_gps'
+                      ? t('map.pickingDevMockGpsHint')
+                      : t('map.pickingMoveObjectHint')}
             </span>
             <button
               type="button"

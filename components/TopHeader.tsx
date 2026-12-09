@@ -12,6 +12,7 @@ import {
   User,
   Wifi,
   WifiOff,
+  Wrench,
 } from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
@@ -51,6 +52,8 @@ interface TopHeaderProps {
   onOpenChangelog: () => void;
   onOpenSyncModal: () => void;
   onOpenModeModal: () => void;
+  devToolsOpen?: boolean;
+  onToggleDevTools?: () => void;
 }
 
 export function TopHeader({
@@ -67,6 +70,8 @@ export function TopHeader({
   onOpenChangelog,
   onOpenSyncModal,
   onOpenModeModal,
+  devToolsOpen = false,
+  onToggleDevTools,
 }: TopHeaderProps) {
   const { locale, setLocale, t } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -153,6 +158,22 @@ export function TopHeader({
         >
           v{APP_VERSION}
         </button>
+        {onToggleDevTools && (
+          <button
+            type="button"
+            onClick={onToggleDevTools}
+            aria-pressed={devToolsOpen}
+            title={t('devTools.triggerTitle')}
+            className={`min-h-[44px] md:min-h-[26px] px-1.5 py-0.5 rounded-[6px] border font-mono text-[10px] font-medium uppercase tracking-[0.05em] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              devToolsOpen
+                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+            }`}
+          >
+            <Wrench className="w-3 h-3 shrink-0" />
+            <span>{t('devTools.triggerLabel')}</span>
+          </button>
+        )}
       </div>
 
       {/* Zone 2 & 3: Operational Status, User Profile, Theme & Language Controls, Primary Export */}

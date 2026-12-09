@@ -93,6 +93,7 @@ import '@/modules/chat';
 import '@/modules/gpsServer';
 import '@/modules/poi';
 import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
+import { DevToolsFloatingPanel, useDevToolsStore } from '@/modules/devTools';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
   useAppStore,
@@ -201,6 +202,19 @@ export function WorkspaceShell() {
   const activeDrawingTool = useDrawingStore((s) => s.activeTool);
   const drawingBarOpen = useDrawingStore((s) => s.drawingBarOpen);
   const toggleDrawingBar = useDrawingStore((s) => s.toggleDrawingBar);
+  const devToolsOpen = useDevToolsStore((s) => s.panelOpen);
+  const toggleDevTools = useDevToolsStore((s) => s.togglePanelOpen);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'd') {
+        ev.preventDefault();
+        useDevToolsStore.getState().togglePanelOpen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const uiLayout = useSyncExternalStore(
     subscribeUiLayout,
@@ -2466,6 +2480,8 @@ export function WorkspaceShell() {
         onOpenChangelog={() => setChangelogOpen(true)}
         onOpenSyncModal={() => setSyncModalOpen(true)}
         onOpenModeModal={() => setModeModalOpen(true)}
+        devToolsOpen={devToolsOpen}
+        onToggleDevTools={toggleDevTools}
       />
 
       <main className="flex-1 min-h-0 flex flex-row">
@@ -2655,6 +2671,10 @@ export function WorkspaceShell() {
                   />
                 </ErrorBoundary>
               )}
+
+              <ErrorBoundary moduleId="devTools" compact>
+                <DevToolsFloatingPanel />
+              </ErrorBoundary>
             </div>
 
             {losTrayOpen && (

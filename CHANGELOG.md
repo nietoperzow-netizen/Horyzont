@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.31.0] - 2026-12-09
+- Added isolated Developer Options floating palette (`modules/devTools/DevToolsFloatingPanel.tsx`, `devToolsStore.ts`) triggered by a `DEV` button next to the version number in `TopHeader` (and `Ctrl+Shift+D`) without modifying existing side panels.
+- Added client-only `GPS MOCKUP TRACKER` toggle with map click coordinate picking (`pick_dev_mock_gps`), snap-to-map-center, focus, and heading rotation merged solely at the map display layer (`GpsServerMapLayer.tsx`).
+
 ## [0.30.1] - 2026-12-09
 - Fixed ESLint / React Compiler rules (`react-hooks/refs`, `react-hooks/immutability`, `react-hooks/set-state-in-effect`) in `lib/map/mapInteractions.ts`, `modules/drawing/MapDrawingModule.tsx`, and `ui/ModalDialog.tsx` so `next build`, `eslint .`, and dev server startup pass cleanly.
 

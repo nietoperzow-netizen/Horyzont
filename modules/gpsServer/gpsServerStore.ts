@@ -184,8 +184,8 @@ export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
 
       const nextDevices = Array.isArray(data.devices) ? data.devices : [];
       const activeIds = new Set(nextDevices.map((d) => d.id));
-      const nextSelectedIds = get().selectedDeviceIds.filter((id) =>
-        activeIds.has(id)
+      const nextSelectedIds = get().selectedDeviceIds.filter(
+        (id) => id.startsWith('dev_mock_') || activeIds.has(id)
       );
 
       set({

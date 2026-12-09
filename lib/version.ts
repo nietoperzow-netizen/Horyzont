@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.30.1';
+export const APP_VERSION = '0.31.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.31.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Dodano odizolowany moduł Palety Opcji Deweloperskich (modules/devTools/) uruchamiany pływającym oknem z dyskretnego przycisku DEV przy numerze wersji w nagłówku (lub skrótem Ctrl+Shift+D) bez modyfikowania istniejących paneli bocznych. W palecie udostępniono suwak włączający lokalny testowy tracker „GPS MOCKUP TRACKER” wyłącznie w pamięci przeglądarki (bez zapisu do webhooka Traccara ani Redisa) z możliwością wskazania jego pozycji kliknięciem na mapie, przeniesienia na środek mapy, centrowania widoku i obrotu kursu — obsługujący wszystkie docelowe interakcje kart telemetrii.',
+    summaryEn:
+      'Added an isolated Developer Options floating palette module (modules/devTools/) triggered from a discreet DEV button next to the version badge in TopHeader (or Ctrl+Shift+D) without cluttering existing side panels. Included a client-only "GPS MOCKUP TRACKER" visibility switch with map coordinate picking, snap-to-map-center, focus, and heading step controls — rendered without writing to the Traccar webhook or Redis while supporting full telemetry inspector interactions.',
+  },
   {
     version: '0.30.1',
     date: '2026-12-09',

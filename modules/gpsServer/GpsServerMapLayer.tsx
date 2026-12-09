@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
@@ -17,6 +17,7 @@ import {
   isMultiSelectModifier,
   useEscapeAction,
 } from '@/lib/map/mapInteractions';
+import { useDevToolsStore } from '@/modules/devTools/devToolsStore';
 import { MapInspectorCard } from '@/ui/MapInspectorCard';
 import {
   useGpsServerStore,
@@ -175,6 +176,19 @@ export function GpsServerMapLayer({
   const clearSelectedDevices = useGpsServerStore((s) => s.clearSelectedDevices);
   const dismissDevice = useGpsServerStore((s) => s.dismissDevice);
   const focusRequest = useGpsServerStore((s) => s.focusRequest);
+  const mockGpsEnabled = useDevToolsStore((s) => s.mockGpsEnabled);
+  const mockGpsDevice = useDevToolsStore((s) => s.mockGpsDevice);
+
+  const trackersActive = enabled || mockGpsEnabled;
+
+  const effectiveDevices = useMemo(() => {
+    const base = enabled ? devices : [];
+    if (!mockGpsEnabled) return base;
+    return [
+      ...base.filter((d) => d.id !== mockGpsDevice.id),
+      mockGpsDevice,
+    ];
+  }, [enabled, devices, mockGpsEnabled, mockGpsDevice]);
 
   const markersRef = useRef<Map<string, ManagedTrackerMarker>>(new Map());
 
@@ -212,13 +226,13 @@ export function GpsServerMapLayer({
   useEffect(() => {
     const markers = markersRef.current;
 
-    if (!map || !mapLoaded || !enabled) {
+    if (!map || !mapLoaded || !trackersActive) {
       markers.forEach((entry) => entry.marker.remove());
       markers.clear();
       return;
     }
 
-    const activeIds = new Set(devices.map((d) => d.id));
+    const activeIds = new Set(effectiveDevices.map((d) => d.id));
 
     // Remove markers for devices no longer present
     markers.forEach((entry, id) => {
@@ -229,7 +243,7 @@ export function GpsServerMapLayer({
     });
 
     // Create or update markers in place
-    for (const device of devices) {
+    for (const device of effectiveDevices) {
       let managed = markers.get(device.id);
       if (!managed) {
         managed = createTrackerMarker(device, (deviceId, ev) => {
@@ -246,7 +260,7 @@ export function GpsServerMapLayer({
         selectedDeviceIds.includes(device.id)
       );
     }
-  }, [map, mapLoaded, enabled, devices, selectedDeviceIds]);
+  }, [map, mapLoaded, trackersActive, effectiveDevices, selectedDeviceIds]);
 
   // Clean up all markers only on unmount or map instance change
   useEffect(() => {
@@ -257,9 +271,9 @@ export function GpsServerMapLayer({
     };
   }, [map]);
 
-  const selectedDevices = enabled
+  const selectedDevices = trackersActive
     ? selectedDeviceIds
-        .map((id) => devices.find((d) => d.id === id) ?? null)
+        .map((id) => effectiveDevices.find((d) => d.id === id) ?? null)
         .filter((d): d is GpsDevicePosition => d !== null)
     : [];
 
