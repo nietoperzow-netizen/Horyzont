@@ -191,7 +191,11 @@ export const usePoiStore = create<PoiStoreState>((set, get) => ({
 
   openPromoteObjectDraft: (obj) => {
     const appState = useAppStore.getState();
-    const isHq = appState.workspaceMode === 'hq_create';
+    const canHq = canEditPoiScope({
+      scope: 'hq',
+      operatorOpTeamId: appState.operatorIdentity.opTeamId,
+      workspaceMode: appState.workspaceMode,
+    });
     const nonHqTeam =
       appState.operationManifest.opTeams.find(
         (t) => t.id !== HQ_DEFAULT_OP_TEAM_ID && t.uploadPolicy !== 'immutable'
@@ -202,7 +206,7 @@ export const usePoiStore = create<PoiStoreState>((set, get) => ({
         ? sanitizeTeamId(appState.operatorIdentity.opTeamId)
         : sanitizeTeamId(nonHqTeam);
 
-    const scope: PoiScope = isHq ? 'hq' : 'team';
+    const scope: PoiScope = canHq ? 'hq' : 'team';
     const title = (obj.horizonStyle?.textContent ?? obj.name).trim() || obj.id;
 
     set({
@@ -227,7 +231,6 @@ export const usePoiStore = create<PoiStoreState>((set, get) => ({
 
   openNewCoordinateDraft: (coords, preferredScope) => {
     const appState = useAppStore.getState();
-    const isHq = appState.workspaceMode === 'hq_create';
     const canHq = canEditPoiScope({
       scope: 'hq',
       operatorOpTeamId: appState.operatorIdentity.opTeamId,
@@ -238,7 +241,7 @@ export const usePoiStore = create<PoiStoreState>((set, get) => ({
         ? 'hq'
         : preferredScope === 'team'
           ? 'team'
-          : isHq
+          : canHq
             ? 'hq'
             : 'team';
 

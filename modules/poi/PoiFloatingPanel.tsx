@@ -7,6 +7,7 @@ import {
   EyeOff,
   Link2,
   LocateFixed,
+  Lock,
   MapPin,
   MapPinned,
   Pencil,
@@ -271,13 +272,15 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     });
   }, [resolvedFavorites, searchQuery]);
 
+  const canEditHqScope = canEditPoiScope({
+    scope: 'hq',
+    operatorOpTeamId: operatorIdentity.opTeamId,
+    workspaceMode,
+  });
+
   const canCreateInActiveTab =
     activeTab === 'hq'
-      ? canEditPoiScope({
-          scope: 'hq',
-          operatorOpTeamId: operatorIdentity.opTeamId,
-          workspaceMode,
-        })
+      ? canEditHqScope
       : activeTab === 'team'
         ? canEditPoiScope({
             scope: 'team',
@@ -470,9 +473,9 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
           )}
         </div>
 
-        {activeTab === 'hq' && workspaceMode === 'field_join' && (
+        {activeTab === 'hq' && !canEditHqScope && (
           <div className="text-[10px] font-mono text-[var(--text-muted)] flex items-center gap-1.5">
-            <Shield className="w-3 h-3 shrink-0" />
+            <Lock className="w-3 h-3 shrink-0" />
             <span>{t('poi.hqReadonlyNotice')}</span>
           </div>
         )}
@@ -516,7 +519,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
               </label>
               <select
                 value={editorDraft.scope}
-                disabled={Boolean(editorDraft.id) || workspaceMode !== 'hq_create'}
+                disabled={Boolean(editorDraft.id) || !canEditHqScope}
                 onChange={(e) => {
                   const nextScope = e.target.value as PoiScope;
                   updateEditorDraft({
@@ -527,7 +530,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                 }}
                 className="w-full min-h-[40px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] disabled:opacity-60"
               >
-                {workspaceMode === 'hq_create' && (
+                {canEditHqScope && (
                   <option value="hq">{t('poi.scopeHqOption')}</option>
                 )}
                 <option value="team">{t('poi.scopeTeamOption')}</option>
@@ -541,7 +544,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                 </label>
                 <select
                   value={editorDraft.opTeamId}
-                  disabled={Boolean(editorDraft.id) || workspaceMode !== 'hq_create'}
+                  disabled={Boolean(editorDraft.id) || !canEditHqScope}
                   onChange={(e) =>
                     updateEditorDraft({ opTeamId: e.target.value })
                   }
@@ -1049,7 +1052,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                       />
                     </button>
 
-                    {editable && (
+                    {editable ? (
                       <>
                         <button
                           type="button"
@@ -1079,7 +1082,15 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </>
-                    )}
+                    ) : item.scope === 'hq' ? (
+                      <span
+                        title={t('poi.hqReadonlyNotice')}
+                        aria-label={t('poi.hqLockedLabel')}
+                        className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-subtle)]"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>

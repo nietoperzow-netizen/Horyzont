@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.33.5';
+export const APP_VERSION = '0.33.6';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.33.6',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto etykiety „HQ” oraz oznaczenia grupy przy ikonach punktów POI na mapie i w karcie podglądu na mapie, dzięki czemu punkty nadane przez HQ nie są wizualnie wyróżniane na mapie. Jednocześnie zaostrzono blokadę edycji i tworzenia punktów HQ w panelu POI tak, aby punkty HQ były zablokowane (tylko do odczytu) dla wszystkich operatorów spoza grupy HQ.',
+    summaryEn:
+      'Removed "HQ" and team scope badges next to POI map pins and from the map inspector card subtitle so HQ-assigned POIs are no longer visually distinguished on the map. Tightened HQ POI permissions in the POI panel so HQ catalog items remain locked (read-only) for anyone outside the HQ group.',
+  },
   {
     version: '0.33.5',
     date: '2026-12-09',

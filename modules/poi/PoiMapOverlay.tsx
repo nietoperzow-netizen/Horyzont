@@ -42,7 +42,6 @@ interface ManagedStandaloneMarker {
   rootEl: HTMLButtonElement;
   pinEl: HTMLSpanElement;
   pinRoot: Root;
-  scopeBadgeEl: HTMLSpanElement;
   labelEl: HTMLSpanElement;
   poiId: string;
   isDraft: boolean;
@@ -78,9 +77,7 @@ function createStandalonePoiMarker(
   const pinEl = document.createElement('span');
   pinEl.className = 'flex items-center justify-center';
   const pinRoot = createRoot(pinEl);
-  const scopeBadgeEl = document.createElement('span');
   pinWrap.appendChild(pinEl);
-  pinWrap.appendChild(scopeBadgeEl);
 
   const labelEl = document.createElement('span');
   rootEl.appendChild(pinWrap);
@@ -98,7 +95,6 @@ function createStandalonePoiMarker(
     rootEl,
     pinEl,
     pinRoot,
-    scopeBadgeEl,
     labelEl,
     poiId: resolved.item.id,
     isDraft,
@@ -194,11 +190,6 @@ function updateStandaloneMarkerVisuals(
       strokeWidth={2}
     />
   );
-
-  managed.scopeBadgeEl.className =
-    'absolute -top-0.5 left-full ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm pointer-events-none whitespace-nowrap';
-  managed.scopeBadgeEl.textContent =
-    item.scope === 'hq' ? 'HQ' : item.opTeamId.slice(0, 5);
 
   managed.labelEl.className = `absolute top-full left-1/2 -translate-x-1/2 mt-1 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
     isSelected
@@ -785,26 +776,20 @@ export function PoiMapOverlay({
           </span>
         }
         subtitle={
-          <span className="inline-flex flex-wrap items-center gap-1">
-            <span>
-              {item.scope === 'hq' ? t('poi.tabHq') : `${t('poi.tabTeam')} / ${item.opTeamId}`}
-            </span>
-            {item.role && (
-              <>
+          item.role || item.priority === 'high' ? (
+            <span className="inline-flex flex-wrap items-center gap-1">
+              {item.role && <span>{item.role}</span>}
+              {item.role && item.priority === 'high' && (
                 <span aria-hidden="true">·</span>
-                <span>{item.role}</span>
-              </>
-            )}
-            {item.priority === 'high' && (
-              <>
-                <span aria-hidden="true">·</span>
+              )}
+              {item.priority === 'high' && (
                 <span className="inline-flex items-center gap-0.5 text-[var(--status-blocked)] font-medium">
                   <AlertTriangle className="w-3 h-3 shrink-0" />
                   <span>{t('poi.priorityHigh')}</span>
                 </span>
-              </>
-            )}
-          </span>
+              )}
+            </span>
+          ) : undefined
         }
         onClose={() => setSelectedPoiKey(null)}
         closeLabel={t('app.closeLabel')}

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.33.6] - 2026-12-09
+- Removed scope badges (`HQ` / team tag) beside standalone POI icons on the map and removed scope labels from the map POI inspector subtitle (`PoiMapOverlay.tsx`) so HQ-assigned points are not distinguished on the map.
+- Tightened `canEditPoiScope` (`lib/poi/poiCatalog.ts`), draft scope defaults (`usePoiStore.ts`), and `PoiFloatingPanel.tsx` (+ `pl.json`/`en.json`) so HQ-assigned POIs are locked (read-only with lock indicator) in the POI panel for anyone outside the HQ group (`opTeamId === 'hq'` in `hq_create` mode).
+
 ## [0.33.5] - 2026-12-09
 - Removed the redundant bottom drawer collapse/expand toggle button (`onToggleDrawer`) from `ActivityRail.tsx`, its prop wiring in `WorkspaceShell.tsx`, and unused `rail.toggleDrawerClose`/`rail.toggleDrawerOpen` i18n keys.
 
