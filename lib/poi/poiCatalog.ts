@@ -215,14 +215,19 @@ export function canEditPoiScope(params: {
   workspaceMode: WorkspaceMode;
 }): boolean {
   const { scope, targetOpTeamId, operatorOpTeamId, workspaceMode } = params;
+  const normalizedOperatorTeam = sanitizeTeamId(operatorOpTeamId);
+  const isHqMember =
+    workspaceMode === 'hq_create' &&
+    normalizedOperatorTeam === HQ_DEFAULT_OP_TEAM_ID;
+
   if (scope === 'hq') {
-    return workspaceMode === 'hq_create';
+    return isHqMember;
   }
-  if (workspaceMode === 'hq_create') {
+  if (isHqMember) {
     return true;
   }
-  const effectiveTargetTeam = targetOpTeamId || operatorOpTeamId;
-  return effectiveTargetTeam === operatorOpTeamId;
+  const effectiveTargetTeam = sanitizeTeamId(targetOpTeamId || operatorOpTeamId);
+  return effectiveTargetTeam === normalizedOperatorTeam;
 }
 
 export interface ResolvedPoiState {

@@ -5,6 +5,7 @@ import { Crosshair, Eye, Trash2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useAppStore } from '@/lib/store/appStore';
 import { computeEffectiveObserverHeightM } from '@/lib/visibility/visibilityEngine';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import { useVisibilityStore } from './useVisibilityStore';
 
 export function VisibilityModule() {
@@ -72,7 +73,7 @@ export function VisibilityModule() {
         <button
           type="button"
           onClick={handleRequestPickObserver}
-          className="min-h-[36px] md:min-h-0 flex items-center gap-1 font-mono text-[11px] text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] md:min-h-0 flex items-center gap-1 font-mono text-[11px] text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Crosshair className="w-3.5 h-3.5" />
           <span>{t('map.pickObserverBtn')}</span>
@@ -88,7 +89,7 @@ export function VisibilityModule() {
           <select
             value={config.observerObjectId ?? ''}
             onChange={(e) => handleSelectObserverObject(e.target.value)}
-            className="w-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
           >
             <option value="">{t('visibility.customPoint')}</option>
             {objects.map((obj) => (
@@ -164,7 +165,7 @@ export function VisibilityModule() {
                 key={preset.offset}
                 type="button"
                 onClick={() => updateConfig({ postureOffsetM: preset.offset })}
-                className={`min-h-[38px] md:min-h-0 px-2.5 py-1.5 rounded-[6px] border text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
+                className={`min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-[6px] border text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
                     : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
@@ -181,7 +182,7 @@ export function VisibilityModule() {
             {t('visibility.effectiveEyeHeight')}
           </span>
           <span className="font-mono tabular-nums text-[var(--status-clear)] font-medium">
-            +{aboveGroundM.toFixed(2)} m ({effectiveEyeM.toFixed(1)} m n.p.m.)
+            +{aboveGroundM.toFixed(2)} m ({effectiveEyeM.toFixed(1)} {t('map.elevationUnit')})
           </span>
         </div>
       </div>
@@ -236,35 +237,34 @@ export function VisibilityModule() {
           <span className="text-xs text-[var(--text-muted)] block">
             {t('visibility.sectorMode')}
           </span>
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px]">
-            <button
-              type="button"
-              onClick={() => updateConfig({ sectorAngleDeg: 360 })}
-              className={`py-1 text-xs font-mono rounded-[4px] transition-colors cursor-pointer ${
-                config.sectorAngleDeg >= 360
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {t('visibility.full360')}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                updateConfig({
-                  sectorAngleDeg:
-                    config.sectorAngleDeg >= 360 ? 90 : config.sectorAngleDeg,
-                })
-              }
-              className={`py-1 text-xs font-mono rounded-[4px] transition-colors cursor-pointer ${
-                config.sectorAngleDeg < 360
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {t('visibility.directionalSector')}
-            </button>
-          </div>
+          <SegmentedControl<'full' | 'directional'>
+            fullWidth
+            size="sm"
+            ariaLabel={t('visibility.sectorMode')}
+            value={config.sectorAngleDeg >= 360 ? 'full' : 'directional'}
+            onChange={(mode) =>
+              updateConfig({
+                sectorAngleDeg:
+                  mode === 'full'
+                    ? 360
+                    : config.sectorAngleDeg >= 360
+                      ? 90
+                      : config.sectorAngleDeg,
+              })
+            }
+            options={[
+              {
+                value: 'full',
+                label: <span className="font-mono">{t('visibility.full360')}</span>,
+              },
+              {
+                value: 'directional',
+                label: (
+                  <span className="font-mono">{t('visibility.directionalSector')}</span>
+                ),
+              },
+            ]}
+          />
         </div>
 
         {config.sectorAngleDeg < 360 && (

@@ -7,6 +7,7 @@ import {
   EyeOff,
   Link2,
   LocateFixed,
+  Lock,
   MapPin,
   MapPinned,
   Pencil,
@@ -17,7 +18,6 @@ import {
   Trash2,
   Unlink,
   Users,
-  X,
 } from 'lucide-react';
 import { updateUiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { useI18n } from '@/lib/i18n';
@@ -32,10 +32,11 @@ import { useAppStore } from '@/lib/store/appStore';
 import type {
   MapObject,
   PoiItem,
-  PoiPriority,
   PoiScope,
   VectorLayer,
 } from '@/lib/types/domain';
+import { PanelFrame } from '@/components/panels/PanelFrame';
+import { IconCloseButton } from '@/ui/IconCloseButton';
 import { usePoiStore, type PoiPanelTab } from './usePoiStore';
 
 function makeId(prefix: string): string {
@@ -65,8 +66,6 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
   const setActiveTab = usePoiStore((s) => s.setActiveTab);
   const searchQuery = usePoiStore((s) => s.searchQuery);
   const setSearchQuery = usePoiStore((s) => s.setSearchQuery);
-  const priorityFilter = usePoiStore((s) => s.priorityFilter);
-  const setPriorityFilter = usePoiStore((s) => s.setPriorityFilter);
   const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
   const setSelectedPoiKey = usePoiStore((s) => s.setSelectedPoiKey);
   const editorDraft = usePoiStore((s) => s.editorDraft);
@@ -246,12 +245,6 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     const q = searchQuery.trim().toLowerCase();
     return list
       .filter((entry) => {
-        if (
-          priorityFilter !== 'all' &&
-          entry.item.priority !== priorityFilter
-        ) {
-          return false;
-        }
         if (!q) return true;
         return (
           entry.displayTitle.toLowerCase().includes(q) ||
@@ -266,7 +259,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
         if (diff !== 0) return diff;
         return b.item.updatedAt.localeCompare(a.item.updatedAt);
       });
-  }, [activeTab, priorityFilter, resolvedHqPois, resolvedTeamPois, searchQuery]);
+  }, [activeTab, resolvedHqPois, resolvedTeamPois, searchQuery]);
 
   const filteredFavorites = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -279,13 +272,15 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     });
   }, [resolvedFavorites, searchQuery]);
 
+  const canEditHqScope = canEditPoiScope({
+    scope: 'hq',
+    operatorOpTeamId: operatorIdentity.opTeamId,
+    workspaceMode,
+  });
+
   const canCreateInActiveTab =
     activeTab === 'hq'
-      ? canEditPoiScope({
-          scope: 'hq',
-          operatorOpTeamId: operatorIdentity.opTeamId,
-          workspaceMode,
-        })
+      ? canEditHqScope
       : activeTab === 'team'
         ? canEditPoiScope({
             scope: 'team',
@@ -347,34 +342,30 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
     };
 
     workspaceCommands.upsertPoiItem(nextItem);
+    if (
+      !editorDraft.id &&
+      editorDraft.isFavorite &&
+      !favoritedPoiIds.has(nextItem.id)
+    ) {
+      toggleFavoritePoi(nextItem, nextItem.lat, nextItem.lon, operationId);
+    }
     setActiveTab(nextItem.scope);
     setSelectedPoiKey(`poi:${nextItem.id}`);
     setEditorDraft(null);
+    window.dispatchEvent(
+      new CustomEvent('horizon:request-pick-mode', {
+        detail: { mode: 'idle', onlyIfMode: 'pick_poi' },
+      })
+    );
     workspaceCommands.flyToCoords(nextItem.lat, nextItem.lon);
   };
 
-  const renderPriorityLabel = (priority: PoiPriority) => {
-    if (priority === 'high') {
-      return (
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--status-blocked)]">
-          <AlertTriangle className="w-3 h-3 shrink-0" />
-          <span>{t('poi.priorityHigh')}</span>
-        </span>
-      );
-    }
-    if (priority === 'low') {
-      return (
-        <span className="font-mono text-[10px] text-[var(--text-subtle)]">
-          {t('poi.priorityLow')}
-        </span>
-      );
-    }
-    return (
-      <span className="font-mono text-[10px] text-[var(--text-muted)]">
-        {t('poi.priorityNormal')}
-      </span>
-    );
-  };
+  const isDraftFavorite = editorDraft
+    ? editorDraft.id
+      ? favoritedPoiIds.has(editorDraft.id)
+      : Boolean(editorDraft.isFavorite)
+    : false;
+  const isDraftHighPriority = editorDraft?.priority === 'high';
 
   const tabItems: Array<{
     id: PoiPanelTab;
@@ -404,27 +395,20 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      {/* Header */}
-      <header className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="font-[family-name:var(--font-display)] text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] truncate">
-            {t('poi.title')}
+      {/* Optional Header when mounted outside PanelFrame */}
+      {onClose && (
+        <header className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="font-[family-name:var(--font-display)] text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] truncate">
+              {t('poi.title')}
+            </div>
+            <div className="text-[10px] font-mono text-[var(--text-muted)] truncate">
+              {t('poi.subtitle')}
+            </div>
           </div>
-          <div className="text-[10px] font-mono text-[var(--text-muted)] truncate">
-            {t('poi.subtitle')}
-          </div>
-        </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('app.closeLabel')}
-            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </header>
+          <IconCloseButton onClick={onClose} label={t('app.closeLabel')} size="sm" />
+        </header>
+      )}
 
       {/* Scoped Collection Tabs: HQ · Team · Favorites */}
       <div
@@ -489,43 +473,9 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
           )}
         </div>
 
-        {activeTab !== 'favorites' && (
-          <div className="flex items-center justify-between gap-1 text-[10px] font-mono">
-            <span className="text-[var(--text-muted)] shrink-0">
-              {t('poi.priorityLabel')}:
-            </span>
-            <div className="flex items-center gap-1 overflow-x-auto">
-              {(
-                [
-                  { id: 'all', label: t('poi.filterAll') },
-                  { id: 'high', label: t('poi.priorityHigh') },
-                  { id: 'normal', label: t('poi.priorityNormal') },
-                  { id: 'low', label: t('poi.priorityLow') },
-                ] as const
-              ).map((opt) => {
-                const active = priorityFilter === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setPriorityFilter(opt.id)}
-                    className={`min-h-[36px] md:min-h-[24px] px-2 py-0.5 rounded-[6px] border transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                        : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'hq' && workspaceMode === 'field_join' && (
+        {activeTab === 'hq' && !canEditHqScope && (
           <div className="text-[10px] font-mono text-[var(--text-muted)] flex items-center gap-1.5">
-            <Shield className="w-3 h-3 shrink-0" />
+            <Lock className="w-3 h-3 shrink-0" />
             <span>{t('poi.hqReadonlyNotice')}</span>
           </div>
         )}
@@ -547,14 +497,18 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
             <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-primary)] font-medium">
               {editorDraft.id ? t('poi.editFormTitle') : t('poi.createFormTitle')}
             </div>
-            <button
-              type="button"
-              onClick={() => setEditorDraft(null)}
-              aria-label={t('app.closeLabel')}
-              className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 md:w-6 md:h-6 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <IconCloseButton
+              onClick={() => {
+                setEditorDraft(null);
+                window.dispatchEvent(
+                  new CustomEvent('horizon:request-pick-mode', {
+                    detail: { mode: 'idle', onlyIfMode: 'pick_poi' },
+                  })
+                );
+              }}
+              label={t('app.closeLabel')}
+              size="sm"
+            />
           </div>
 
           {/* Scope & Team Selector */}
@@ -565,7 +519,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
               </label>
               <select
                 value={editorDraft.scope}
-                disabled={Boolean(editorDraft.id) || workspaceMode !== 'hq_create'}
+                disabled={Boolean(editorDraft.id) || !canEditHqScope}
                 onChange={(e) => {
                   const nextScope = e.target.value as PoiScope;
                   updateEditorDraft({
@@ -576,7 +530,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                 }}
                 className="w-full min-h-[40px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] disabled:opacity-60"
               >
-                {workspaceMode === 'hq_create' && (
+                {canEditHqScope && (
                   <option value="hq">{t('poi.scopeHqOption')}</option>
                 )}
                 <option value="team">{t('poi.scopeTeamOption')}</option>
@@ -590,7 +544,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                 </label>
                 <select
                   value={editorDraft.opTeamId}
-                  disabled={Boolean(editorDraft.id) || workspaceMode !== 'hq_create'}
+                  disabled={Boolean(editorDraft.id) || !canEditHqScope}
                   onChange={(e) =>
                     updateEditorDraft({ opTeamId: e.target.value })
                   }
@@ -639,7 +593,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                     linkedLayerId: undefined,
                   })
                 }
-                className="text-[10px] text-[var(--text-primary)] hover:underline shrink-0 cursor-pointer flex items-center gap-1"
+                className="min-h-[44px] md:min-h-0 px-1.5 text-[10px] text-[var(--text-primary)] hover:underline shrink-0 cursor-pointer flex items-center gap-1"
               >
                 <Unlink className="w-3 h-3" />
                 <span>{t('poi.detachBtn')}</span>
@@ -654,7 +608,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                     })
                   );
                 }}
-                className="text-[10px] text-[var(--accent-cyan)] hover:underline shrink-0 cursor-pointer flex items-center gap-1"
+                className="min-h-[44px] md:min-h-0 px-1.5 text-[10px] text-[var(--accent-cyan)] hover:underline shrink-0 cursor-pointer flex items-center gap-1"
               >
                 <Crosshair className="w-3 h-3" />
                 <span>{t('poi.pickOnMapBtn')}</span>
@@ -673,76 +627,60 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
               value={editorDraft.title}
               onChange={(e) => updateEditorDraft({ title: e.target.value })}
               placeholder={t('poi.fieldTitlePlaceholder')}
-              className="w-full min-h-[40px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+              className="w-full min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
             />
           </div>
 
-          {/* Role & Priority */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                {t('poi.fieldRole')}
-              </label>
-              <input
-                type="text"
-                value={editorDraft.role}
-                onChange={(e) => updateEditorDraft({ role: e.target.value })}
-                placeholder={t('poi.fieldRolePlaceholder')}
-                className="w-full min-h-[40px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                {t('poi.priorityLabel')}
-              </label>
-              <select
-                value={editorDraft.priority}
-                onChange={(e) =>
-                  updateEditorDraft({
-                    priority: e.target.value as PoiPriority,
-                  })
-                }
-                className="w-full min-h-[40px] md:min-h-[32px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)]"
-              >
-                <option value="high">{t('poi.priorityHigh')}</option>
-                <option value="normal">{t('poi.priorityNormal')}</option>
-                <option value="low">{t('poi.priorityLow')}</option>
-              </select>
-            </div>
+          {/* Role */}
+          <div>
+            <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
+              {t('poi.fieldRole')}
+            </label>
+            <input
+              type="text"
+              value={editorDraft.role}
+              onChange={(e) => updateEditorDraft({ role: e.target.value })}
+              placeholder={t('poi.fieldRolePlaceholder')}
+              className="w-full min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            />
           </div>
 
-          {/* Coordinates (editable for standalone points) */}
+          {/* Coordinates (editable & draggable on map for standalone points) */}
           {editorDraft.linkMode === 'coordinates' && (
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                  Lat
-                </label>
-                <input
-                  type="number"
-                  step="0.00001"
-                  value={Number.isFinite(editorDraft.lat) ? editorDraft.lat : 0}
-                  onChange={(e) =>
-                    updateEditorDraft({ lat: parseFloat(e.target.value) })
-                  }
-                  className="w-full min-h-[40px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
-                />
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
+                    {t('poi.latLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.00001"
+                    value={Number.isFinite(editorDraft.lat) ? editorDraft.lat : 0}
+                    onChange={(e) =>
+                      updateEditorDraft({ lat: parseFloat(e.target.value) })
+                    }
+                    className="w-full min-h-[44px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
+                    {t('poi.lonLabel')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.00001"
+                    value={Number.isFinite(editorDraft.lon) ? editorDraft.lon : 0}
+                    onChange={(e) =>
+                      updateEditorDraft({ lon: parseFloat(e.target.value) })
+                    }
+                    className="w-full min-h-[44px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-[10px] font-mono text-[var(--text-muted)] mb-1">
-                  Lon
-                </label>
-                <input
-                  type="number"
-                  step="0.00001"
-                  value={Number.isFinite(editorDraft.lon) ? editorDraft.lon : 0}
-                  onChange={(e) =>
-                    updateEditorDraft({ lon: parseFloat(e.target.value) })
-                  }
-                  className="w-full min-h-[40px] md:min-h-[30px] px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] font-mono tabular-nums text-xs text-[var(--text-primary)]"
-                />
-              </div>
+              <p className="text-[10px] font-mono text-[var(--text-muted)] leading-snug">
+                {t('poi.dragDraftHint')}
+              </p>
             </div>
           )}
 
@@ -760,17 +698,82 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="flex items-center justify-end gap-1.5 pt-1">
             <button
               type="button"
-              onClick={() => setEditorDraft(null)}
-              className="min-h-[40px] md:min-h-[32px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              onClick={() => {
+                if (editorDraft.id) {
+                  const existing = poiById.get(editorDraft.id)?.item;
+                  if (existing) {
+                    toggleFavoritePoi(
+                      existing,
+                      editorDraft.lat,
+                      editorDraft.lon,
+                      operationId
+                    );
+                  }
+                } else {
+                  updateEditorDraft({ isFavorite: !editorDraft.isFavorite });
+                }
+              }}
+              title={
+                isDraftFavorite
+                  ? t('poi.removeFavoriteBtn')
+                  : t('poi.addFavoriteBtn')
+              }
+              aria-label={
+                isDraftFavorite
+                  ? t('poi.removeFavoriteBtn')
+                  : t('poi.addFavoriteBtn')
+              }
+              aria-pressed={isDraftFavorite}
+              className={`min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                isDraftFavorite
+                  ? 'border-[var(--status-warning)] bg-[var(--status-warning)]/10 text-[var(--status-warning)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+              }`}
+            >
+              <Star
+                className={`w-4 h-4 shrink-0 ${isDraftFavorite ? 'fill-current' : ''}`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateEditorDraft({
+                  priority: isDraftHighPriority ? 'normal' : 'high',
+                })
+              }
+              title={t('poi.toggleHighPriorityBtn')}
+              aria-label={t('poi.toggleHighPriorityBtn')}
+              aria-pressed={isDraftHighPriority}
+              className={`min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-[6px] border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                isDraftHighPriority
+                  ? 'border-[var(--status-blocked)] bg-[var(--status-blocked)]/10 text-[var(--status-blocked)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditorDraft(null);
+                window.dispatchEvent(
+                  new CustomEvent('horizon:request-pick-mode', {
+                    detail: { mode: 'idle', onlyIfMode: 'pick_poi' },
+                  })
+                );
+              }}
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap shrink-0"
             >
               {t('poi.cancelBtn')}
             </button>
             <button
               type="submit"
-              className="min-h-[40px] md:min-h-[32px] px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-medium cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               {t('poi.saveBtn')}
             </button>
@@ -881,7 +884,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                         }}
                         title={t('poi.centerBtn')}
                         aria-label={t('poi.centerBtn')}
-                        className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                       >
                         <LocateFixed className="w-3.5 h-3.5" />
                       </button>
@@ -890,7 +893,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                         onClick={() => removeFavorite(entry.fav.id, operationId)}
                         title={t('poi.removeFavoriteBtn')}
                         aria-label={t('poi.removeFavoriteBtn')}
-                        className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:bg-[var(--surface-hover)] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -969,25 +972,29 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                       <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                         {resolved.displayTitle}
                       </span>
+                      {item.priority === 'high' && (
+                        <AlertTriangle
+                          className="w-3.5 h-3.5 text-[var(--status-blocked)] shrink-0"
+                          aria-label={t('poi.priorityHigh')}
+                        />
+                      )}
                     </div>
 
                     <div className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] flex flex-wrap items-center gap-1">
-                      {renderPriorityLabel(item.priority)}
                       {item.role && (
                         <>
-                          <span aria-hidden="true">·</span>
                           <span className="text-[var(--text-secondary)]">
                             {item.role}
                           </span>
+                          <span aria-hidden="true">·</span>
                         </>
                       )}
                       {item.scope === 'team' && (
                         <>
-                          <span aria-hidden="true">·</span>
                           <span>{item.opTeamId}</span>
+                          <span aria-hidden="true">·</span>
                         </>
                       )}
-                      <span aria-hidden="true">·</span>
                       <span>
                         {resolved.lat.toFixed(4)}, {resolved.lon.toFixed(4)}
                       </span>
@@ -1034,7 +1041,7 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                           : t('poi.addFavoriteBtn')
                       }
                       aria-pressed={isFav}
-                      className={`min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                      className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
                         isFav
                           ? 'text-[var(--status-warning)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
@@ -1045,14 +1052,14 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                       />
                     </button>
 
-                    {editable && (
+                    {editable ? (
                       <>
                         <button
                           type="button"
                           onClick={() => openEditPoiDraft(item)}
                           title={t('poi.editBtn')}
                           aria-label={t('poi.editBtn')}
-                          className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -1070,12 +1077,20 @@ export function PoiCatalogContent({ onClose }: PoiCatalogContentProps) {
                           }}
                           title={t('poi.deleteBtn')}
                           aria-label={t('poi.deleteBtn')}
-                          className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-blocked)] hover:bg-[var(--surface-hover)] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </>
-                    )}
+                    ) : item.scope === 'hq' ? (
+                      <span
+                        title={t('poi.hqReadonlyNotice')}
+                        aria-label={t('poi.hqLockedLabel')}
+                        className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-subtle)]"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -1106,14 +1121,18 @@ export function PoiFloatingPanel({
     layerManagerOpen && !drawerOpen ? 'left-3 xl:left-[408px]' : 'left-3';
 
   return (
-    <aside
-      aria-label={t('poi.title')}
-      data-panel-id="floating_poi_panel"
-      className={`absolute top-3 ${offsetClass} z-[22] w-[392px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden`}
+    <PanelFrame
+      panelId="floating_poi_panel"
+      variant="floating"
+      title={t('poi.title')}
+      subtitle={t('poi.subtitle')}
+      onClose={() => updateUiLayoutPreferences({ poiPanelOpen: false })}
+      closeLabel={t('app.closeLabel')}
+      scrollable={false}
+      bodyClassName="flex-1 min-h-0 flex flex-col"
+      className={`absolute top-3 ${offsetClass} z-[22] w-[392px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)]`}
     >
-      <PoiCatalogContent
-        onClose={() => updateUiLayoutPreferences({ poiPanelOpen: false })}
-      />
-    </aside>
+      <PoiCatalogContent />
+    </PanelFrame>
   );
 }

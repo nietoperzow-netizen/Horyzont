@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import * as maplibregl from 'maplibre-gl';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
@@ -10,7 +11,6 @@ import {
   MapPin,
   Pencil,
   Star,
-  X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { MapContextMenuSection } from '@/lib/map/contextMenuTypes';
@@ -22,21 +22,31 @@ import {
 } from '@/lib/poi/poiCatalog';
 import { useAppStore } from '@/lib/store/appStore';
 import type { MapObject, PoiItem, VectorLayer } from '@/lib/types/domain';
+import { useDrawingStore } from '@/modules/drawing/useDrawingStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
+import { MapInspectorCard } from '@/ui/MapInspectorCard';
+import { StatusNotice } from '@/ui/StatusNotice';
 import { usePoiStore } from './usePoiStore';
 
 interface PoiMapOverlayProps {
   map: MapLibreMap | null;
   mapLoaded: boolean;
   basemapMode?: 'osm' | 'dark';
+  suppressInteractions?: boolean;
 }
+
+const DRAFT_TEMP_POI_ID = '__draft_poi__';
 
 interface ManagedStandaloneMarker {
   marker: maplibregl.Marker;
   rootEl: HTMLButtonElement;
   pinEl: HTMLSpanElement;
-  scopeBadgeEl: HTMLSpanElement;
+  pinRoot: Root;
   labelEl: HTMLSpanElement;
+  poiId: string;
+  isDraft: boolean;
+  isDragging: boolean;
+  suppressNextClick: boolean;
 }
 
 interface ManagedHighlightMarker {
@@ -48,74 +58,145 @@ interface ManagedHighlightMarker {
 function createStandalonePoiMarker(
   resolved: ResolvedPoiState,
   isSelected: boolean,
-  onSelect: (poiId: string) => void
+  isDraft: boolean,
+  suppressInteractions: boolean,
+  shouldSuppressClick: () => boolean,
+  onSelect: (poiId: string) => void,
+  onDragCoords: (lat: number, lon: number) => void
 ): ManagedStandaloneMarker {
   const rootEl = document.createElement('button');
   rootEl.type = 'button';
   rootEl.className =
-    'group relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] bg-transparent border-0 p-0 cursor-pointer focus:outline-none select-none';
+    'group flex items-end justify-center w-11 h-11 bg-transparent border-0 p-0 focus:outline-none select-none';
   rootEl.setAttribute('aria-label', resolved.displayTitle);
 
   const pinWrap = document.createElement('span');
-  pinWrap.className = 'relative flex items-center justify-center pointer-events-none';
+  pinWrap.className =
+    'relative flex items-end justify-center w-8 h-8 pointer-events-none';
 
   const pinEl = document.createElement('span');
-  const scopeBadgeEl = document.createElement('span');
+  pinEl.className = 'flex items-center justify-center';
+  const pinRoot = createRoot(pinEl);
   pinWrap.appendChild(pinEl);
-  pinWrap.appendChild(scopeBadgeEl);
 
   const labelEl = document.createElement('span');
   rootEl.appendChild(pinWrap);
   rootEl.appendChild(labelEl);
 
-  rootEl.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    onSelect(resolved.item.id);
-  });
-
   const marker = new maplibregl.Marker({
     element: rootEl,
-    anchor: 'center',
+    anchor: 'bottom',
+    offset: [0, 2],
+    draggable: isDraft && !suppressInteractions,
   }).setLngLat([resolved.lon, resolved.lat]);
 
-  const managed = { marker, rootEl, pinEl, scopeBadgeEl, labelEl };
-  updateStandaloneMarkerVisuals(managed, resolved, isSelected);
+  const managed: ManagedStandaloneMarker = {
+    marker,
+    rootEl,
+    pinEl,
+    pinRoot,
+    labelEl,
+    poiId: resolved.item.id,
+    isDraft,
+    isDragging: false,
+    suppressNextClick: false,
+  };
+
+  rootEl.addEventListener('click', (ev) => {
+    if (shouldSuppressClick() || managed.suppressNextClick) {
+      return;
+    }
+    ev.stopPropagation();
+    onSelect(managed.poiId);
+  });
+
+  marker.on('dragstart', () => {
+    managed.isDragging = true;
+    managed.suppressNextClick = true;
+  });
+
+  marker.on('drag', () => {
+    if (!managed.isDraft) return;
+    const ll = marker.getLngLat();
+    onDragCoords(
+      Number(ll.lat.toFixed(6)),
+      Number(ll.lng.toFixed(6))
+    );
+  });
+
+  marker.on('dragend', () => {
+    managed.isDragging = false;
+    if (managed.isDraft) {
+      const ll = marker.getLngLat();
+      onDragCoords(
+        Number(ll.lat.toFixed(6)),
+        Number(ll.lng.toFixed(6))
+      );
+    }
+    window.setTimeout(() => {
+      managed.suppressNextClick = false;
+    }, 150);
+  });
+
+  updateStandaloneMarkerVisuals(
+    managed,
+    resolved,
+    isSelected,
+    isDraft,
+    suppressInteractions
+  );
   return managed;
 }
 
 function updateStandaloneMarkerVisuals(
   managed: ManagedStandaloneMarker,
   resolved: ResolvedPoiState,
-  isSelected: boolean
+  isSelected: boolean,
+  isDraft: boolean,
+  suppressInteractions: boolean
 ): void {
   const { item } = resolved;
-  managed.marker.setLngLat([resolved.lon, resolved.lat]);
+  managed.poiId = item.id;
+  managed.isDraft = isDraft;
+
+  if (!managed.isDragging) {
+    managed.marker.setLngLat([resolved.lon, resolved.lat]);
+  }
+
+  const canDrag = isDraft && !suppressInteractions;
+  managed.marker.setDraggable(canDrag);
+
   managed.rootEl.setAttribute('aria-label', resolved.displayTitle);
+  managed.rootEl.classList.toggle('pointer-events-none', suppressInteractions);
+  managed.rootEl.classList.toggle('pointer-events-auto', !suppressInteractions);
+  managed.rootEl.classList.toggle('cursor-crosshair', suppressInteractions);
+  managed.rootEl.classList.toggle('cursor-grab', !suppressInteractions && canDrag);
+  managed.rootEl.classList.toggle('active:cursor-grabbing', !suppressInteractions && canDrag);
+  managed.rootEl.classList.toggle('cursor-pointer', !suppressInteractions && !canDrag);
 
-  const priorityBorder =
-    item.priority === 'high'
-      ? 'border-[var(--status-blocked)]'
-      : item.priority === 'low'
-        ? 'border-[var(--border-subtle)]'
-        : 'border-[var(--accent-primary)]';
+  managed.pinEl.className = isDraft
+    ? 'flex items-center justify-center rounded-full ring-2 ring-[var(--accent-cyan)] bg-[var(--surface-elevated)]/85'
+    : 'flex items-center justify-center';
 
-  managed.pinEl.className = `flex items-center justify-center w-6 h-6 rounded-[6px] border-2 shadow-[var(--ring-card)] transition-transform ${
-    isSelected
-      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border-[var(--accent-primary)] scale-110'
-      : `bg-[var(--surface-elevated)] text-[var(--text-primary)] ${priorityBorder}`
-  }`;
-  managed.pinEl.textContent = item.priority === 'high' ? '!' : '◆';
-  managed.pinEl.style.fontSize = '11px';
-  managed.pinEl.style.fontWeight = '700';
+  const pinColorClass = isSelected
+    ? 'text-[var(--accent-primary-fg)] fill-[var(--accent-primary)] scale-110'
+    : item.priority === 'high'
+      ? 'text-[var(--status-blocked)] fill-[var(--surface-elevated)]'
+      : 'text-[var(--text-primary)] fill-[var(--surface-elevated)]';
 
-  managed.scopeBadgeEl.className =
-    'ml-1 px-1 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[9px] font-mono font-medium uppercase text-[var(--text-secondary)] shadow-sm';
-  managed.scopeBadgeEl.textContent = item.scope === 'hq' ? 'HQ' : item.opTeamId.slice(0, 5);
+  managed.pinRoot.render(
+    <MapPin
+      className={`w-7 h-7 ${pinColorClass} shrink-0 drop-shadow-sm transition-transform`}
+      strokeWidth={2}
+    />
+  );
 
-  managed.labelEl.className = `mt-0.5 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
+  managed.labelEl.className = `absolute top-full left-1/2 -translate-x-1/2 mt-1 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
     isSelected
       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--accent-primary)]'
-      : 'bg-[var(--surface-elevated)]/95 text-[var(--text-primary)] border border-[var(--border-subtle)]'
+      : isDraft
+        ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--accent-cyan)]'
+        : 'bg-[var(--surface-elevated)]/95 text-[var(--text-primary)] border border-[var(--border-subtle)]'
   }`;
   managed.labelEl.textContent = resolved.displayTitle;
 }
@@ -169,12 +250,20 @@ function updateHighlightMarkerVisuals(
   managed.badgeEl.textContent = hasPoi && hasFav ? 'POI★' : hasPoi ? 'POI' : '★';
 }
 
-export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
+export function PoiMapOverlay({
+  map,
+  mapLoaded,
+  suppressInteractions = false,
+}: PoiMapOverlayProps) {
   const { t } = useI18n();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+  const suppressInteractionsRef = useRef(suppressInteractions);
+  useEffect(() => {
+    suppressInteractionsRef.current = suppressInteractions;
+  }, [suppressInteractions]);
 
   const operationId = useAppStore((s) => s.operationId);
   const workspaceMode = useAppStore((s) => s.workspaceMode);
@@ -191,6 +280,7 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
   const syncOperationFavorites = usePoiStore((s) => s.syncOperationFavorites);
   const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
   const setSelectedPoiKey = usePoiStore((s) => s.setSelectedPoiKey);
+  const editorDraft = usePoiStore((s) => s.editorDraft);
   const toggleFavoritePoi = usePoiStore((s) => s.toggleFavoritePoi);
   const openEditPoiDraft = usePoiStore((s) => s.openEditPoiDraft);
 
@@ -210,10 +300,14 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
 
   // Dismiss POI detail selection whenever another bottom-center inspector (layer object / drawing tool) takes ownership
   useEffect(() => {
-    if (activeInspectorOwner !== 'poi' && selectedPoiKey?.startsWith('poi:')) {
+    if (activeInspectorOwner !== 'poi' && selectedPoiKey !== null) {
       usePoiStore.getState().setSelectedPoiKey(null);
     }
   }, [activeInspectorOwner, selectedPoiKey]);
+
+  const drawingDockVisible = useDrawingStore(
+    (s) => s.drawingBarOpen || s.activeTool !== 'select'
+  );
 
   useEffect(() => {
     const handleReset = () => {
@@ -386,6 +480,92 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     [resolvedScopedPois]
   );
 
+  const activeDraftPoiId = useMemo(() => {
+    if (
+      !editorDraft ||
+      editorDraft.linkMode !== 'coordinates' ||
+      !Number.isFinite(editorDraft.lat) ||
+      !Number.isFinite(editorDraft.lon)
+    ) {
+      return null;
+    }
+    return editorDraft.id ?? DRAFT_TEMP_POI_ID;
+  }, [editorDraft]);
+
+  const renderedStandalonePois = useMemo(() => {
+    if (
+      !editorDraft ||
+      editorDraft.linkMode !== 'coordinates' ||
+      !Number.isFinite(editorDraft.lat) ||
+      !Number.isFinite(editorDraft.lon)
+    ) {
+      return standalonePois;
+    }
+
+    const draftId = editorDraft.id ?? DRAFT_TEMP_POI_ID;
+    const draftTitle =
+      editorDraft.title.trim() || t('poi.draftMarkerFallback');
+    const existingIdx = standalonePois.findIndex((r) => r.item.id === draftId);
+
+    const draftResolved: ResolvedPoiState =
+      existingIdx >= 0
+        ? {
+            ...standalonePois[existingIdx],
+            item: {
+              ...standalonePois[existingIdx].item,
+              scope: editorDraft.scope,
+              opTeamId: editorDraft.opTeamId,
+              title: draftTitle,
+              role: editorDraft.role,
+              priority: editorDraft.priority,
+              notesMd: editorDraft.notesMd,
+              linkMode: 'coordinates',
+              lat: editorDraft.lat,
+              lon: editorDraft.lon,
+            },
+            lat: editorDraft.lat,
+            lon: editorDraft.lon,
+            displayTitle: draftTitle,
+          }
+        : {
+            item: {
+              id: draftId,
+              scope: editorDraft.scope,
+              opTeamId: editorDraft.opTeamId,
+              title: draftTitle,
+              role: editorDraft.role,
+              priority: editorDraft.priority,
+              notesMd: editorDraft.notesMd,
+              linkMode: 'coordinates',
+              lat: editorDraft.lat,
+              lon: editorDraft.lon,
+              createdAt: '',
+              updatedAt: '',
+              authorUid: operatorIdentity.uid,
+              authorName: operatorIdentity.displayName || operatorIdentity.uid,
+            },
+            lat: editorDraft.lat,
+            lon: editorDraft.lon,
+            displayTitle: draftTitle,
+            linkedObject: null,
+            linkedLayer: null,
+            sourceStatus: 'standalone',
+          };
+
+    if (existingIdx >= 0) {
+      const next = [...standalonePois];
+      next[existingIdx] = draftResolved;
+      return next;
+    }
+    return [...standalonePois, draftResolved];
+  }, [
+    editorDraft,
+    operatorIdentity.displayName,
+    operatorIdentity.uid,
+    standalonePois,
+    t,
+  ]);
+
   // Objects that should show a non-blocking POI / Favorite visual highlight ring
   const highlightedObjects = useMemo(() => {
     const agg = new Map<
@@ -437,38 +617,61 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     return agg;
   }, [favorites, hiddenFeatureIds, objectsById, resolvedScopedPois, visibleLayerIds]);
 
-  // Sync standalone POI pin markers
+  // Sync standalone POI pin markers (including live editable/draggable drafts)
   useEffect(() => {
     if (!map || !mapLoaded) return;
 
     const current = standaloneMarkersRef.current;
-    const nextIds = new Set(standalonePois.map((r) => r.item.id));
+    const nextIds = new Set(renderedStandalonePois.map((r) => r.item.id));
 
     for (const [id, managed] of current.entries()) {
       if (!nextIds.has(id)) {
         managed.marker.remove();
+        queueMicrotask(() => managed.pinRoot.unmount());
         current.delete(id);
       }
     }
 
-    for (const resolved of standalonePois) {
-      const isSelected = selectedPoiKey === `poi:${resolved.item.id}`;
+    for (const resolved of renderedStandalonePois) {
+      const isDraft = activeDraftPoiId === resolved.item.id;
+      const isSelected =
+        selectedPoiKey === `poi:${resolved.item.id}` || isDraft;
       const existing = current.get(resolved.item.id);
       if (existing) {
-        updateStandaloneMarkerVisuals(existing, resolved, isSelected);
+        updateStandaloneMarkerVisuals(
+          existing,
+          resolved,
+          isSelected,
+          isDraft,
+          suppressInteractions
+        );
       } else {
         const created = createStandalonePoiMarker(
           resolved,
           isSelected,
+          isDraft,
+          suppressInteractions,
+          () => suppressInteractionsRef.current,
           (poiId) => {
+            if (poiId === DRAFT_TEMP_POI_ID) return;
             usePoiStore.getState().setSelectedPoiKey(`poi:${poiId}`);
+          },
+          (lat, lon) => {
+            usePoiStore.getState().updateEditorDraft({ lat, lon });
           }
         );
         created.marker.addTo(map);
         current.set(resolved.item.id, created);
       }
     }
-  }, [map, mapLoaded, selectedPoiKey, standalonePois]);
+  }, [
+    activeDraftPoiId,
+    map,
+    mapLoaded,
+    renderedStandalonePois,
+    selectedPoiKey,
+    suppressInteractions,
+  ]);
 
   // Sync linked-object highlight ring markers
   useEffect(() => {
@@ -514,6 +717,7 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     return () => {
       for (const managed of standaloneMap.values()) {
         managed.marker.remove();
+        queueMicrotask(() => managed.pinRoot.unmount());
       }
       standaloneMap.clear();
       for (const managed of highlightMap.values()) {
@@ -527,8 +731,12 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
   const selectedPoiResolved = useMemo(() => {
     if (!selectedPoiKey || !selectedPoiKey.startsWith('poi:')) return null;
     const id = selectedPoiKey.slice(4);
-    return resolvedScopedPois.find((r) => r.item.id === id) ?? null;
-  }, [resolvedScopedPois, selectedPoiKey]);
+    return (
+      renderedStandalonePois.find((r) => r.item.id === id) ??
+      resolvedScopedPois.find((r) => r.item.id === id) ??
+      null
+    );
+  }, [renderedStandalonePois, resolvedScopedPois, selectedPoiKey]);
 
   if (!selectedPoiResolved || activeInspectorOwner !== 'poi') return null;
 
@@ -543,122 +751,116 @@ export function PoiMapOverlay({ map, mapLoaded }: PoiMapOverlayProps) {
     workspaceMode,
   });
 
+  const bottomOffsetClass = drawingDockVisible
+    ? 'bottom-[106px] md:bottom-[62px]'
+    : 'bottom-14 md:bottom-3';
+
   return (
     <div
       role="dialog"
       aria-label={selectedPoiResolved.displayTitle}
-      className="absolute bottom-[106px] md:bottom-[62px] left-1/2 -translate-x-1/2 z-30 w-[340px] max-w-[calc(100%-24px)] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-3 space-y-2 pointer-events-auto"
+      className={`absolute ${bottomOffsetClass} left-1/2 -translate-x-1/2 z-30 w-[340px] max-w-[calc(100%-24px)] pointer-events-auto`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {item.linkMode === 'object' ? (
-              <Link2 className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
-            ) : (
-              <MapPin className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
-            )}
-            <span className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
-              {selectedPoiResolved.displayTitle}
-            </span>
-          </div>
-          <div className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] flex flex-wrap items-center gap-1 mt-0.5">
-            <span>
-              {item.scope === 'hq' ? t('poi.tabHq') : `${t('poi.tabTeam')} / ${item.opTeamId}`}
-            </span>
-            {item.role && (
-              <>
+      <MapInspectorCard
+        className="border-[var(--border-strong)]"
+        badge={
+          item.linkMode === 'object' ? (
+            <Link2 className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
+          ) : (
+            <MapPin className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />
+          )
+        }
+        title={
+          <span className="font-[family-name:var(--font-display)] font-medium">
+            {selectedPoiResolved.displayTitle}
+          </span>
+        }
+        subtitle={
+          item.role || item.priority === 'high' ? (
+            <span className="inline-flex flex-wrap items-center gap-1">
+              {item.role && <span>{item.role}</span>}
+              {item.role && item.priority === 'high' && (
                 <span aria-hidden="true">·</span>
-                <span>{item.role}</span>
-              </>
-            )}
-            <span aria-hidden="true">·</span>
-            <span
-              className={
-                item.priority === 'high' ? 'text-[var(--status-blocked)] font-medium' : ''
-              }
-            >
-              {item.priority === 'high'
-                ? t('poi.priorityHigh')
-                : item.priority === 'low'
-                  ? t('poi.priorityLow')
-                  : t('poi.priorityNormal')}
+              )}
+              {item.priority === 'high' && (
+                <span className="inline-flex items-center gap-0.5 text-[var(--status-blocked)] font-medium">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>{t('poi.priorityHigh')}</span>
+                </span>
+              )}
             </span>
+          ) : undefined
+        }
+        onClose={() => setSelectedPoiKey(null)}
+        closeLabel={t('app.closeLabel')}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                toggleFavoritePoi(
+                  item,
+                  selectedPoiResolved.lat,
+                  selectedPoiResolved.lon,
+                  operationId
+                )
+              }
+              className={`min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 cursor-pointer ${
+                isFav
+                  ? 'border-[var(--status-warning)] text-[var(--status-warning)] bg-[var(--surface-primary)]'
+                  : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-primary)]'
+              }`}
+            >
+              <Star className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
+              <span>{isFav ? t('poi.favoritedShort') : t('poi.addFavoriteBtn')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                workspaceCommands.flyToCoords(
+                  selectedPoiResolved.lat,
+                  selectedPoiResolved.lon
+                )
+              }
+              className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
+            >
+              <LocateFixed className="w-3 h-3" />
+              <span>{t('poi.centerBtn')}</span>
+            </button>
+
+            {editable && (
+              <button
+                type="button"
+                onClick={() => openEditPoiDraft(item)}
+                className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>{t('poi.editBtn')}</span>
+              </button>
+            )}
           </div>
+        }
+      >
+        <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
+          {selectedPoiResolved.lat.toFixed(5)}, {selectedPoiResolved.lon.toFixed(5)}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSelectedPoiKey(null)}
-          aria-label={t('app.closeLabel')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
-        {selectedPoiResolved.lat.toFixed(5)}, {selectedPoiResolved.lon.toFixed(5)}
-      </div>
-
-      {selectedPoiResolved.sourceStatus === 'object_missing' && (
-        <div className="text-[10px] font-mono text-[var(--status-blocked)] flex items-center gap-1">
-          <AlertTriangle className="w-3 h-3 shrink-0" />
-          <span>{t('poi.statusSourceMissing')}</span>
-        </div>
-      )}
-
-      {item.notesMd && (
-        <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-          {item.notesMd}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-[var(--border-subtle)]">
-        <button
-          type="button"
-          onClick={() =>
-            toggleFavoritePoi(
-              item,
-              selectedPoiResolved.lat,
-              selectedPoiResolved.lon,
-              operationId
-            )
-          }
-          className={`min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border text-[11px] font-mono flex items-center gap-1 cursor-pointer ${
-            isFav
-              ? 'border-[var(--status-warning)] text-[var(--status-warning)] bg-[var(--surface-primary)]'
-              : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-primary)]'
-          }`}
-        >
-          <Star className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
-          <span>{isFav ? t('poi.favoritedShort') : t('poi.addFavoriteBtn')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            workspaceCommands.flyToCoords(
-              selectedPoiResolved.lat,
-              selectedPoiResolved.lon
-            )
-          }
-          className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[11px] font-mono text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center gap-1 cursor-pointer"
-        >
-          <LocateFixed className="w-3 h-3" />
-          <span>{t('poi.centerBtn')}</span>
-        </button>
-
-        {editable && (
-          <button
-            type="button"
-            onClick={() => openEditPoiDraft(item)}
-            className="min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+        {selectedPoiResolved.sourceStatus === 'object_missing' && (
+          <StatusNotice
+            tone="danger"
+            icon={<AlertTriangle className="w-3.5 h-3.5" />}
           >
-            <Pencil className="w-3 h-3" />
-            <span>{t('poi.editBtn')}</span>
-          </button>
+            {t('poi.statusSourceMissing')}
+          </StatusNotice>
         )}
-      </div>
+
+        {item.notesMd && (
+          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            {item.notesMd}
+          </p>
+        )}
+      </MapInspectorCard>
     </div>
   );
 }

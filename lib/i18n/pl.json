@@ -58,8 +58,6 @@
     "toggleLayerManager": "Menedżer warstw GeoJSON",
     "togglePoiPanel": "Katalog POI i Ulubione",
     "toggleDrawingBar": "Pasek narzędzi rysowania",
-    "toggleDrawerClose": "Zwiń panel boczny",
-    "toggleDrawerOpen": "Rozwiń panel boczny",
     "toggleLosTray": "Pokaż / ukryj profil terenu LoS",
     "toggleBasemap": "Przełącz podkład mapy (OSM / Ciemna)"
   },
@@ -80,13 +78,15 @@
     "pickingTargetHint": "Kliknij dowolny punkt na mapie, aby wyliczyć linię LoS i profil",
     "pickingObjectHint": "Kliknij na mapie, aby umieścić nowy obiekt",
     "pickingPoiHint": "Kliknij na mapie, aby wskazać współrzędne dla punktu POI",
+    "pickingDevMockGpsHint": "Kliknij na mapie, aby ustawić pozycję GPS MOCKUP TRACKER",
     "pickingMoveObjectHint": "Kliknij na mapie nowe położenie wybranego obiektu",
     "centerOnDefault": "Centruj rejon",
     "zoomIn": "Przybliż",
     "zoomOut": "Oddal",
     "legendVisible": "Obszar widoczny",
     "legendLosClear": "LoS drożny",
-    "legendLosBlocked": "LoS przesłonięty"
+    "legendLosBlocked": "LoS przesłonięty",
+    "elevationUnit": "m n.p.m."
   },
   "visibility": {
     "sectionTitle": "Analiza zasięgu i dróg widzenia",
@@ -352,7 +352,10 @@
     "importJsonError": "Nieprawidłowy format pliku JSON.",
     "resetScenarioBtn": "Przywróć dane startowe",
     "resetBrowserStateBtn": "Wyczyść stan i pamięć przeglądarki",
-    "resetBrowserStateSuccess": "Wyczyszczono pamięć przeglądarki. Za chwilę nastąpi restart."
+    "resetBrowserStateSuccess": "Wyczyszczono pamięć przeglądarki. Za chwilę nastąpi restart.",
+    "hqDefaultTeamName": "Zespół",
+    "hqTeamFolderLabel": "Warstwy",
+    "hqTeamMediaLabel": "Media"
   },
   "status": {
     "synced_hub": "Zsynchronizowano z Hubem",
@@ -405,7 +408,13 @@
     "interval10m": "10 min",
     "autoSyncLayerDone": "Zsynchronizowano warstwę na Google Drive",
     "pullSyncResult": "Pobrano aktualizacje operacji",
-    "offlineError": "Brak połączenia z siecią (tryb Offgrid) — zmiany zapisano lokalnie."
+    "offlineError": "Brak połączenia z siecią (tryb Offgrid) — zmiany zapisano lokalnie.",
+    "backendNasDesc": "Lokalny hub (Raspberry Pi / LAN) przez żądanie HTTP lub punkt końcowy REST.",
+    "backendLocalDesc": "Dane zapisywane wyłącznie w pamięci przeglądarki, folderze na dysku lub eksportowane do ZIP/JSON.",
+    "badgeDriveConnected": "Google Drive",
+    "badgeDriveDisconnected": "Drive (rozłączono)",
+    "badgeNas": "Lokalny NAS",
+    "badgeOffline": "Tylko lokalnie"
   },
   "modes": {
     "modalTitle": "Tryb pracy i operacja",
@@ -446,7 +455,12 @@
     "joinDownloading": "Pobieranie plików operacji...",
     "joinSuccess": "Pobrano operację",
     "joinLocalDiskBtn": "Otwórz z dysku lokalnego / pendrive",
-    "joinOrLocalDiskHint": "Alternatywnie: wskaż folder misji na pendrive lub dysku lokalnym"
+    "joinOrLocalDiskHint": "Alternatywnie: wskaż folder misji na pendrive lub dysku lokalnym",
+    "newOperationDefaultName": "Nowa operacja",
+    "localOperationDefaultName": "Operacja lokalna",
+    "localDiskManifestMissing": "Wybrany folder nie zawiera poprawnego pliku operation.json.",
+    "hqOpNamePlaceholder": "np. Operacja Karpaty 2026",
+    "hqOpIdPlaceholder": "np. operacja-karpaty-2026"
   },
   "overlays": {
     "triggerTitle": "Pogodowe warstwy mapy",
@@ -530,7 +544,9 @@
     "windApplyOptionsBtn": "Zastosuj ustawienia",
     "regionalBufferTitle": "Bufor regionalny",
     "regionalBufferDesc": "Pobiera stałe tło synoptyczne dla wybranego promienia. Narysowany obszar stanowi precyzyjną maskę widokową.",
-    "clipToRoiLabel": "Maska taktyczna (przytnij do narysowanego obszaru)"
+    "clipToRoiLabel": "Maska taktyczna (przytnij do narysowanego obszaru)",
+    "stateOn": "WŁ",
+    "stateOff": "WYŁ"
   },
   "contextMenu": {
     "ariaLabel": "Menu kontekstowe mapy",
@@ -543,6 +559,7 @@
     "useObjectAsObserver": "Analizuj widoczność stąd",
     "checkLosToObject": "Sprawdź LoS do obiektu",
     "editObjectInPanel": "Pokaż / edytuj w panelu",
+    "inspectObjectInPanel": "Pokaż informacje",
     "moveObjectOnMap": "Przesuń obiekt na mapie",
     "drawWeatherAreaHere": "Narysuj obszar pogody",
     "copyCoords": "Kopiuj współrzędne",
@@ -711,7 +728,8 @@
     "priorityHigh": "Wysoki",
     "priorityNormal": "Normalny",
     "priorityLow": "Niski",
-    "hqReadonlyNotice": "Katalog POI operacji (HQ) jest w trybie Teren tylko do odczytu.",
+    "hqReadonlyNotice": "Katalog POI operacji (HQ) jest zablokowany (tylko do odczytu) dla wszystkich spoza grupy HQ.",
+    "hqLockedLabel": "Punkt POI nadany przez HQ (zablokowany)",
     "favoritesLocalNotice": "Lista lokalnych zakładek w tej przeglądarce — nie jest wysyłana do zespołu.",
     "createFormTitle": "Nowy punkt POI",
     "editFormTitle": "Edycja punktu POI",
@@ -747,7 +765,36 @@
     "removeFavoriteBtn": "Usuń z ulubionych",
     "favoritedShort": "W ulubionych",
     "editBtn": "Edytuj",
-    "deleteBtn": "Usuń"
+    "deleteBtn": "Usuń",
+    "latLabel": "Szer. (Lat)",
+    "lonLabel": "Dł. (Lon)",
+    "draftMarkerFallback": "Nowy POI",
+    "dragDraftHint": "Przeciągnij znacznik bezpośrednio na mapie (LPM / dotyk) lub użyj «Wskaż na mapie».",
+    "toggleHighPriorityBtn": "Przełącz wysoki priorytet"
+  },
+  "chat": {
+    "title": "Czat Taktyczny",
+    "channelTactical": "#taktyczny",
+    "channelHq": "#sztab-hq",
+    "channelGeneral": "#ogólny",
+    "attachMapCoords": "Dołącz współrzędne środka mapy",
+    "gpsShort": "GPS",
+    "inputPlaceholder": "Wpisz wiadomość lub meldunek..."
+  },
+  "devTools": {
+    "triggerLabel": "DEV",
+    "triggerTitle": "Opcje deweloperskie (Ctrl+Shift+D)",
+    "title": "Opcje deweloperskie",
+    "subtitle": "Narzędzia testowe i podglądowe",
+    "mockGpsLabel": "GPS MOCKUP TRACKER",
+    "mockGpsHint": "Lokalny symbol testowy w przeglądarce bez zapisu na serwer",
+    "pickPositionBtn": "Wskaż pozycję na mapie",
+    "placeAtCenterBtn": "Środek mapy",
+    "focusTrackerBtn": "Centruj",
+    "rotateHeadingBtn": "Obróć kurs (+45°)",
+    "addSlotBtn": "Dodaj",
+    "removeSlotBtn": "Usuń punkt testowy",
+    "localOnlyNotice": "Funkcje w tej palecie działają wyłącznie lokalnie w pamięci przeglądarki i nie wpływają na produkcyjne warstwy ani webhook Traccara."
   }
 }
 

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Maximize2, Minimize2, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { DRAWING_COLOR_SWATCHES } from '@/lib/drawing/drawingTypes';
+import { MAP_INTERACTION_RULES, useEscapeAction } from '@/lib/map/mapInteractions';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   findSymbolById,
@@ -12,6 +12,9 @@ import {
   type SymbolPack,
 } from '@/lib/symbols/symbolRegistry';
 import type { HorizonScaleMode } from '@/lib/types/domain';
+import { ColorSwatchPicker } from '@/ui/ColorSwatchPicker';
+import { IconCloseButton } from '@/ui/IconCloseButton';
+import { ScaleModeToggle } from '@/ui/ScaleModeToggle';
 import { SymbolGlyph } from '@/ui/SymbolGlyph';
 import { useDrawingStore, type SymbolPickerTarget } from './useDrawingStore';
 
@@ -55,20 +58,23 @@ function SymbolPickerPopoverInner({
   const [customLabel, setCustomLabel] = useState('');
   const [notesMd, setNotesMd] = useState('');
 
+  useEscapeAction(
+    'symbol-picker-popover',
+    true,
+    MAP_INTERACTION_RULES.escapePriority.drawingPopoverOrDraft,
+    onClose,
+    { allowInInput: true }
+  );
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     const onPointerDown = (e: PointerEvent) => {
       if (!popoverRef.current) return;
       if (!popoverRef.current.contains(e.target as Node)) {
         onClose();
       }
     };
-    window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onPointerDown);
     return () => {
-      window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointerDown);
     };
   }, [onClose]);
@@ -120,14 +126,7 @@ function SymbolPickerPopoverInner({
             {target.lat.toFixed(5)}, {target.lon.toFixed(5)}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('app.closeLabel')}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <IconCloseButton onClick={onClose} label={t('app.closeLabel')} size="sm" />
       </div>
 
       <div className="p-3 space-y-3 overflow-y-auto">
@@ -137,52 +136,20 @@ function SymbolPickerPopoverInner({
             <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               {t('drawing.colorLabel')}
             </span>
-            <div className="flex items-center gap-1.5">
-              {DRAWING_COLOR_SWATCHES.map((sw) => (
-                <button
-                  key={sw.id}
-                  type="button"
-                  onClick={() => setColor(sw.hex)}
-                  aria-label={sw.id}
-                  className={`w-7 h-7 md:w-5 md:h-5 rounded-[4px] border cursor-pointer transition-transform ${
-                    color.toLowerCase() === sw.hex.toLowerCase()
-                      ? 'border-[var(--border-strong)] scale-110'
-                      : 'border-[var(--border-subtle)]'
-                  }`}
-                  style={{ backgroundColor: sw.hex }}
-                />
-              ))}
-            </div>
+            <ColorSwatchPicker
+              value={color}
+              onChange={setColor}
+              ariaLabel={t('drawing.colorLabel')}
+              size="sm"
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setScaleMode('fixed_screen')}
-              aria-pressed={scaleMode === 'fixed_screen'}
-              className={`min-h-[44px] md:min-h-[32px] px-2 rounded-[6px] border text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer ${
-                scaleMode === 'fixed_screen'
-                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Minimize2 className="w-3 h-3 shrink-0" />
-              <span className="truncate">{t('drawing.scaleFixedScreen')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScaleMode('map_scaled')}
-              aria-pressed={scaleMode === 'map_scaled'}
-              className={`min-h-[44px] md:min-h-[32px] px-2 rounded-[6px] border text-[10px] font-mono flex items-center justify-center gap-1 cursor-pointer ${
-                scaleMode === 'map_scaled'
-                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'bg-[var(--canvas-bg)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Maximize2 className="w-3 h-3 shrink-0" />
-              <span className="truncate">{t('drawing.scaleMapZoom')}</span>
-            </button>
-          </div>
+          <ScaleModeToggle
+            value={scaleMode}
+            onChange={setScaleMode}
+            fullWidth
+            size="sm"
+          />
         </div>
 
         {/* Symbol Swatch Grid */}

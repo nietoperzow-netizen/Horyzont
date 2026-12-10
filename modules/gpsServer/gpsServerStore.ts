@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { nextGpsTrackerSelection } from '@/lib/map/mapInteractions';
 
 export interface GpsDevicePosition {
   id: string;
@@ -43,7 +44,11 @@ export interface GpsServerPluginState {
   lastSyncAt: string | null;
   devices: GpsDevicePosition[];
   selectedDeviceId: string | null;
+  selectedDeviceIds: string[];
   setSelectedDeviceId: (id: string | null) => void;
+  selectDevice: (id: string, options?: { multi?: boolean }) => void;
+  dismissDevice: (id: string) => void;
+  clearSelectedDevices: () => void;
   focusRequest: GpsFocusRequest | null;
   focusDevice: (device: GpsDevicePosition) => void;
   updateDevice: (device: GpsDevicePosition) => void;
@@ -54,10 +59,22 @@ export interface GpsServerPluginState {
 export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
   enabled: true,
   setEnabled: (enabled) =>
-    set({
-      enabled,
-      connectionStatus: enabled ? 'connecting' : 'disconnected',
-      selectedDeviceId: enabled ? get().selectedDeviceId : null,
+    set((state) => {
+      if (enabled) {
+        return {
+          enabled: true,
+          connectionStatus: 'connecting',
+        };
+      }
+      const keptIds = state.selectedDeviceIds.filter((id) =>
+        id.startsWith('dev_mock_')
+      );
+      return {
+        enabled: false,
+        connectionStatus: 'disconnected',
+        selectedDeviceIds: keptIds,
+        selectedDeviceId: keptIds[keptIds.length - 1] ?? null,
+      };
     }),
   serverUrl: '/api/traccar-webhook/{uniqueId}',
   setServerUrl: (serverUrl) => set({ serverUrl }),
@@ -73,17 +90,52 @@ export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
   lastSyncAt: null,
   devices: [],
   selectedDeviceId: null,
-  setSelectedDeviceId: (selectedDeviceId) => set({ selectedDeviceId }),
+  selectedDeviceIds: [],
+  setSelectedDeviceId: (selectedDeviceId) =>
+    set({
+      selectedDeviceId,
+      selectedDeviceIds: selectedDeviceId ? [selectedDeviceId] : [],
+    }),
+  selectDevice: (id, options) =>
+    set((state) => {
+      const next = nextGpsTrackerSelection(
+        state.selectedDeviceIds,
+        id,
+        Boolean(options?.multi)
+      );
+      return {
+        selectedDeviceIds: next,
+        selectedDeviceId: next[next.length - 1] ?? null,
+      };
+    }),
+  dismissDevice: (id) =>
+    set((state) => {
+      const next = state.selectedDeviceIds.filter((item) => item !== id);
+      return {
+        selectedDeviceIds: next,
+        selectedDeviceId: next[next.length - 1] ?? null,
+      };
+    }),
+  clearSelectedDevices: () =>
+    set({
+      selectedDeviceIds: [],
+      selectedDeviceId: null,
+    }),
   focusRequest: null,
   focusDevice: (device) =>
-    set({
-      selectedDeviceId: device.id,
-      focusRequest: {
-        id: device.id,
-        lat: device.lat,
-        lon: device.lon,
-        ts: Date.now(),
-      },
+    set((state) => {
+      const alreadyInStack = state.selectedDeviceIds.includes(device.id);
+      const nextIds = alreadyInStack ? state.selectedDeviceIds : [device.id];
+      return {
+        selectedDeviceIds: nextIds,
+        selectedDeviceId: device.id,
+        focusRequest: {
+          id: device.id,
+          lat: device.lat,
+          lon: device.lon,
+          ts: Date.now(),
+        },
+      };
     }),
   updateDevice: (device) =>
     set((state) => ({
@@ -92,11 +144,14 @@ export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
         : [...state.devices, device],
     })),
   removeDevice: async (id) => {
-    set((state) => ({
-      devices: state.devices.filter((d) => d.id !== id),
-      selectedDeviceId:
-        state.selectedDeviceId === id ? null : state.selectedDeviceId,
-    }));
+    set((state) => {
+      const nextIds = state.selectedDeviceIds.filter((item) => item !== id);
+      return {
+        devices: state.devices.filter((d) => d.id !== id),
+        selectedDeviceIds: nextIds,
+        selectedDeviceId: nextIds[nextIds.length - 1] ?? null,
+      };
+    });
 
     try {
       const res = await fetch(
@@ -139,14 +194,15 @@ export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
       };
 
       const nextDevices = Array.isArray(data.devices) ? data.devices : [];
-      const currentSelected = get().selectedDeviceId;
-      const stillExists =
-        currentSelected !== null &&
-        nextDevices.some((d) => d.id === currentSelected);
+      const activeIds = new Set(nextDevices.map((d) => d.id));
+      const nextSelectedIds = get().selectedDeviceIds.filter(
+        (id) => id.startsWith('dev_mock_') || activeIds.has(id)
+      );
 
       set({
         devices: nextDevices,
-        selectedDeviceId: stillExists ? currentSelected : null,
+        selectedDeviceIds: nextSelectedIds,
+        selectedDeviceId: nextSelectedIds[nextSelectedIds.length - 1] ?? null,
         connectionStatus: 'connected',
         storageBackend:
           data.storageBackend === 'upstash-redis' ||

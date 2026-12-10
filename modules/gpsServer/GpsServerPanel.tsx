@@ -13,6 +13,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { isMultiSelectModifier } from '@/lib/map/mapInteractions';
 import { PanelFrame } from '@/components/panels/PanelFrame';
 import {
   useGpsServerStore,
@@ -52,7 +53,8 @@ export function GpsServerPanel() {
   const keyPrefix = useGpsServerStore((s) => s.keyPrefix);
   const lastSyncAt = useGpsServerStore((s) => s.lastSyncAt);
   const devices = useGpsServerStore((s) => s.devices);
-  const selectedDeviceId = useGpsServerStore((s) => s.selectedDeviceId);
+  const selectedDeviceIds = useGpsServerStore((s) => s.selectedDeviceIds);
+  const selectDevice = useGpsServerStore((s) => s.selectDevice);
   const focusDevice = useGpsServerStore((s) => s.focusDevice);
   const removeDevice = useGpsServerStore((s) => s.removeDevice);
   const fetchTelemetry = useGpsServerStore((s) => s.fetchTelemetry);
@@ -98,8 +100,9 @@ export function GpsServerPanel() {
       panelId="gpsServer"
       title={t('gpsServer.panelTitle')}
       scrollable={true}
+      bodyClassName="p-3.5"
     >
-      <div className="space-y-4 p-3">
+      <div className="space-y-4">
         {/* Enable toggle, live status & storage diagnostics */}
         <div className="p-3 bg-[var(--surface-inset)] rounded-[6px] border border-[var(--border-subtle)] space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -201,7 +204,7 @@ export function GpsServerPanel() {
           ) : (
             <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-0.5">
               {devices.map((device) => {
-                const isSelected = selectedDeviceId === device.id;
+                const isSelected = selectedDeviceIds.includes(device.id);
                 const stale = isDeviceStale(device);
 
                 return (
@@ -216,7 +219,13 @@ export function GpsServerPanel() {
                     <div className="flex items-stretch">
                       <button
                         type="button"
-                        onClick={() => focusDevice(device)}
+                        onClick={(e) => {
+                          if (isMultiSelectModifier(e)) {
+                            selectDevice(device.id, { multi: true });
+                          } else {
+                            focusDevice(device);
+                          }
+                        }}
                         title={t('gpsServer.centerOnTracker')}
                         className="flex-1 min-w-0 min-h-[44px] p-2.5 text-left cursor-pointer space-y-1 focus:outline-none"
                       >

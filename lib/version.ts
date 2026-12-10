@@ -5,9 +5,97 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.29.6';
+export const APP_VERSION = '0.33.6';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.33.6',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto etykiety „HQ” oraz oznaczenia grupy przy ikonach punktów POI na mapie i w karcie podglądu na mapie, dzięki czemu punkty nadane przez HQ nie są wizualnie wyróżniane na mapie. Jednocześnie zaostrzono blokadę edycji i tworzenia punktów HQ w panelu POI tak, aby punkty HQ były zablokowane (tylko do odczytu) dla wszystkich operatorów spoza grupy HQ.',
+    summaryEn:
+      'Removed "HQ" and team scope badges next to POI map pins and from the map inspector card subtitle so HQ-assigned POIs are no longer visually distinguished on the map. Tightened HQ POI permissions in the POI panel so HQ catalog items remain locked (read-only) for anyone outside the HQ group.',
+  },
+  {
+    version: '0.33.5',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto zbędny dolny przełącznik rozwijania/zwijania panelu bocznego z paska ActivityRail (panel otwierany i zamykany jest bezpośrednio przez aktywne ikony paneli) oraz wyczyszczono powiązane propsy i klucze tłumaczeń.',
+    summaryEn:
+      'Removed the redundant bottom side-panel collapse/expand toggle button from ActivityRail (panels toggle directly via their rail icons) and cleaned up unused props and translation keys.',
+  },
+  {
+    version: '0.33.4',
+    date: '2026-12-09',
+    summaryPl:
+      'Dopasowano wysokość przełącznika stylu mapy (Mapa / Ciemna) w prawym górnym rogu do dokładnej wysokości przycisku przybliżania (+) poprzez dodanie wariantu rozmiaru xs (32 px na desktopie / 44 px na urządzeniach mobilnych) w SegmentedControl.',
+    summaryEn:
+      'Matched the top-right basemap style switcher (Map / Dark) height exactly to the zoom-in (+) button (32px desktop / 44px mobile) by adding an xs size variant to SegmentedControl.',
+  },
+  {
+    version: '0.33.3',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto z paska bocznego ActivityRail zduplikowane przyciski wskazywania obserwatora, linii LoS oraz przełączania stylu mapy (dostępne w menu kontekstowym mapy), usunięto przyciski obserwatora i LoS z lewego górnego rogu mapy oraz przeniesiono przełącznik stylu mapy (Mapa / Ciemna) do prawego górnego rogu na wysokość i na lewo od przycisku przybliżania (+).',
+    summaryEn:
+      'Removed redundant observer pick, LoS target pick, and basemap style buttons from ActivityRail (already exposed via the map context menu), removed the top-left observer and LoS buttons from MapViewport, and moved the basemap style switcher (Map / Dark) to the top-right corner directly left of the zoom-in (+) button.',
+  },
+  {
+    version: '0.33.2',
+    date: '2026-12-09',
+    summaryPl:
+      'Ujednolicono nagłówek panelu drzewa przestrzeni roboczej (WorkspaceTreePanel) ze stylem pozostałych paneli bocznych poprzez usunięcie zbędnego przycisku zamykania oraz etykiety po prawej stronie nagłówka, pozostawiając belkę przycisków poniżej bez zmian.',
+    summaryEn:
+      'Aligned the Workspace Tree panel header (WorkspaceTreePanel) with all other sidebar panels by removing the extra close button and right-side header text while leaving the controls bar below unchanged.',
+  },
+  {
+    version: '0.33.1',
+    date: '2026-12-09',
+    summaryPl:
+      'Zmieniono znacznik samodzielnych punktów POI na mapie na standardową ikonę MapPin z biblioteki Lucide przeskalowaną do rozmiaru mapowego i zakotwiczoną ostrym grotem na dokładnych współrzędnych (z zachowaniem stanów zaznaczenia, edycji i wysokiego priorytetu). Usunięto wybór oraz filtr priorytetu z formularza POI i listy punktów, zastępując go dwoma przyciskami ikonowymi po lewej stronie przycisku Anuluj pod polem notatki operacyjnej: gwiazdką dodawania do ulubionych oraz przyciskiem z wykrzyknikiem w trójkącie przełączającym wysoki priorytet.',
+    summaryEn:
+      'Updated standalone POI map markers to use the standard Lucide MapPin icon scaled for map legibility and anchored by its bottom tip at exact coordinates (preserving selected, draft-drag, and high-priority visual states). Removed priority dropdown and filter controls from the POI form and list, replacing them with two quick icon toggle buttons immediately left of Cancel below the operational notes field: Favorite Star and High-Priority AlertTriangle (!).',
+  },
+  {
+    version: '0.33.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Naprawiono przesunięcie znaczników GPS oraz POI względem klikniętej pozycji na mapie oraz ich wychodzenie ponad górną belkę aplikacji (zachowano klasę pozycjonującą maplibregl-marker przy aktualizacjach DOM, przeniesiono etykiety i plakietki poza przepływ centrowania znacznika oraz dodano izolację warstw z-index i overflow-hidden na kontenerze mapy i belce TopHeader). Rozbudowano Paletę Opcji Deweloperskich o obsługę do 4 jednoczesnych punktów testowych GPS MOCKUP (dodawanie, przełączanie aktywnego slotu #1–#4, wskazywanie pozycji na mapie, centrowanie, obrót kursu i usuwanie) w celu wygodnego testowania stosu kart telemetrii z Ctrl+LPM.',
+    summaryEn:
+      'Fixed GPS tracker and POI marker coordinate offset relative to the clicked cursor position and prevented markers from painting above the top application header (preserved MapLibre marker positioning classes during DOM updates, moved badges/labels out of marker centering flow, and added stacking isolation and overflow clipping on the map stage and TopHeader). Expanded Developer Options to support up to 4 simultaneous GPS MOCKUP tracker points (#1–#4 slot switching, add/remove, map coordinate picking, focus, and heading rotation) for testing multi-tracker Ctrl+Click card stacks.',
+  },
+  {
+    version: '0.32.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Dodano podgląd na żywo tworzonego samodzielnego punktu POI bezpośrednio na mapie jeszcze przed zapisaniem oraz możliwość płynnego przesuwania nowego i edytowanego samodzielnego POI kursorem i LPM (oraz dotykiem) z natychmiastową aktualizacją współrzędnych. Naprawiono też pięć błędów interakcji mapowych: utratę zaznaczenia symboli/napisów/ramek mediów przez propagację zdarzenia click, wygaszanie wybranej karty GPS MOCKUP TRACKER przy wyłączeniu odbioru Traccara, przechwytywanie kliknięć przez piny POI i trackerów podczas trybów wskazywania punktu na mapie, kolejność Escape, czyszczenie pickMode i odświeżenie referencji w DevTools oraz brak podglądu obiektów zablokowanych w menu kontekstowym PPM.',
+    summaryEn:
+      'Added live map pin preview for standalone POI drafts prior to saving along with direct cursor+LPM (and touch) drag-to-move for both new and existing standalone POIs with real-time coordinate sync. Also fixed five map interaction bugs: immediate click deselection on point symbols/text annotations/media frames, clearing selected mock GPS cards when disabling the Traccar receiver, POI/tracker markers intercepting coordinate-pick mode clicks, DevTools Escape priority/pick-mode cleanup/stale focus reference and mobile positioning, and missing read-only inspection action in the right-click context menu for locked objects.',
+  },
+  {
+    version: '0.31.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Dodano odizolowany moduł Palety Opcji Deweloperskich (modules/devTools/) uruchamiany pływającym oknem z dyskretnego przycisku DEV przy numerze wersji w nagłówku (lub skrótem Ctrl+Shift+D) bez modyfikowania istniejących paneli bocznych. W palecie udostępniono suwak włączający lokalny testowy tracker „GPS MOCKUP TRACKER” wyłącznie w pamięci przeglądarki (bez zapisu do webhooka Traccara ani Redisa) z możliwością wskazania jego pozycji kliknięciem na mapie, przeniesienia na środek mapy, centrowania widoku i obrotu kursu — obsługujący wszystkie docelowe interakcje kart telemetrii.',
+    summaryEn:
+      'Added an isolated Developer Options floating palette module (modules/devTools/) triggered from a discreet DEV button next to the version badge in TopHeader (or Ctrl+Shift+D) without cluttering existing side panels. Included a client-only "GPS MOCKUP TRACKER" visibility switch with map coordinate picking, snap-to-map-center, focus, and heading step controls — rendered without writing to the Traccar webhook or Redis while supporting full telemetry inspector interactions.',
+  },
+  {
+    version: '0.30.1',
+    date: '2026-12-09',
+    summaryPl:
+      'Naprawiono błędy reguł React Hooks / React Compiler (aktualizacja referencji w useEffect w mapInteractions.ts, kolejność deklaracji polygonSessionActiveRef przed useEscapeAction w MapDrawingModule.tsx oraz detekcja montowania po stronie klienta przez useSyncExternalStore w ModalDialog.tsx), przywracając poprawne budowanie produkcyjne i start serwera.',
+    summaryEn:
+      'Fixed React Hooks / React Compiler lint errors (moved handlerRef assignment into useEffect in mapInteractions.ts, declared polygonSessionActiveRef before useEscapeAction in MapDrawingModule.tsx, and replaced effect setState with useSyncExternalStore in ModalDialog.tsx), restoring clean builds and dev server startup.',
+  },
+  {
+    version: '0.30.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Wdrożono centralny rejestr reguł interakcji mapowych (lib/map/mapInteractions.ts): priorytetową obsługę klawisza Escape, regułę odznaczania kliknięciem w pustą mapę z ochroną aktywnej sesji edycji, podgląd obiektów na zablokowanych warstwach bez otwierania paska rysowania oraz pionowy stos kart trackerów GPS (Ctrl+LPM dla wielu trackerów jednocześnie z zachowaniem pełnej telemetrii). Ujednolicono okna modalne (ModalDialog), pływające i boczne panele (PanelFrame), karty informacyjne mapy (MapInspectorCard) oraz mikro-kontrolki UI, usunięto kolizję wskaźnika synchronizacji z przyciskami mapy, poprawiono cele dotykowe (>=44 px na urządzeniach mobilnych) i zsynchronizowano słowniki i18n PL/EN.',
+    summaryEn:
+      'Implemented centralized map interaction rules (lib/map/mapInteractions.ts): prioritized Escape handler stack, empty-map left-click deselection preserving active draft layer edits, read-only inspection of locked/non-edited layer features without opening the drawing bar, and multi-tracker GPS vertical card stack (Ctrl+Click toggles multiple tracker cards independently while keeping full telemetry). Unified modals (ModalDialog), floating/docked panels (PanelFrame), map inspector cards (MapInspectorCard), and UI micro-controls; resolved sync badge layout overlap, upgraded mobile touch targets (>=44px), fixed missing CSS tokens/i18n strings, and synchronized PL/EN translation dictionaries.',
+  },
   {
     version: '0.29.6',
     date: '2026-12-08',
