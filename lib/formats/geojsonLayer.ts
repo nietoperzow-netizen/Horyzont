@@ -3,6 +3,7 @@ import {
   createDefaultOperatorIdentity,
   toLayerAuthorSignature,
 } from '@/lib/identity/operatorIdentity';
+import { mapObjectKindToDefaultSymbolId } from '@/lib/symbols/symbolRegistry';
 import type {
   HorizonFeatureType,
   HorizonGeometryType,
@@ -493,7 +494,7 @@ export function parseGeoJsonToLayerImport(
         : 'landmark';
 
     const rawFeatureType = props.horizonType ?? props.horizonFeatureType;
-    const horizonFeatureType: HorizonFeatureType | undefined =
+    const parsedFeatureType: HorizonFeatureType | undefined =
       typeof rawFeatureType === 'string' &&
       VALID_FEATURE_TYPES.has(rawFeatureType as HorizonFeatureType)
         ? (rawFeatureType as HorizonFeatureType)
@@ -501,7 +502,13 @@ export function parseGeoJsonToLayerImport(
           ? 'vector_drawing'
           : undefined;
 
-    const horizonStyle =
+    const horizonFeatureType: HorizonFeatureType =
+      geomPayload.geometryType === 'Point' &&
+      (!parsedFeatureType || parsedFeatureType === 'map_object')
+        ? 'point_symbol'
+        : (parsedFeatureType ?? 'vector_drawing');
+
+    const rawHorizonStyle =
       props.horizonStyle && typeof props.horizonStyle === 'object'
         ? (props.horizonStyle as HorizonStyleMetadata)
         : undefined;
@@ -512,6 +519,17 @@ export function parseGeoJsonToLayerImport(
         : typeof props.title === 'string' && props.title.trim()
           ? props.title.trim()
           : `${layerName} #${idx + 1}`;
+
+    const horizonStyle: HorizonStyleMetadata | undefined =
+      horizonFeatureType === 'point_symbol'
+        ? {
+            scaleMode: 'fixed_screen',
+            textContent: name,
+            ...rawHorizonStyle,
+            symbolId:
+              rawHorizonStyle?.symbolId ?? mapObjectKindToDefaultSymbolId(kind),
+          }
+        : rawHorizonStyle;
 
     const groundElevationM =
       typeof props.groundElevationM === 'number' && Number.isFinite(props.groundElevationM)
@@ -594,9 +612,7 @@ export function parseGeoJsonToLayerImport(
       lifecycleLog,
       ...(objLocked ? { locked: true } : {}),
       ...(horizonGroupId ? { horizonGroupId } : {}),
-      ...(horizonFeatureType && horizonFeatureType !== 'map_object'
-        ? { horizonFeatureType }
-        : {}),
+      horizonFeatureType,
       ...(geomPayload.geometryType !== 'Point'
         ? { geometryType: geomPayload.geometryType }
         : {}),

@@ -14,16 +14,18 @@ export function hitTestDrawingObject(
   map: maplibregl.Map,
   objects: MapObject[],
   screenX: number,
-  screenY: number
+  screenY: number,
+  options?: { includeLocked?: boolean }
 ): MapObject | null {
   const zoom = map.getZoom();
+  const includeLocked = Boolean(options?.includeLocked);
 
-  // Forward iterate so top-of-list items (index 0) win hit-testing; skip locked objects
+  // Forward iterate so top-of-list items (index 0) win hit-testing; skip locked objects unless requested
   for (let i = 0; i < objects.length; i++) {
     const obj = objects[i];
-    if (obj.locked) continue;
-    const fType = obj.horizonFeatureType;
-    if (!fType || fType === 'map_object') continue;
+    if (obj.locked && !includeLocked) continue;
+    const rawType = obj.horizonFeatureType;
+    const fType = !rawType || rawType === 'map_object' ? 'point_symbol' : rawType;
 
     if (fType === 'point_symbol' || fType === 'text_annotation') {
       const pt = map.project([obj.lon, obj.lat]);

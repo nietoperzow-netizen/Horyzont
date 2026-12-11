@@ -5,6 +5,7 @@ import {
   createDefaultOperationManifest,
   HQ_DEFAULT_OP_TEAM_ID,
 } from '@/lib/operation/operationManifest';
+import { createEmptyPoiCatalogs } from '@/lib/poi/poiCatalog';
 import type {
   AppStateBundle,
   ChannelConfig,
@@ -76,6 +77,13 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     authorId: 'OP-01',
     authorName: 'OP-01 · Koordynator Hub',
     status: 'active',
+    horizonFeatureType: 'point_symbol',
+    horizonStyle: {
+      symbolId: 'base.observation_post',
+      color: '#171717',
+      scaleMode: 'fixed_screen',
+      textContent: 'PO-1 Grzbiet Zachodni',
+    },
     createdAt: '2026-11-30T15:10:00.000Z',
     updatedAt: '2026-11-30T15:10:00.000Z',
     movedAt: [],
@@ -104,6 +112,13 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     authorId: 'OP-04',
     authorName: 'OP-04 · Łączność LoRa',
     status: 'active',
+    horizonFeatureType: 'point_symbol',
+    horizonStyle: {
+      symbolId: 'base.relay_mast',
+      color: '#0e7490',
+      scaleMode: 'fixed_screen',
+      textContent: 'Węzeł Hub / Maszt VHF',
+    },
     createdAt: '2026-11-30T15:15:00.000Z',
     updatedAt: '2026-11-30T15:15:00.000Z',
     movedAt: [],
@@ -131,6 +146,13 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     authorId: 'OP-02',
     authorName: 'OP-02 · Obserwator Alfa',
     status: 'active',
+    horizonFeatureType: 'point_symbol',
+    horizonStyle: {
+      symbolId: 'base.peak_landmark',
+      color: '#4d4d4d',
+      scaleMode: 'fixed_screen',
+      textContent: 'Przełęcz Północna',
+    },
     createdAt: '2026-11-30T15:20:00.000Z',
     updatedAt: '2026-11-30T15:20:00.000Z',
     movedAt: [],
@@ -158,6 +180,13 @@ export const DEFAULT_OBJECTS: MapObject[] = [
     authorId: 'OP-03',
     authorName: 'OP-03 · Obserwator Bravo',
     status: 'active',
+    horizonFeatureType: 'point_symbol',
+    horizonStyle: {
+      symbolId: 'base.hazard',
+      color: '#dc2626',
+      scaleMode: 'fixed_screen',
+      textContent: 'Stromy Jar / Martwa Strefa',
+    },
     createdAt: '2026-11-30T15:24:00.000Z',
     updatedAt: '2026-11-30T15:24:00.000Z',
     movedAt: [],
@@ -309,6 +338,7 @@ export function createDefaultStateBundle(): AppStateBundle {
     reports: DEFAULT_REPORTS,
     outbox: [],
     visibilityConfig: DEFAULT_VISIBILITY_CONFIG,
+    poiCatalogs: createEmptyPoiCatalogs(),
   };
 }
 
@@ -371,5 +401,6 @@ export function createCleanHqOperationBundle(params: {
     objects: [],
     reports: [],
     outbox: [],
+    poiCatalogs: createEmptyPoiCatalogs(),
   };
 }

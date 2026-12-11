@@ -14,7 +14,10 @@ import {
   normalizeOperationManifest,
 } from '@/lib/operation/operationManifest';
 import { normalizeOperationRoster } from '@/lib/operation/roster';
-import type { RemoteLayerFilePayload } from '@/lib/operation/syncMerge';
+import type {
+  RemoteLayerFilePayload,
+  RemotePoiFilePayload,
+} from '@/lib/operation/syncMerge';
 import type {
   OperationManifest,
   OperationRosterDocument,
@@ -93,6 +96,10 @@ export function isGoogleDriveConfigured(): boolean {
   return Boolean(getGoogleClientId());
 }
 
+export function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export function getCachedGoogleUser(): { token: string | null; email: string | null } {
   return {
     token: cachedAccessToken,
@@ -132,6 +139,9 @@ export async function fetchDriveFolderName(folderId: string): Promise<string | n
   const token = cachedAccessToken;
   if (!token || token === 'simulated-token-local') {
     return `Folder (${cleanId.slice(0, 10)}...)`;
+  }
+  if (isBrowserOffline()) {
+    return null;
   }
 
   try {
@@ -435,7 +445,7 @@ async function uploadFileToFolder(
 
   if (existingFileId) {
     // Update existing file content
-    await fetch(
+    const patchRes = await fetch(
       `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media`,
       {
         method: 'PATCH',
@@ -446,6 +456,9 @@ async function uploadFileToFolder(
         body: content,
       }
     );
+    if (!patchRes.ok) {
+      throw new Error(`Google Drive upload failed (${patchRes.status}): ${fileName}`);
+    }
   } else {
     // Create new file with multipart body
     const boundary = '-------horizon_drive_upload_boundary';
@@ -464,7 +477,7 @@ async function uploadFileToFolder(
       `${content}\r\n` +
       `--${boundary}--`;
 
-    await fetch(
+    const postRes = await fetch(
       'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
       {
         method: 'POST',
@@ -475,6 +488,9 @@ async function uploadFileToFolder(
         body: multipartBody,
       }
     );
+    if (!postRes.ok) {
+      throw new Error(`Google Drive upload failed (${postRes.status}): ${fileName}`);
+    }
   }
 }
 
@@ -652,6 +668,14 @@ export async function discoverOperationsOnDrive(
     };
   }
 
+  if (isBrowserOffline()) {
+    return {
+      ok: false,
+      operations: [],
+      error: 'Browser is offline.',
+    };
+  }
+
   try {
     const token = cachedAccessToken;
     const cleanTargetId = targetFolderOrLinkId
@@ -787,8 +811,42 @@ async function collectGeoJsonFromDriveLayers(
   return collected;
 }
 
+async function collectPoiJsonFromDriveDir(
+  token: string,
+  folderId: string,
+  relativePrefix: string,
+  depth = 0
+): Promise<RemotePoiFilePayload[]> {
+  if (depth > 3) return [];
+  const children = await listDriveChildren(token, folderId);
+  const collected: RemotePoiFilePayload[] = [];
+
+  for (const child of children) {
+    if (child.mimeType === 'application/vnd.google-apps.folder') {
+      const nested = await collectPoiJsonFromDriveDir(
+        token,
+        child.id,
+        `${relativePrefix}/${child.name}`,
+        depth + 1
+      );
+      collected.push(...nested);
+    } else if (child.name.toLowerCase().endsWith('.json')) {
+      const raw = await downloadDriveFileText(token, child.id);
+      if (raw) {
+        collected.push({
+          fileName: child.name,
+          relativePath: `${relativePrefix}/${child.name}`,
+          raw,
+        });
+      }
+    }
+  }
+
+  return collected;
+}
+
 /**
- * Downloads ONLY a single operation (`operation.json`, optional `roster.json`, and `layers/**\/*.geojson`)
+ * Downloads ONLY a single operation (`operation.json`, optional `roster.json`, `layers/**\/*.geojson`, and optional `poi/**\/*.json`)
  * from Google Drive without modifying global `.horizon` config or sibling operations.
  */
 export async function pullOperationFromGoogleDrive(params: {
@@ -802,6 +860,7 @@ export async function pullOperationFromGoogleDrive(params: {
   manifest: OperationManifest | null;
   roster: OperationRosterDocument | null;
   layerFiles: RemoteLayerFilePayload[];
+  poiFiles?: RemotePoiFilePayload[];
   error?: string;
   simulated?: boolean;
 }> {
@@ -816,7 +875,20 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest: createDefaultOperationManifest(operationId, operationId),
       roster: null,
       layerFiles: [],
+      poiFiles: [],
       simulated: true,
+    };
+  }
+
+  if (isBrowserOffline()) {
+    return {
+      ok: false,
+      operationId,
+      manifest: null,
+      roster: null,
+      layerFiles: [],
+      poiFiles: [],
+      error: 'Browser is offline.',
     };
   }
 
@@ -855,6 +927,7 @@ export async function pullOperationFromGoogleDrive(params: {
         manifest: null,
         roster: null,
         layerFiles: [],
+        poiFiles: [],
         error: `Nie znaleziono folderu operacji "${operationId}" na Google Drive.`,
       };
     }
@@ -865,6 +938,11 @@ export async function pullOperationFromGoogleDrive(params: {
     const layersDirItem = children.find(
       (c) =>
         c.name === 'layers' &&
+        c.mimeType === 'application/vnd.google-apps.folder'
+    );
+    const poiDirItem = children.find(
+      (c) =>
+        c.name === 'poi' &&
         c.mimeType === 'application/vnd.google-apps.folder'
     );
 
@@ -904,6 +982,10 @@ export async function pullOperationFromGoogleDrive(params: {
       ? await collectGeoJsonFromDriveLayers(token, layersDirItem.id, 'layers')
       : [];
 
+    const poiFiles = poiDirItem
+      ? await collectPoiJsonFromDriveDir(token, poiDirItem.id, 'poi')
+      : [];
+
     return {
       ok: true,
       operationId: manifest?.operationId ?? operationId,
@@ -911,6 +993,7 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest,
       roster,
       layerFiles,
+      poiFiles,
       simulated: false,
     };
   } catch (err) {
@@ -920,6 +1003,7 @@ export async function pullOperationFromGoogleDrive(params: {
       manifest: null,
       roster: null,
       layerFiles: [],
+      poiFiles: [],
       error:
         err instanceof Error
           ? err.message
@@ -972,6 +1056,10 @@ export async function pushSingleLayerToGoogleDrive(params: {
   if (!cachedAccessToken || cachedAccessToken === 'simulated-token-local') {
     await new Promise((r) => setTimeout(r, 250));
     return { ok: true, simulated: true };
+  }
+
+  if (isBrowserOffline()) {
+    return { ok: false, error: 'Browser is offline.' };
   }
 
   try {
@@ -1061,6 +1149,14 @@ export async function syncWorkspaceToGoogleDrive(params: {
       ok: true,
       count: filesToUpload.length,
       simulated: true,
+    };
+  }
+
+  if (isBrowserOffline()) {
+    return {
+      ok: false,
+      count: 0,
+      error: 'Browser is offline.',
     };
   }
 

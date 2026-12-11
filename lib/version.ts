@@ -5,9 +5,281 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.19.1';
+export const APP_VERSION = '0.33.6';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.33.6',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto etykiety „HQ” oraz oznaczenia grupy przy ikonach punktów POI na mapie i w karcie podglądu na mapie, dzięki czemu punkty nadane przez HQ nie są wizualnie wyróżniane na mapie. Jednocześnie zaostrzono blokadę edycji i tworzenia punktów HQ w panelu POI tak, aby punkty HQ były zablokowane (tylko do odczytu) dla wszystkich operatorów spoza grupy HQ.',
+    summaryEn:
+      'Removed "HQ" and team scope badges next to POI map pins and from the map inspector card subtitle so HQ-assigned POIs are no longer visually distinguished on the map. Tightened HQ POI permissions in the POI panel so HQ catalog items remain locked (read-only) for anyone outside the HQ group.',
+  },
+  {
+    version: '0.33.5',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto zbędny dolny przełącznik rozwijania/zwijania panelu bocznego z paska ActivityRail (panel otwierany i zamykany jest bezpośrednio przez aktywne ikony paneli) oraz wyczyszczono powiązane propsy i klucze tłumaczeń.',
+    summaryEn:
+      'Removed the redundant bottom side-panel collapse/expand toggle button from ActivityRail (panels toggle directly via their rail icons) and cleaned up unused props and translation keys.',
+  },
+  {
+    version: '0.33.4',
+    date: '2026-12-09',
+    summaryPl:
+      'Dopasowano wysokość przełącznika stylu mapy (Mapa / Ciemna) w prawym górnym rogu do dokładnej wysokości przycisku przybliżania (+) poprzez dodanie wariantu rozmiaru xs (32 px na desktopie / 44 px na urządzeniach mobilnych) w SegmentedControl.',
+    summaryEn:
+      'Matched the top-right basemap style switcher (Map / Dark) height exactly to the zoom-in (+) button (32px desktop / 44px mobile) by adding an xs size variant to SegmentedControl.',
+  },
+  {
+    version: '0.33.3',
+    date: '2026-12-09',
+    summaryPl:
+      'Usunięto z paska bocznego ActivityRail zduplikowane przyciski wskazywania obserwatora, linii LoS oraz przełączania stylu mapy (dostępne w menu kontekstowym mapy), usunięto przyciski obserwatora i LoS z lewego górnego rogu mapy oraz przeniesiono przełącznik stylu mapy (Mapa / Ciemna) do prawego górnego rogu na wysokość i na lewo od przycisku przybliżania (+).',
+    summaryEn:
+      'Removed redundant observer pick, LoS target pick, and basemap style buttons from ActivityRail (already exposed via the map context menu), removed the top-left observer and LoS buttons from MapViewport, and moved the basemap style switcher (Map / Dark) to the top-right corner directly left of the zoom-in (+) button.',
+  },
+  {
+    version: '0.33.2',
+    date: '2026-12-09',
+    summaryPl:
+      'Ujednolicono nagłówek panelu drzewa przestrzeni roboczej (WorkspaceTreePanel) ze stylem pozostałych paneli bocznych poprzez usunięcie zbędnego przycisku zamykania oraz etykiety po prawej stronie nagłówka, pozostawiając belkę przycisków poniżej bez zmian.',
+    summaryEn:
+      'Aligned the Workspace Tree panel header (WorkspaceTreePanel) with all other sidebar panels by removing the extra close button and right-side header text while leaving the controls bar below unchanged.',
+  },
+  {
+    version: '0.33.1',
+    date: '2026-12-09',
+    summaryPl:
+      'Zmieniono znacznik samodzielnych punktów POI na mapie na standardową ikonę MapPin z biblioteki Lucide przeskalowaną do rozmiaru mapowego i zakotwiczoną ostrym grotem na dokładnych współrzędnych (z zachowaniem stanów zaznaczenia, edycji i wysokiego priorytetu). Usunięto wybór oraz filtr priorytetu z formularza POI i listy punktów, zastępując go dwoma przyciskami ikonowymi po lewej stronie przycisku Anuluj pod polem notatki operacyjnej: gwiazdką dodawania do ulubionych oraz przyciskiem z wykrzyknikiem w trójkącie przełączającym wysoki priorytet.',
+    summaryEn:
+      'Updated standalone POI map markers to use the standard Lucide MapPin icon scaled for map legibility and anchored by its bottom tip at exact coordinates (preserving selected, draft-drag, and high-priority visual states). Removed priority dropdown and filter controls from the POI form and list, replacing them with two quick icon toggle buttons immediately left of Cancel below the operational notes field: Favorite Star and High-Priority AlertTriangle (!).',
+  },
+  {
+    version: '0.33.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Naprawiono przesunięcie znaczników GPS oraz POI względem klikniętej pozycji na mapie oraz ich wychodzenie ponad górną belkę aplikacji (zachowano klasę pozycjonującą maplibregl-marker przy aktualizacjach DOM, przeniesiono etykiety i plakietki poza przepływ centrowania znacznika oraz dodano izolację warstw z-index i overflow-hidden na kontenerze mapy i belce TopHeader). Rozbudowano Paletę Opcji Deweloperskich o obsługę do 4 jednoczesnych punktów testowych GPS MOCKUP (dodawanie, przełączanie aktywnego slotu #1–#4, wskazywanie pozycji na mapie, centrowanie, obrót kursu i usuwanie) w celu wygodnego testowania stosu kart telemetrii z Ctrl+LPM.',
+    summaryEn:
+      'Fixed GPS tracker and POI marker coordinate offset relative to the clicked cursor position and prevented markers from painting above the top application header (preserved MapLibre marker positioning classes during DOM updates, moved badges/labels out of marker centering flow, and added stacking isolation and overflow clipping on the map stage and TopHeader). Expanded Developer Options to support up to 4 simultaneous GPS MOCKUP tracker points (#1–#4 slot switching, add/remove, map coordinate picking, focus, and heading rotation) for testing multi-tracker Ctrl+Click card stacks.',
+  },
+  {
+    version: '0.32.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Dodano podgląd na żywo tworzonego samodzielnego punktu POI bezpośrednio na mapie jeszcze przed zapisaniem oraz możliwość płynnego przesuwania nowego i edytowanego samodzielnego POI kursorem i LPM (oraz dotykiem) z natychmiastową aktualizacją współrzędnych. Naprawiono też pięć błędów interakcji mapowych: utratę zaznaczenia symboli/napisów/ramek mediów przez propagację zdarzenia click, wygaszanie wybranej karty GPS MOCKUP TRACKER przy wyłączeniu odbioru Traccara, przechwytywanie kliknięć przez piny POI i trackerów podczas trybów wskazywania punktu na mapie, kolejność Escape, czyszczenie pickMode i odświeżenie referencji w DevTools oraz brak podglądu obiektów zablokowanych w menu kontekstowym PPM.',
+    summaryEn:
+      'Added live map pin preview for standalone POI drafts prior to saving along with direct cursor+LPM (and touch) drag-to-move for both new and existing standalone POIs with real-time coordinate sync. Also fixed five map interaction bugs: immediate click deselection on point symbols/text annotations/media frames, clearing selected mock GPS cards when disabling the Traccar receiver, POI/tracker markers intercepting coordinate-pick mode clicks, DevTools Escape priority/pick-mode cleanup/stale focus reference and mobile positioning, and missing read-only inspection action in the right-click context menu for locked objects.',
+  },
+  {
+    version: '0.31.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Dodano odizolowany moduł Palety Opcji Deweloperskich (modules/devTools/) uruchamiany pływającym oknem z dyskretnego przycisku DEV przy numerze wersji w nagłówku (lub skrótem Ctrl+Shift+D) bez modyfikowania istniejących paneli bocznych. W palecie udostępniono suwak włączający lokalny testowy tracker „GPS MOCKUP TRACKER” wyłącznie w pamięci przeglądarki (bez zapisu do webhooka Traccara ani Redisa) z możliwością wskazania jego pozycji kliknięciem na mapie, przeniesienia na środek mapy, centrowania widoku i obrotu kursu — obsługujący wszystkie docelowe interakcje kart telemetrii.',
+    summaryEn:
+      'Added an isolated Developer Options floating palette module (modules/devTools/) triggered from a discreet DEV button next to the version badge in TopHeader (or Ctrl+Shift+D) without cluttering existing side panels. Included a client-only "GPS MOCKUP TRACKER" visibility switch with map coordinate picking, snap-to-map-center, focus, and heading step controls — rendered without writing to the Traccar webhook or Redis while supporting full telemetry inspector interactions.',
+  },
+  {
+    version: '0.30.1',
+    date: '2026-12-09',
+    summaryPl:
+      'Naprawiono błędy reguł React Hooks / React Compiler (aktualizacja referencji w useEffect w mapInteractions.ts, kolejność deklaracji polygonSessionActiveRef przed useEscapeAction w MapDrawingModule.tsx oraz detekcja montowania po stronie klienta przez useSyncExternalStore w ModalDialog.tsx), przywracając poprawne budowanie produkcyjne i start serwera.',
+    summaryEn:
+      'Fixed React Hooks / React Compiler lint errors (moved handlerRef assignment into useEffect in mapInteractions.ts, declared polygonSessionActiveRef before useEscapeAction in MapDrawingModule.tsx, and replaced effect setState with useSyncExternalStore in ModalDialog.tsx), restoring clean builds and dev server startup.',
+  },
+  {
+    version: '0.30.0',
+    date: '2026-12-09',
+    summaryPl:
+      'Wdrożono centralny rejestr reguł interakcji mapowych (lib/map/mapInteractions.ts): priorytetową obsługę klawisza Escape, regułę odznaczania kliknięciem w pustą mapę z ochroną aktywnej sesji edycji, podgląd obiektów na zablokowanych warstwach bez otwierania paska rysowania oraz pionowy stos kart trackerów GPS (Ctrl+LPM dla wielu trackerów jednocześnie z zachowaniem pełnej telemetrii). Ujednolicono okna modalne (ModalDialog), pływające i boczne panele (PanelFrame), karty informacyjne mapy (MapInspectorCard) oraz mikro-kontrolki UI, usunięto kolizję wskaźnika synchronizacji z przyciskami mapy, poprawiono cele dotykowe (>=44 px na urządzeniach mobilnych) i zsynchronizowano słowniki i18n PL/EN.',
+    summaryEn:
+      'Implemented centralized map interaction rules (lib/map/mapInteractions.ts): prioritized Escape handler stack, empty-map left-click deselection preserving active draft layer edits, read-only inspection of locked/non-edited layer features without opening the drawing bar, and multi-tracker GPS vertical card stack (Ctrl+Click toggles multiple tracker cards independently while keeping full telemetry). Unified modals (ModalDialog), floating/docked panels (PanelFrame), map inspector cards (MapInspectorCard), and UI micro-controls; resolved sync badge layout overlap, upgraded mobile touch targets (>=44px), fixed missing CSS tokens/i18n strings, and synchronized PL/EN translation dictionaries.',
+  },
+  {
+    version: '0.29.6',
+    date: '2026-12-08',
+    summaryPl:
+      'Wprowadzono wzajemne wykluczanie dolnych okienek szczegółów (karta POI oraz inspektor obiektu/rysunku z Outlinera warstw) za pomocą niezależnego slotu activeInspectorOwner w appStore — jednocześnie wyświetlane jest wyłącznie jedno okno detali nad paskiem rysowania, bez wpływu na niezależną kartę telemetrii trackera GPS w lewym dolnym rogu.',
+    summaryEn:
+      'Enforced mutual exclusion between bottom-center detail cards (POI inspector and Layer Outliner / Drawing feature inspector) via a decoupled activeInspectorOwner slot in appStore so only one detail window is shown above the drawing toolbar at a time, while keeping the independent bottom-left GPS tracker detail card unaffected.',
+  },
+  {
+    version: '0.29.5',
+    date: '2026-12-08',
+    summaryPl:
+      'Ujednolicono renderowanie wszystkich obiektów punktowych (w tym Przełęczy Północnej i Stromego Jaru zapisanych w starszych sesjach IndexedDB/localStorage lub importowanych z .geojson) jako symbole kartograficzne zgodne z listą Outlinera zamiast kropek na mapie. Usunięto zbędny katalog app/applet zakłócający kompilację Next.js, przywrócono spójne menu kontekstowe PPM dla symboli i napisów oraz zweryfikowano widoczność numeru wersji w nagłówku.',
+    summaryEn:
+      'Unified rendering of all point features (including Przełęcz Północna and Stromy Jar persisted in older IndexedDB/localStorage sessions or imported from .geojson) as Outliner-matched cartographic symbols instead of map dots. Removed stray app/applet directory breaking Next.js builds, restored right-click context menu dispatch on projected symbols/text annotations, and verified header version display.',
+  },
+  {
+    version: '0.29.4',
+    date: '2026-12-08',
+    summaryPl:
+      'Zweryfikowano renderowanie punktów Przełęcz Północna oraz Stromy Jar jako symbole kartograficzne (point_symbol) oraz upewniono się o widoczności numeru wersji w nagłówku.',
+    summaryEn:
+      'Verified Przełęcz Północna and Stromy Jar rendering as cartographic symbols (point_symbol) and ensured version number visibility in the header.',
+  },
+  {
+    version: '0.29.3',
+    date: '2026-12-08',
+    summaryPl:
+      'Zabezpieczono komponent ChangelogModal przed błędem TypeError w przypadku niedostępności lub opóźnienia historii wersji.',
+    summaryEn:
+      'Guarded ChangelogModal against TypeError when version history array is undefined or loading.',
+  },
+  {
+    version: '0.29.2',
+    date: '2026-12-08',
+    summaryPl:
+      'Zaktualizowano wersję i zweryfikowano poprawność kompilacji oraz stabilność modułów.',
+    summaryEn:
+      'Updated version and verified build correctness and module stability.',
+  },
+  {
+    version: '0.29.1',
+    date: '2026-12-08',
+    summaryPl:
+      'Naprawiono uruchamianie serwera deweloperskiego i kompilacji produkcyjnej poprzez zastąpienie zewnętrznego pobierania czcionek Google (next/font/google) lokalnymi paczkami @fontsource (Plus Jakarta Sans, JetBrains Mono, Chakra Petch) odpornymi na pracę offline i w środowiskach bez dostępu do sieci, oraz uzupełniono typowanie callbacka onChangePickMode w MapViewport.tsx.',
+    summaryEn:
+      'Fixed dev server startup and production build by replacing external Google Fonts fetching (next/font/google) with locally bundled @fontsource packages (Plus Jakarta Sans, JetBrains Mono, Chakra Petch) resilient in offline and sandboxed environments, and fixed onChangePickMode ref typing in MapViewport.tsx.',
+  },
+  {
+    version: '0.29.0',
+    date: '2026-12-08',
+    summaryPl:
+      'Wdrożono niezależny, izolowany błędami moduł Katalogu POI (modules/poi/) z pływającym panelem PoiFloatingPanel (opartym o rozłączny widok PoiCatalogContent) oraz trzema zakładkami: HQ (Operacja), Zespół oraz Własne (prywatna lista ulubionych zakładek zapisywana wyłącznie lokalnie w przeglądarce). Dodano pełne rozdzielenie obiektów bazowych warstw .geojson od kontekstowych przypisań POI (powiązanie z obiektem lub samodzielny punkt geograficzny), wyróżniki pierścieniowe na mapie i piny samodzielnych POI z kartą podglądu, wyzwalanie z menu kontekstowego mapy, Outlinera warstw oraz panelu POI, a także synchronizację plików poi/hq.json i poi/teams/<opTeam>.json z dyskiem, ZIP i Google Drive z zachowaniem uprawnień HQ/Teren.',
+    summaryEn:
+      'Implemented a fault-isolated modular POI Catalog plugin (modules/poi/) with a floating PoiFloatingPanel (backed by a decoupled PoiCatalogContent view) and three scoped tabs: HQ (Operation), Team, and Personal (a private browser-local favorites/bookmarks list). Separated underlying .geojson tactical objects from contextual POI assignments (object-linked or standalone geographic points), added map highlight rings and standalone POI pins with a quick inspector card, enabled promotion/creation from the map context menu, Layer Outliner, and POI panel, and wired poi/hq.json & poi/teams/<opTeam>.json sync across Disk Folder, ZIP export, and Google Drive with HQ/Field permissions.',
+  },
+  {
+    version: '0.28.1',
+    date: '2026-12-08',
+    summaryPl:
+      'Naprawiono ostrzeżenie ResizeObserver w module pogody (WeatherModule) poprzez odroczenie aktualizacji wymiarów i przerysowania do requestAnimationFrame, usunięto przestarzałą opcję eslint z next.config.ts oraz dodano w panelu Drzewa Przestrzeni (WorkspaceTreePanel) przycisk jednorazowego czyszczenia pamięci przeglądarki (localStorage i IndexedDB) z tłumaczeniami PL/EN.',
+    summaryEn:
+      'Fixed ResizeObserver loop warning in WeatherModule by deferring stage resize updates and redraws to requestAnimationFrame, removed deprecated eslint option from next.config.ts, and added a browser state & memory reset button (localStorage and IndexedDB) in WorkspaceTreePanel with PL/EN translations.',
+  },
+  {
+    version: '0.28.0',
+    date: '2026-12-07',
+    summaryPl:
+      'Wdrożono współdzieloną persystencję telemetrii Traccar w Upstash Redis (obsługa STORAGE_KV_REST_API_* / UPSTASH_REDIS_REST_* z pełną izolacją klucza Hash horyzont:alpha:traccar:positions i awaryjnym powrotem do RAM), usunięto placeholdery patrol1/pojazd2 na rzecz automatycznego tworzenia trackerów z webhooka, przeniesiono ciągły polling w tle do GpsServerMapLayer (z force-dynamic / no-store), dodano znaczniki mapowe z kursem i etykietą oraz kartę podglądu, pełne tłumaczenia PL/EN panelu GPS i notatkę techniczną o tymczasowym x-vercel-protection-bypass na preview.',
+    summaryEn:
+      'Implemented shared Upstash Redis telemetry persistence for Traccar webhooks (auto-detecting STORAGE_KV_REST_API_* / UPSTASH_REDIS_REST_* with isolated Hash namespace horyzont:alpha:traccar:positions and local RAM fallback), removed patrol1/pojazd2 placeholders in favor of automatic tracker creation, moved always-on background polling to GpsServerMapLayer (with force-dynamic / no-store), upgraded map markers with compass heading arrows, readable labels, and touch inspector card, localized GPS panel (PL/EN), and added a preview bypass reminder note.',
+  },
+  {
+    version: '0.27.3',
+    date: '2026-12-06',
+    summaryPl:
+      'Dostosowano parser telemetrii do rzeczywistych logów Vercel z Traccara: konwersja stringów numerycznych przez parseFloat, parsowanie obiektu JSON w atrybutach (attrs) dla batteryLevel, obsługa znacznika czasu w milisekundach (time), parsowanie stringów boolean (valid) oraz pomijanie nagłówka x-vercel-protection-bypass.',
+    summaryEn:
+      'Adapted telemetry parser to actual Vercel logs from Traccar: numeric string conversion via parseFloat, JSON parsing in attributes (attrs) for batteryLevel, millisecond epoch timestamp handling (time), boolean string parsing (valid), and ignoring x-vercel-protection-bypass header.',
+  },
+  {
+    version: '0.27.2',
+    date: '2026-12-06',
+    summaryPl:
+      'Ścisłe dostosowanie parsera do zmiennych Traccar PositionForwarderUrl.java ({latitude}, {longitude}, {speed}, {course}, {accuracy}, {altitude}, {fixTime}, {name}, {protocol}, {valid}) z obsługą ekstrakcji poziomu baterii z serializowanego obiektu JSON {attributes}.',
+    summaryEn:
+      'Strict alignment of telemetry parser with Traccar PositionForwarderUrl.java variables ({latitude}, {longitude}, {speed}, {course}, {accuracy}, {altitude}, {fixTime}, {name}, {protocol}, {valid}) and battery extraction from serialized JSON {attributes}.',
+  },
+  {
+    version: '0.27.1',
+    date: '2026-12-06',
+    summaryPl:
+      'Wdrożono uniwersalny parser telemetrii Traccar (dowolna długość i kombinacja parametrów: współrzędne lat/lon/latitude/longitude, prędkość knots/kmh, kurs bearing/course/heading, wysokość, dokładność, bateria i znaczniki czasu w epoch/ISO) z bezpiecznymi wartościami domyślnymi.',
+    summaryEn:
+      'Implemented universal Traccar telemetry parser (handling arbitrary parameter combinations: lat/lon/latitude/longitude, speed knots/kmh, bearing/course/heading, altitude, accuracy, battery, and epoch/ISO timestamps) with safe fallbacks.',
+  },
+  {
+    version: '0.27.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Wdrożono serwerowy endpoint webhooka dla Traccara (app/api/traccar-webhook/[uniqueId]/route.ts) z filtrem identyfikatorów _Horyzont_Track, buforowaniem odebranych pozycji w pamięci serwera oraz ich automatycznym naniesieniem na żywo na mapę w GpsServerMapLayer.',
+    summaryEn:
+      'Implemented Traccar server webhook endpoint (app/api/traccar-webhook/[uniqueId]/route.ts) with _Horyzont_Track device filter, in-memory telemetry caching, and live map layer visualization in GpsServerMapLayer.',
+  },
+  {
+    version: '0.26.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Uogólniono moduł telemetrii z traccar na uniwersalny plugin serwera GPS (modules/gpsServer/), dodano dedykowany panel boczny z opcjami połączenia, testem łączności, regulacją interwału odpytywania oraz listą urządzeń i poziomem baterii, a także w pełni uogólniono renderowanie paneli wtyczek w WorkspaceShell.',
+    summaryEn:
+      'Generalized telemetry module from traccar to universal GPS server plugin (modules/gpsServer/), added dedicated sidebar panel with connection settings, connectivity test, polling interval slider, active trackers list with battery levels, and generalized plugin panel rendering in WorkspaceShell.',
+  },
+  {
+    version: '0.25.3',
+    date: '2026-12-06',
+    summaryPl:
+      'Zreorganizowano kolejność przycisków na ActivityRail: przycisk managera warstw (Eye) powrócił na samą górę nad pasek rysowania, a grupa obserwacji i widoczności wraz z narzędziami wskazania została przeniesiona poniżej grupy chatu.',
+    summaryEn:
+      'Reordered buttons on ActivityRail: layer manager button (Eye) moved back to the top above the drawing bar, and observation/visibility tools group moved below the chat group.',
+  },
+  {
+    version: '0.25.2',
+    date: '2026-12-06',
+    summaryPl:
+      'Przeniesiono przycisk widoczności (Eye) do dolnej grupy paska aktywacji oraz wydzielono ikonę drzewa folderów (Workspace) i chatu do dedykowanych grup w ActivityRail.',
+    summaryEn:
+      'Moved visibility toggle (Eye) to the bottom group of the activity rail and isolated workspace folder tree and chat icons into dedicated groups in ActivityRail.',
+  },
+  {
+    version: '0.25.1',
+    date: '2026-12-06',
+    summaryPl:
+      'Naprawiono aktywację i renderowanie panelu chatu taktycznego w lewym pasku aktywności (ActivityRail) poprzez rozszerzenie typu SidebarPanelId, dodanie \'chat\' do VALID_TABS oraz zmapowanie paneli z pełnego rejestru slotu.',
+    summaryEn:
+      'Fixed tactical chat panel activation and rendering in the activity rail (ActivityRail) by extending SidebarPanelId, adding \'chat\' to VALID_TABS, and mapping panels from the full slot registry.',
+  },
+  {
+    version: '0.25.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Utworzono kompleksową dokumentację architektoniczną wtyczek i modułów (docs/architektura-pluginow-i-modulow.md) ze szczegółowym opisem struktury folderów oraz niezależnych pluginów czatu taktycznego (modules/chat/) i telemetrii Traccar (modules/traccar/).',
+    summaryEn:
+      'Created comprehensive architecture documentation for modules and plugins (docs/architektura-pluginow-i-modulow.md) detailing folder structure and the isolated tactical chat (modules/chat/) and Traccar telemetry (modules/traccar/) plugins.',
+  },
+  {
+    version: '0.24.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 5: Wdrożenie architektur pluginowych (pluginRegistry) dla modułów czatu (modules/chat/) oraz telemetrii Traccar (modules/traccar/). Chat działa jako w pełni niezależny, izolowany plugin z własnym store Zustand (chatStore), panelem w lewym pasku i obsługą kanałów oraz lokalizacji GPS. Traccar rejestruje się przez plugin z własną warstwą nakładki mapowej, zachowując całkowitą modularność i niezależność od rdzenia aplikacji.',
+    summaryEn:
+      'Stage 5: Implemented plugin architecture (pluginRegistry) for tactical chat (modules/chat/) and Traccar telemetry (modules/traccar/). Tactical chat operates as a fully independent, isolated plugin with its own Zustand store (chatStore), sidebar panel, channels, and GPS coordinate tagging. Traccar registers via the plugin system with an isolated map overlay layer, maintaining total modularity and core independence.',
+  },
+  {
+    version: '0.23.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 4 refaktoryzacji modularnej: wydzielono ujednoliconą fasadę infrastrukturalną syncService (lib/sync/syncService.ts) skupiającą zapis w przeglądarce (IndexedDB/localStorage), synchronizację z folderem na dysku, eksport ZIP oraz dwukierunkową synchronizację z Google Drive (OAuth, wykrywanie operacji, pull z ochroną szkiców roboczych oraz push ograniczony w trybie Teren do własnych warstw). Wzmocniono odporność offline/offgrid oraz weryfikację odpowiedzi HTTP w googleDriveSyncAdapter.ts, przepięto WorkspaceShell, SyncConfigModal, OperationModeModal i WorkspaceTreePanel na syncService oraz usunięto nieużywane prototypy adapterów (compactRadioAdapter, messageTransportAdapters, simulatedHubAdapter) i martwe porty.',
+    summaryEn:
+      'Modular refactoring Stage 4: extracted unified infrastructure facade syncService (lib/sync/syncService.ts) consolidating browser persistence (IndexedDB/localStorage), local disk folder sync, ZIP export, and bidirectional Google Drive sync (OAuth, operation discovery, draft-safe pull-merge, and Field-mode owner-only layer push). Hardened offgrid/offline guards and HTTP status validation in googleDriveSyncAdapter.ts, rewired WorkspaceShell, SyncConfigModal, OperationModeModal, and WorkspaceTreePanel to syncService, and removed unused prototype adapters (compactRadioAdapter, messageTransportAdapters, simulatedHubAdapter) and dead port interfaces.',
+  },
+  {
+    version: '0.22.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 3 refaktoryzacji modularnej: wydzielono moduły stanowe Rysowania i Biblioteki Symboli (modules/drawing/) oraz Menedżera Warstw / Outlinera (modules/layers/) z własnymi magazynami Zustand (useDrawingStore, useLayersStore), wspólnym renderem glifów w ui/SymbolGlyph.tsx oraz rejestracją akcji menu kontekstowego (drawing-baseline, object-hit) i skrótu Delete/Backspace wewnątrz modułu rysowania. Rozszerzono appStore o wspólny stan operacji i mostek poleceń workspaceCommands z synchronicznymi referencjami sesji roboczej, redukując props-drilling w WorkspaceShell przy zachowaniu 100% logiki HQ/Teren, blokad obiektów, grup, Z-order i karuzeli mediów.',
+    summaryEn:
+      'Modular refactoring Stage 3: extracted stateful Drawing & Symbol Library (modules/drawing/) and Layer Manager / Outliner (modules/layers/) modules with dedicated Zustand stores (useDrawingStore, useLayersStore), shared glyph renderer in ui/SymbolGlyph.tsx, and self-contained context menu registration (drawing-baseline, object-hit) plus Delete/Backspace shortcut inside the drawing module. Expanded appStore with shared operation state and the workspaceCommands bridge backed by synchronous draft session refs, eliminating props-drilling in WorkspaceShell while preserving 100% of HQ/Field permissions, object locks, groups, Z-order, and media frame carousel logic.',
+  },
+  {
+    version: '0.21.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 2 refaktoryzacji modularnej: wydzielono niezależne, bezstanowe moduły obliczeniowo-warstwowe do katalogu modules/ (modules/weather, modules/visibility, modules/los), komunikujące się wyłącznie przez CustomEvent, appStore oraz contextMenuRegistry. Połączono widoki sterowania Widocznością i LoS w jednym panelu narzędziowym (ObservationToolsPanel), odchudzono lewy pasek ActivityRail oraz usunięto wycofane panele (Kolejka/Dane, Meldunki, Obiekty), raport .md i symulowane kolejki Hub/LoRa. Przeniesiono import .json oraz reset scenariusza do Drzewa Przestrzeni przy zachowaniu uprawnień HQ/Teren i logiki profilu z roster.json.',
+    summaryEn:
+      'Modular refactoring Stage 2: extracted independent ephemeral modules into root modules/ (modules/weather, modules/visibility, modules/los) communicating solely via CustomEvent, appStore, and contextMenuRegistry. Hosted Visibility and LoS controls together in ObservationToolsPanel, streamlined ActivityRail, removed retired panels (Queue/Data, Reports, Objects), .md report generation, and simulated Hub/LoRa queues. Moved .json import and scenario reset to WorkspaceTreePanel while preserving HQ/Field permissions and roster.json identity logic.',
+  },
+  {
+    version: '0.20.0',
+    date: '2026-12-06',
+    summaryPl:
+      'Etap 1 refaktoryzacji modularnej: dodano lekki współdzielony store Zustand (appStore), centralny rejestr menu kontekstowego mapy (contextMenuRegistry) oraz komponent izolacji błędów (ErrorBoundary). Podłączono rejestr bezpośrednio do MapViewport i opakowano moduły w ErrorBoundary bez zmiany bieżącego wyglądu i zachowania aplikacji.',
+    summaryEn:
+      'Modular refactoring Stage 1: added shared Zustand store (appStore), central map context menu registry (contextMenuRegistry), and ErrorBoundary isolation component. Wired the registry directly into MapViewport and wrapped active modules in ErrorBoundary without altering existing UI behavior.',
+  },
   {
     version: '0.19.1',
     date: '2026-12-04',

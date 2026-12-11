@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   Cloud,
@@ -13,7 +12,7 @@ import {
   User,
   Wifi,
   WifiOff,
-  X,
+  Wrench,
 } from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
@@ -31,6 +30,9 @@ import type {
   OperatorIdentity,
   WorkspaceMode,
 } from '@/lib/types/domain';
+import { ModalDialog } from '@/ui/ModalDialog';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { StatusNotice } from '@/ui/StatusNotice';
 
 interface TopHeaderProps {
   networkMode: 'online_hub' | 'offgrid';
@@ -50,6 +52,8 @@ interface TopHeaderProps {
   onOpenChangelog: () => void;
   onOpenSyncModal: () => void;
   onOpenModeModal: () => void;
+  devToolsOpen?: boolean;
+  onToggleDevTools?: () => void;
 }
 
 export function TopHeader({
@@ -66,6 +70,8 @@ export function TopHeader({
   onOpenChangelog,
   onOpenSyncModal,
   onOpenModeModal,
+  devToolsOpen = false,
+  onToggleDevTools,
 }: TopHeaderProps) {
   const { locale, setLocale, t } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -95,19 +101,6 @@ export function TopHeader({
     setDraftOpTeamId(currentOpTeam.id);
     setIdentityOpen((prev) => !prev);
   };
-
-  useEffect(() => {
-    if (!identityOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIdentityOpen(false);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [identityOpen]);
 
   const previewPath = useMemo(() => {
     const cleanUid = normalizeUserId(draftUid, operatorIdentity.uid);
@@ -145,7 +138,7 @@ export function TopHeader({
   };
 
   return (
-    <header className="h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
+    <header className="relative z-30 h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
       {/* Zone 1: Brand Wordmark (no icon) + Version trigger */}
       <div className="flex items-center gap-2.5 shrink-0">
         <span
@@ -160,11 +153,27 @@ export function TopHeader({
         <button
           type="button"
           onClick={onOpenChangelog}
-          className="font-mono tabular-nums text-[11px] tracking-[0.04em] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-1 font-mono tabular-nums text-[11px] tracking-[0.04em] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           title={t('app.changelogTitle')}
         >
           v{APP_VERSION}
         </button>
+        {onToggleDevTools && (
+          <button
+            type="button"
+            onClick={onToggleDevTools}
+            aria-pressed={devToolsOpen}
+            title={t('devTools.triggerTitle')}
+            className={`min-h-[44px] md:min-h-[26px] px-1.5 py-0.5 rounded-[6px] border font-mono text-[10px] font-medium uppercase tracking-[0.05em] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              devToolsOpen
+                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+            }`}
+          >
+            <Wrench className="w-3 h-3 shrink-0" />
+            <span>{t('devTools.triggerLabel')}</span>
+          </button>
+        )}
       </div>
 
       {/* Zone 2 & 3: Operational Status, User Profile, Theme & Language Controls, Primary Export */}
@@ -174,7 +183,7 @@ export function TopHeader({
           type="button"
           onClick={onOpenModeModal}
           title={t('header.switchModeTitle')}
-          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Compass className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
           <span>
@@ -195,7 +204,7 @@ export function TopHeader({
           type="button"
           onClick={onOpenSyncModal}
           title={t('sync.title')}
-          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Cloud className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
           <span className="hidden md:inline">{t('sync.headerSyncBtn')}</span>
@@ -206,7 +215,7 @@ export function TopHeader({
           type="button"
           onClick={onToggleNetworkMode}
           title={isOnline ? t('header.toggleToOffgrid') : t('header.toggleToOnline')}
-          className={`min-h-[38px] md:min-h-0 flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`min-h-[44px] md:min-h-[32px] flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             isOnline
               ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--status-clear)] hover:border-[var(--border-hover)]'
               : 'bg-[var(--surface-primary)] border-[var(--status-warning)]/50 text-[var(--status-warning)] hover:border-[var(--status-warning)]'
@@ -233,7 +242,7 @@ export function TopHeader({
           onClick={handleToggleIdentity}
           aria-expanded={identityOpen}
           title={t('header.identityTitle')}
-          className={`min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-mono transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-mono transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             identityOpen
               ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
               : hasCustomName
@@ -251,194 +260,151 @@ export function TopHeader({
         </button>
 
         {/* Segmented Light | Dark Theme Switcher */}
-        <div
-          className="flex items-center bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] p-0.5 shrink-0"
-          role="group"
-          aria-label={t('header.themeLabel')}
-        >
-          {(['light', 'dark'] as ThemeMode[]).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setTheme(mode)}
-              className={`px-2 py-1 text-[11px] font-mono rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                theme === mode
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {mode === 'light' ? t('header.themeLight') : t('header.themeDark')}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="sm"
+          ariaLabel={t('header.themeLabel')}
+          value={theme}
+          onChange={(val) => setTheme(val as ThemeMode)}
+          className="shrink-0"
+          options={[
+            { value: 'light', label: <span className="font-mono">{t('header.themeLight')}</span> },
+            { value: 'dark', label: <span className="font-mono">{t('header.themeDark')}</span> },
+          ]}
+        />
 
         {/* Quick PL | EN Language Switcher */}
-        <div
-          className="flex items-center bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] p-0.5 shrink-0"
-          role="group"
-          aria-label="Language"
-        >
-          {(['pl', 'en'] as Locale[]).map((lang) => (
-            <button
-              key={lang}
-              type="button"
-              onClick={() => setLocale(lang)}
-              className={`px-2 py-1 text-[11px] font-mono uppercase rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                locale === lang
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {lang}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Language"
+          value={locale}
+          onChange={(val) => setLocale(val as Locale)}
+          className="shrink-0"
+          options={[
+            { value: 'pl', label: <span className="font-mono uppercase">pl</span> },
+            { value: 'en', label: <span className="font-mono uppercase">en</span> },
+          ]}
+        />
 
         {/* Primary Action */}
         <button
           type="button"
           onClick={onExportJson}
-          className="min-h-[38px] md:min-h-0 flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span className="hidden sm:inline">{t('header.exportQuick')}</span>
         </button>
       </div>
 
-      {/* Portal-mounted User Profile Dialog */}
-      {identityOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 bg-black/35 dark:bg-black/70 backdrop-blur-[2px] flex items-start justify-end pt-16 px-3 sm:px-5"
-            onClick={() => setIdentityOpen(false)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={t('header.identityTitle')}
-              onClick={(e) => e.stopPropagation()}
-              className="w-[370px] max-w-[calc(100vw-24px)] bg-[var(--surface-elevated)] border border-[var(--border-strong)] rounded-[6px] shadow-[var(--shadow-popover)] p-4 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <User className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
-                  <span className="font-[family-name:var(--font-display)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] truncate">
-                    {t('header.identityTitle')}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIdentityOpen(false)}
-                  aria-label={t('app.closeLabel')}
-                  className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmitIdentity} className="space-y-2.5">
-                {identityLocked ? (
-                  <div className="p-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] text-[11px] text-[var(--text-secondary)] flex items-start gap-2">
-                    <Lock className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0 mt-0.5" />
-                    <span>{t('header.identityLockedNotice')}</span>
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-[var(--text-muted)] leading-snug">
-                    {t('header.identitySingleUseHint')}
-                  </div>
-                )}
-
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                    {t('header.identityUserId')}
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    disabled={identityLocked}
-                    value={draftUid}
-                    onChange={(e) => setDraftUid(e.target.value)}
-                    placeholder={t('header.identityUserIdPlaceholder')}
-                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
-                  />
-                  <span className="block text-[10px] text-[var(--text-subtle)] leading-snug">
-                    {t('header.identityUserIdHint')}
-                  </span>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                    {t('header.identityDisplayName')}
-                  </span>
-                  <input
-                    type="text"
-                    autoFocus={!identityLocked}
-                    disabled={identityLocked}
-                    value={draftDisplayName}
-                    onChange={(e) => setDraftDisplayName(e.target.value)}
-                    placeholder={t('header.identityPlaceholder')}
-                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                    {t('header.identityTeamLabel')}
-                  </span>
-                  <select
-                    value={draftOpTeamId}
-                    onChange={(e) => setDraftOpTeamId(e.target.value)}
-                    className="w-full min-h-[40px] md:min-h-0 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-                  >
-                    {editableOpTeams.map((opTeam) => (
-                      <option key={opTeam.id} value={opTeam.id}>
-                        {opTeam.name} ({opTeam.folder}/)
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <div className="p-2 rounded-[6px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] space-y-0.5">
-                  <div className="text-[10px] font-mono text-[var(--text-muted)]">
-                    {t('header.identityFilePreviewLabel')}
-                  </div>
-                  <div className="text-[11px] font-mono text-[var(--text-primary)] break-all">
-                    {previewPath}
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={!draftUid.trim()}
-                  className="w-full min-h-[44px] md:min-h-0 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{t('header.identitySave')}</span>
-                </button>
-              </form>
-
-              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] font-mono">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[var(--text-muted)] shrink-0">
-                    {t('header.identityModeLabel')}
-                  </span>
-                  <span className="text-[var(--status-clear)] text-right flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 shrink-0" />
-                    <span>
-                      {t(`header.identityModes.${operatorIdentity.identityMode}`)}
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-[var(--text-subtle)] leading-relaxed">
-                {t('header.identityFutureHint')}
-              </p>
+      {/* User Profile ModalDialog */}
+      <ModalDialog
+        open={identityOpen}
+        onClose={() => setIdentityOpen(false)}
+        placement="top-right"
+        maxWidthClass="max-w-[370px]"
+        icon={<User className="w-4 h-4" />}
+        title={t('header.identityTitle')}
+        closeLabel={t('app.closeLabel')}
+        bodyClassName="p-4 space-y-3 overflow-y-auto flex-1 min-h-0"
+      >
+        <form onSubmit={handleSubmitIdentity} className="space-y-2.5">
+          {identityLocked ? (
+            <StatusNotice tone="warning" icon={<Lock className="w-3.5 h-3.5" />}>
+              {t('header.identityLockedNotice')}
+            </StatusNotice>
+          ) : (
+            <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {t('header.identitySingleUseHint')}
             </div>
-          </div>,
-          document.body
-        )}
+          )}
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-mono text-[var(--text-muted)]">
+              {t('header.identityUserId')}
+            </span>
+            <input
+              type="text"
+              required
+              disabled={identityLocked}
+              value={draftUid}
+              onChange={(e) => setDraftUid(e.target.value)}
+              placeholder={t('header.identityUserIdPlaceholder')}
+              className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
+            />
+            <span className="block text-[10px] text-[var(--text-subtle)] leading-snug">
+              {t('header.identityUserIdHint')}
+            </span>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-mono text-[var(--text-muted)]">
+              {t('header.identityDisplayName')}
+            </span>
+            <input
+              type="text"
+              autoFocus={!identityLocked}
+              disabled={identityLocked}
+              value={draftDisplayName}
+              onChange={(e) => setDraftDisplayName(e.target.value)}
+              placeholder={t('header.identityPlaceholder')}
+              className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-mono text-[var(--text-muted)]">
+              {t('header.identityTeamLabel')}
+            </span>
+            <select
+              value={draftOpTeamId}
+              onChange={(e) => setDraftOpTeamId(e.target.value)}
+              className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            >
+              {editableOpTeams.map((opTeam) => (
+                <option key={opTeam.id} value={opTeam.id}>
+                  {opTeam.name} ({opTeam.folder}/)
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="p-2 rounded-[6px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] space-y-0.5">
+            <div className="text-[10px] font-mono text-[var(--text-muted)]">
+              {t('header.identityFilePreviewLabel')}
+            </div>
+            <div className="text-[11px] font-mono text-[var(--text-primary)] break-all">
+              {previewPath}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={!draftUid.trim()}
+            className="w-full min-h-[44px] md:min-h-[34px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
+          >
+            <Check className="w-3.5 h-3.5" />
+            <span>{t('header.identitySave')}</span>
+          </button>
+        </form>
+
+        <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] font-mono">
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-[var(--text-muted)] shrink-0">
+              {t('header.identityModeLabel')}
+            </span>
+            <span className="text-[var(--status-clear)] text-right flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 shrink-0" />
+              <span>
+                {t(`header.identityModes.${operatorIdentity.identityMode}`)}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-[var(--text-subtle)] leading-relaxed">
+          {t('header.identityFutureHint')}
+        </p>
+      </ModalDialog>
     </header>
   );
 }

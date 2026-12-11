@@ -43,20 +43,21 @@
     "identitySingleUseHint": "You can set Callsign and User ID only once before creating or editing your first layer."
   },
   "tabs": {
-    "visibility": "Visibility",
+    "visibility": "Observation & Visibility",
     "symbols": "Symbol Library",
     "drawing": "Drawing & Symbols",
     "objects": "Objects",
     "reports": "Reports",
     "syncData": "Queue & Data",
-    "workspace": "Workspace Tree"
+    "workspace": "Workspace Tree",
+    "chat": "Tactical Chat",
+    "gpsServer": "GPS Server / Telemetry"
   },
   "rail": {
     "ariaLabel": "Workspace panels and map functions rail",
     "toggleLayerManager": "GeoJSON Layer Manager",
+    "togglePoiPanel": "POI Catalog & Favorites",
     "toggleDrawingBar": "Map drawing toolbar",
-    "toggleDrawerClose": "Collapse side panel",
-    "toggleDrawerOpen": "Expand side panel",
     "toggleLosTray": "Show / hide LoS terrain profile",
     "toggleBasemap": "Toggle map basemap (OSM / Dark)"
   },
@@ -76,16 +77,20 @@
     "pickingObserverHint": "Click on the map to set the observation point",
     "pickingTargetHint": "Click anywhere on the map to compute LoS line and terrain profile",
     "pickingObjectHint": "Click on the map to place the new object",
+    "pickingPoiHint": "Click on the map to pick coordinates for this POI",
+    "pickingDevMockGpsHint": "Click on the map to set GPS MOCKUP TRACKER position",
     "pickingMoveObjectHint": "Click new coordinates on the map for the selected object",
     "centerOnDefault": "Center area",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "legendVisible": "Visible area",
     "legendLosClear": "LoS clear",
-    "legendLosBlocked": "LoS blocked"
+    "legendLosBlocked": "LoS blocked",
+    "elevationUnit": "m ASL"
   },
   "visibility": {
     "sectionTitle": "Viewshed & Line-of-Sight Analysis",
+    "viewshedGroupTitle": "Viewshed Coverage Analysis",
     "observerSource": "Observation point",
     "customPoint": "Custom map point",
     "observerCoords": "Observer coordinates",
@@ -107,6 +112,7 @@
     "computeViewshed": "Compute viewshed",
     "computing": "Computing...",
     "clearAnalysis": "Clear overlays",
+    "clearViewshed": "Clear viewshed overlay",
     "resultArea": "Visible coverage",
     "resultDuration": "Compute time",
     "resultRayCount": "Rays",
@@ -119,6 +125,11 @@
     "deficit": "Obstruction excess",
     "terrainLine": "Terrain",
     "sightLine": "Line of sight"
+  },
+  "los": {
+    "sectionTitle": "Line of Sight (LoS) & Terrain Profile",
+    "clearLos": "Clear LoS overlay",
+    "openProfileTray": "Show terrain profile chart"
   },
   "objects": {
     "sectionTitle": "Observation Posts & Map Objects",
@@ -266,7 +277,10 @@
     "unlockGroupBtn": "Unlock entire group",
     "showGroupBtn": "Show group on map",
     "hideGroupBtn": "Hide group on map",
-    "ungroupBtn": "Ungroup objects"
+    "ungroupBtn": "Ungroup objects",
+    "objectActionsAria": "Element actions",
+    "addToPoi": "Add to POI Catalog",
+    "toggleFavorite": "Toggle Favorite"
   },
   "workspace": {
     "title": "Workspace Tree",
@@ -332,7 +346,16 @@
     "hqRosterHintPlaceholder": "Optional callsign hint",
     "hqRosterAddBtn": "Add hash",
     "hqRosterEmpty": "No predefined assignments. Operators will pick their team manually upon joining.",
-    "hqRosterRemove": "Remove entry"
+    "hqRosterRemove": "Remove entry",
+    "importJsonBtn": "Import state (.json)",
+    "importJsonSuccess": "JSON bundle imported.",
+    "importJsonError": "Invalid JSON bundle format.",
+    "resetScenarioBtn": "Reset sample scenario",
+    "resetBrowserStateBtn": "Clear state & browser memory",
+    "resetBrowserStateSuccess": "Browser memory cleared. Restarting now.",
+    "hqDefaultTeamName": "Team",
+    "hqTeamFolderLabel": "Layers",
+    "hqTeamMediaLabel": "Media"
   },
   "status": {
     "synced_hub": "Synced with Hub",
@@ -384,7 +407,14 @@
     "interval5m": "5 min",
     "interval10m": "10 min",
     "autoSyncLayerDone": "Layer synchronized to Google Drive",
-    "pullSyncResult": "Pulled operation updates"
+    "pullSyncResult": "Pulled operation updates",
+    "offlineError": "Network unavailable (Offgrid mode) — changes saved locally.",
+    "backendNasDesc": "Local hub (Raspberry Pi / LAN) over HTTP request or REST endpoint.",
+    "backendLocalDesc": "Data persisted solely in browser storage, disk folder, or exported to ZIP/JSON.",
+    "badgeDriveConnected": "Google Drive",
+    "badgeDriveDisconnected": "Drive (disconnected)",
+    "badgeNas": "Local NAS",
+    "badgeOffline": "Local only"
   },
   "modes": {
     "modalTitle": "Workspace Mode & Operation",
@@ -425,7 +455,12 @@
     "joinDownloading": "Downloading operation files...",
     "joinSuccess": "Operation downloaded",
     "joinLocalDiskBtn": "Open from local disk / pendrive",
-    "joinOrLocalDiskHint": "Alternatively: select mission folder on pendrive or local disk"
+    "joinOrLocalDiskHint": "Alternatively: select mission folder on pendrive or local disk",
+    "newOperationDefaultName": "New operation",
+    "localOperationDefaultName": "Local operation",
+    "localDiskManifestMissing": "Selected folder does not contain a valid operation.json file.",
+    "hqOpNamePlaceholder": "e.g. Operation Carpathians 2026",
+    "hqOpIdPlaceholder": "e.g. operation-carpathians-2026"
   },
   "overlays": {
     "triggerTitle": "Weather Map Layers",
@@ -509,7 +544,9 @@
     "windApplyOptionsBtn": "Apply settings",
     "regionalBufferTitle": "Regional Buffer",
     "regionalBufferDesc": "Fetches a coherent synoptic background for the chosen radius. The drawn area acts as a precise tactical clipping mask.",
-    "clipToRoiLabel": "Tactical mask (clip to drawn area)"
+    "clipToRoiLabel": "Tactical mask (clip to drawn area)",
+    "stateOn": "ON",
+    "stateOff": "OFF"
   },
   "contextMenu": {
     "ariaLabel": "Map context menu",
@@ -522,6 +559,7 @@
     "useObjectAsObserver": "Analyze visibility from here",
     "checkLosToObject": "Check LoS to object",
     "editObjectInPanel": "Show / edit in panel",
+    "inspectObjectInPanel": "Show info",
     "moveObjectOnMap": "Move object on map",
     "drawWeatherAreaHere": "Draw weather area",
     "copyCoords": "Copy coordinates",
@@ -532,7 +570,12 @@
     "drawSketchHere": "Draw line / sketch",
     "drawMediaFrameHere": "Draw media frame",
     "editDrawingInPanel": "Edit in drawing panel",
-    "deleteFeature": "Delete element from layer"
+    "deleteFeature": "Delete element from layer",
+    "poiSectionTitle": "POI & Favorites",
+    "poiAddObject": "Promote to POI",
+    "poiAddFavorite": "Add to favorites",
+    "poiRemoveFavorite": "Remove from favorites",
+    "poiCreateHere": "Create POI here"
   },
   "drawing": {
     "panelTitle": "Drawing & Symbol Library",
@@ -635,5 +678,123 @@
     "unlockPromptDraw": "All layers are currently locked. Choose a layer to unlock and activate the selected tool.",
     "unlockAndUseBtn": "Unlock",
     "noEditableLayersHint": "No editable layers belonging to you yet. Create your own team layer."
+  },
+  "errorBoundary": {
+    "title": "Module error",
+    "description": "This module encountered an unexpected error. The map and other tools continue working normally.",
+    "retryBtn": "Retry module"
+  },
+  "gpsServer": {
+    "panelTitle": "GPS Server / Traccar Webhook",
+    "enableLabel": "Traccar telemetry receiver",
+    "statusConnected": "Webhook active (listening)",
+    "statusConnecting": "Connecting to webhook...",
+    "statusDisconnected": "Disabled / offline",
+    "statusError": "Telemetry read error",
+    "refreshBtn": "Refresh",
+    "refreshTitle": "Refresh telemetry now",
+    "storageLabel": "Position store",
+    "storageRedis": "Upstash Redis",
+    "storageMemory": "Local memory (RAM)",
+    "storageUnknown": "Checking...",
+    "keyPrefixLabel": "Key",
+    "lastSyncLabel": "Last sync",
+    "pollingIntervalLabel": "Background polling interval",
+    "forwardUrlLabel": "Traccar forward.url template",
+    "forwardUrlHint": "Devices whose uniqueId ends with _Horyzont_Track are accepted automatically. Battery level is parsed from attrs/attributes JSON.",
+    "devicesHeading": "Active trackers",
+    "emptyTitle": "Waiting for first Traccar positions",
+    "emptyHint": "Send a position from any *_Horyzont_Track device — the tracker will appear automatically on the map and in this list.",
+    "courseLabel": "hdg",
+    "altitudeUnit": "m ASL",
+    "centerOnTracker": "Center map on tracker",
+    "removeTracker": "Remove tracker from list and store",
+    "closeInspector": "Close tracker preview",
+    "statusFresh": "Live",
+    "statusStale": "Stale (>5 min)"
+  },
+  "poi": {
+    "title": "POI Catalog",
+    "subtitle": "Key operation, team, and personal bookmarked locations",
+    "tabsAriaLabel": "POI Catalog tabs",
+    "tabHq": "HQ (Operation)",
+    "tabTeam": "Team",
+    "tabFavorites": "Personal",
+    "searchPlaceholder": "Search POIs by name, role, or notes...",
+    "addBtn": "New POI",
+    "addFirstBtn": "Add first POI",
+    "priorityLabel": "Priority",
+    "filterAll": "All",
+    "priorityHigh": "High",
+    "priorityNormal": "Normal",
+    "priorityLow": "Low",
+    "hqReadonlyNotice": "Operation POI catalog (HQ) is locked (read-only) for operators outside the HQ group.",
+    "hqLockedLabel": "HQ-assigned POI (locked)",
+    "favoritesLocalNotice": "Local browser bookmarks only — never shared or synced to teams.",
+    "createFormTitle": "New POI",
+    "editFormTitle": "Edit POI",
+    "scopeLabel": "Target catalog",
+    "scopeHqOption": "HQ (Operation)",
+    "scopeTeamOption": "Team",
+    "teamLabel": "Team",
+    "linkedToObject": "Linked to map object",
+    "standaloneCoordsMode": "Standalone geographic point",
+    "detachBtn": "Unlink object",
+    "pickOnMapBtn": "Pick on map",
+    "fieldTitle": "POI title",
+    "fieldTitlePlaceholder": "e.g. Watchtower Alpha, Rally Point South...",
+    "fieldRole": "Scenario role",
+    "fieldRolePlaceholder": "e.g. Observation post, Rally point, Relay",
+    "fieldNotes": "Operational notes",
+    "fieldNotesPlaceholder": "Why this location matters for the operation or team...",
+    "cancelBtn": "Cancel",
+    "saveBtn": "Save POI",
+    "emptyFavoritesTitle": "No personal favorites yet",
+    "emptyFavoritesBody": "Star ★ any map object, Outliner entry, or HQ/Team POI to bookmark it in your private local list.",
+    "emptyHqTitle": "No HQ operation POIs",
+    "emptyHqBody": "HQ planners can promote existing terrain objects or place standalone operation waypoints.",
+    "emptyTeamTitle": "No team POIs",
+    "emptyTeamBody": "Promote terrain objects or place standalone geographic POIs for your team.",
+    "sourceTypeObject": "Map object",
+    "sourceTypeHqPoi": "POI · HQ",
+    "sourceTypeTeamPoi": "POI · Team",
+    "statusLayerHidden": "Source layer hidden",
+    "statusSourceMissing": "Source object removed (last known coordinates)",
+    "centerBtn": "Center",
+    "addFavoriteBtn": "Favorite",
+    "removeFavoriteBtn": "Remove favorite",
+    "favoritedShort": "Favorited",
+    "editBtn": "Edit",
+    "deleteBtn": "Delete",
+    "latLabel": "Lat",
+    "lonLabel": "Lon",
+    "draftMarkerFallback": "New POI",
+    "dragDraftHint": "Drag the pin directly on the map (left-click / touch) or use «Pick on map».",
+    "toggleHighPriorityBtn": "Toggle high priority"
+  },
+  "chat": {
+    "title": "Tactical Chat",
+    "channelTactical": "#tactical",
+    "channelHq": "#hq-direct",
+    "channelGeneral": "#broadcast",
+    "attachMapCoords": "Attach map center coordinates",
+    "gpsShort": "GPS",
+    "inputPlaceholder": "Type message or report..."
+  },
+  "devTools": {
+    "triggerLabel": "DEV",
+    "triggerTitle": "Developer options (Ctrl+Shift+D)",
+    "title": "Developer Options",
+    "subtitle": "Preview & testing tools",
+    "mockGpsLabel": "GPS MOCKUP TRACKER",
+    "mockGpsHint": "Browser-only test marker without server or Redis writes",
+    "pickPositionBtn": "Pick position on map",
+    "placeAtCenterBtn": "Map center",
+    "focusTrackerBtn": "Focus",
+    "rotateHeadingBtn": "Rotate heading (+45°)",
+    "addSlotBtn": "Add",
+    "removeSlotBtn": "Remove test tracker",
+    "localOnlyNotice": "Controls in this palette run locally in browser memory only and never modify production layers or the Traccar webhook."
   }
 }
+

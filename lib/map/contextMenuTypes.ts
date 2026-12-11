@@ -17,7 +17,9 @@ export type MapContextActionIcon =
   | 'weather_modify'
   | 'weather_rename'
   | 'weather_refresh'
-  | 'weather_delete';
+  | 'weather_delete'
+  | 'poi_add'
+  | 'poi_star';
 
 export interface MapContextMenuAction {
   id: string;
@@ -43,8 +45,10 @@ export interface MapContextMenuTarget {
   containerWidth: number;
   containerHeight: number;
   hitObject: MapObject | null;
+  inspectObject?: MapObject | null;
 }
 
 export type MapContextOverlayProvider = (
   target: MapContextMenuTarget
 ) => MapContextMenuSection[];
+

@@ -1,26 +1,16 @@
 import type { Metadata } from 'next';
-import { Chakra_Petch, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import '@fontsource/plus-jakarta-sans/400.css';
+import '@fontsource/plus-jakarta-sans/500.css';
+import '@fontsource/plus-jakarta-sans/600.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/chakra-petch/500.css';
+import '@fontsource/chakra-petch/600.css';
+import '@fontsource/chakra-petch/700.css';
 import { APP_BRAND } from '@/lib/config/appBrand';
 import { DEFAULT_FONT_PRESET } from '@/lib/config/typography';
 import './globals.css';
-
-const chakraPetch = Chakra_Petch({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['500', '600', '700'],
-  variable: '--font-display-hud',
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500', '600'],
-  variable: '--font-sans',
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500', '600'],
-  variable: '--font-mono',
-});
 
 const defaultBrand = APP_BRAND.names.pl;
 
@@ -48,7 +38,6 @@ export default function RootLayout({
     <html
       lang="pl"
       data-font-preset={DEFAULT_FONT_PRESET}
-      className={`${chakraPetch.variable} ${plusJakarta.variable} ${jetBrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body

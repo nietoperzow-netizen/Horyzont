@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import {
+  BookmarkPlus,
   CloudSun,
   Copy,
   Crosshair,
@@ -15,9 +16,9 @@ import {
   PenTool,
   RefreshCw,
   Shapes,
+  Star,
   Trash2,
   Type,
-  X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type {
@@ -25,6 +26,8 @@ import type {
   MapContextMenuSection,
   MapContextMenuTarget,
 } from '@/lib/map/contextMenuTypes';
+import { MAP_INTERACTION_RULES, useEscapeAction } from '@/lib/map/mapInteractions';
+import { IconCloseButton } from '@/ui/IconCloseButton';
 
 interface MapContextMenuProps {
   target: MapContextMenuTarget | null;
@@ -75,6 +78,10 @@ function renderActionIcon(icon?: MapContextActionIcon, tone?: 'default' | 'accen
       return <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     case 'weather_delete':
       return <Trash2 className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'poi_add':
+      return <BookmarkPlus className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
+    case 'poi_star':
+      return <Star className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />;
     default:
       return null;
   }
@@ -84,14 +91,15 @@ export function MapContextMenu({ target, sections, onClose }: MapContextMenuProp
   const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
+  useEscapeAction(
+    'map-context-menu',
+    Boolean(target && sections.length > 0),
+    MAP_INTERACTION_RULES.escapePriority.contextMenu,
+    onClose
+  );
+
   useEffect(() => {
     if (!target) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
 
     const handlePointerDown = (e: PointerEvent) => {
       if (!menuRef.current) return;
@@ -100,10 +108,8 @@ export function MapContextMenu({ target, sections, onClose }: MapContextMenuProp
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('pointerdown', handlePointerDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('pointerdown', handlePointerDown);
     };
   }, [target, onClose]);
@@ -131,20 +137,15 @@ export function MapContextMenu({ target, sections, onClose }: MapContextMenuProp
       <div className="px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
-            {target.hitObject ? target.hitObject.name : t('contextMenu.emptyMapTitle')}
+            {target.hitObject?.name ??
+              target.inspectObject?.name ??
+              t('contextMenu.emptyMapTitle')}
           </div>
           <div className="text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
             {target.lat.toFixed(5)}, {target.lon.toFixed(5)} · {target.elevM.toFixed(0)} m
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('app.closeLabel')}
-          className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 md:w-6 md:h-6 rounded-[4px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] shrink-0 cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
+        <IconCloseButton onClick={onClose} label={t('app.closeLabel')} size="sm" />
       </div>
 
       {/* Contextual Action Sections */}

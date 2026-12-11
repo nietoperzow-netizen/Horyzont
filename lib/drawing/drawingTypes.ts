@@ -1,9 +1,25 @@
 import type {
+  HorizonFeatureType,
+  HorizonGeometryType,
   HorizonScaleMode,
   HorizonStyleMetadata,
   MapObject,
+  MapObjectKind,
   TextSizePreset,
 } from '@/lib/types/domain';
+
+export interface NewDrawingFeaturePayload {
+  name: string;
+  kind: MapObjectKind;
+  lat: number;
+  lon: number;
+  groundElevationM: number;
+  notesMd?: string;
+  horizonFeatureType: HorizonFeatureType;
+  geometryType: HorizonGeometryType;
+  coordinates?: number[][] | number[][][];
+  horizonStyle: HorizonStyleMetadata;
+}
 
 export type DrawingToolId =
   | 'select'
@@ -64,8 +80,14 @@ export function resolveFeatureRenderColor(
     if (basemapMode === 'dark' && raw.toLowerCase() === '#171717') {
       return '#ededed';
     }
+    if (basemapMode === 'dark' && raw.toLowerCase() === '#4d4d4d') {
+      return '#b8b8b8';
+    }
     if (basemapMode === 'osm' && raw.toLowerCase() === '#ededed') {
       return '#171717';
+    }
+    if (basemapMode === 'osm' && raw.toLowerCase() === '#b8b8b8') {
+      return '#4d4d4d';
     }
     return raw;
   }

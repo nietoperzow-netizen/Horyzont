@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -18,14 +18,17 @@ import {
   FolderOpen,
   Lock,
   RefreshCw,
+  RotateCcw,
   Save,
-  X,
+  Upload,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { triggerTextDownload } from '@/lib/formats/jsonBundle';
-import { exportWorkspaceZip } from '@/lib/adapters/zipExportAdapter';
+import { syncService } from '@/lib/sync';
 import type { WorkspaceMode } from '@/lib/types/domain';
 import type { VirtualWorkspaceNode } from '@/lib/workspace/virtualWorkspace';
+import { IconCloseButton } from '@/ui/IconCloseButton';
+import { StatusNotice } from '@/ui/StatusNotice';
 import { PanelFrame } from './panels/PanelFrame';
 
 interface WorkspaceTreePanelProps {
@@ -39,7 +42,8 @@ interface WorkspaceTreePanelProps {
   onSaveToDisk: () => Promise<{ ok: boolean; count?: number }>;
   onLoadLayersFromDisk: () => Promise<{ ok: boolean; count: number }>;
   onOpenHqConfig: () => void;
-  onClosePanel?: () => void;
+  onImportJson?: (raw: string) => { ok: boolean };
+  onResetDemo?: () => void;
 }
 
 function findFileById(
@@ -67,7 +71,8 @@ export function WorkspaceTreePanel({
   onSaveToDisk,
   onLoadLayersFromDisk,
   onOpenHqConfig,
-  onClosePanel,
+  onImportJson,
+  onResetDemo,
 }: WorkspaceTreePanelProps) {
   const { t } = useI18n();
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
@@ -80,11 +85,28 @@ export function WorkspaceTreePanel({
   } | null>(null);
   const [isSyncingDisk, setIsSyncingDisk] = useState(false);
   const [isExportingZip, setIsExportingZip] = useState(false);
+  const importJsonInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onImportJson) return;
+    try {
+      const text = await file.text();
+      const res = onImportJson(text);
+      setDiskNotice({
+        kind: res.ok ? 'success' : 'error',
+        text: res.ok ? t('workspace.importJsonSuccess') : t('workspace.importJsonError'),
+      });
+    } catch {
+      setDiskNotice({ kind: 'error', text: t('workspace.importJsonError') });
+    }
+  };
 
   const handleDownloadZip = async () => {
     setIsExportingZip(true);
     try {
-      await exportWorkspaceZip(rootNode, operationId);
+      await syncService.zip.exportWorkspace(rootNode, operationId);
       setDiskNotice({
         kind: 'success',
         text: t('workspace.downloadZipSuccess'),
@@ -391,24 +413,6 @@ export function WorkspaceTreePanel({
       title={t('workspace.title')}
       scrollable={false}
       bodyClassName="flex-1 min-h-0 flex flex-col"
-      headerRight={
-        <div className="flex items-center gap-2">
-          <span className="hidden sm:inline font-mono text-[11px] text-[var(--text-muted)]">
-            {t('workspace.activeSpacePrefix')}: {operationId}/
-          </span>
-          {onClosePanel && (
-            <button
-              type="button"
-              onClick={onClosePanel}
-              title={t('app.closeLabel')}
-              aria-label={t('app.closeLabel')}
-              className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      }
     >
       {/* Disk Folder Sync & HQ Structure Controls */}
       <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] space-y-2">
@@ -418,7 +422,7 @@ export function WorkspaceTreePanel({
               <button
                 type="button"
                 onClick={onOpenHqConfig}
-                className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+                className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
               >
                 <FolderCog className="w-3.5 h-3.5" />
                 <span>{t('workspace.hqConfigBtn')}</span>
@@ -429,7 +433,7 @@ export function WorkspaceTreePanel({
               type="button"
               onClick={handleDownloadZip}
               disabled={isExportingZip}
-              className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
             >
               <Download className={`w-3.5 h-3.5 ${isExportingZip ? 'animate-bounce' : ''}`} />
               <span>{t('workspace.downloadZipBtn')}</span>
@@ -441,7 +445,7 @@ export function WorkspaceTreePanel({
                   type="button"
                   onClick={onConnectFolder}
                   disabled={isSyncingDisk}
-                  className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
+                  className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
                   <span>{t('workspace.connectFolderBtn')}</span>
@@ -452,7 +456,7 @@ export function WorkspaceTreePanel({
                       type="button"
                       onClick={handleSaveDisk}
                       disabled={isSyncingDisk}
-                      className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs cursor-pointer"
+                      className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{t('workspace.saveFolderBtn')}</span>
@@ -461,7 +465,7 @@ export function WorkspaceTreePanel({
                       type="button"
                       onClick={handleLoadDisk}
                       disabled={isSyncingDisk}
-                      className="min-h-[40px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
+                      className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>{t('workspace.loadFolderBtn')}</span>
@@ -470,6 +474,73 @@ export function WorkspaceTreePanel({
                 )}
               </>
             )}
+
+            {onImportJson && (
+              <>
+                <input
+                  ref={importJsonInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportJsonFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => importJsonInputRef.current?.click()}
+                  className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{t('workspace.importJsonBtn')}</span>
+                </button>
+              </>
+            )}
+
+            {onResetDemo && (
+              <button
+                type="button"
+                onClick={onResetDemo}
+                className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t('workspace.resetScenarioBtn')}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await syncService.browserState.clear();
+                  if (typeof window !== 'undefined') {
+                    window.localStorage.clear();
+                    if ('indexedDB' in window && window.indexedDB.databases) {
+                      const dbs = await window.indexedDB.databases();
+                      for (const db of dbs) {
+                        if (db.name) window.indexedDB.deleteDatabase(db.name);
+                      }
+                    }
+                  }
+                  setDiskNotice({
+                    kind: 'success',
+                    text: t('workspace.resetBrowserStateSuccess'),
+                  });
+                  setTimeout(() => {
+                    if (typeof window !== 'undefined') {
+                      window.location.reload();
+                    }
+                  }, 400);
+                } catch {
+                  setDiskNotice({
+                    kind: 'error',
+                    text: t('workspace.diskSyncError'),
+                  });
+                }
+              }}
+              className="min-h-[44px] md:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--status-blocked)]/40 bg-[var(--status-blocked)]/10 hover:bg-[var(--status-blocked)]/20 text-xs font-medium text-[var(--status-blocked)] cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t('workspace.resetBrowserStateBtn')}</span>
+            </button>
           </div>
 
           {connectedFolderName && (
@@ -495,15 +566,9 @@ export function WorkspaceTreePanel({
         )}
 
         {diskNotice && (
-          <div
-            className={`text-[11px] font-mono ${
-              diskNotice.kind === 'error'
-                ? 'text-[var(--status-blocked)]'
-                : 'text-[var(--status-clear)]'
-            }`}
-          >
-            {diskNotice.text}
-          </div>
+          <StatusNotice tone={diskNotice.kind === 'error' ? 'danger' : 'success'}>
+            <span className="font-mono">{diskNotice.text}</span>
+          </StatusNotice>
         )}
       </div>
 
@@ -575,7 +640,7 @@ export function WorkspaceTreePanel({
                     <button
                       type="button"
                       onClick={handleCopy}
-                      className="min-h-[36px] md:min-h-0 flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] cursor-pointer"
+                      className="min-h-[44px] md:min-h-[28px] flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-[11px] font-mono text-[var(--text-primary)] cursor-pointer"
                     >
                       {copiedId === selectedFile.id ? (
                         <Check className="w-3 h-3 text-[var(--status-clear)]" />
@@ -591,20 +656,17 @@ export function WorkspaceTreePanel({
                     <button
                       type="button"
                       onClick={handleDownloadFile}
-                      className="min-h-[36px] md:min-h-0 flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono cursor-pointer"
+                      className="min-h-[44px] md:min-h-[28px] flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-mono cursor-pointer"
                     >
                       <Download className="w-3 h-3" />
                       <span>{t('workspace.downloadFileBtn')}</span>
                     </button>
-                    <button
-                      type="button"
+                    <IconCloseButton
                       onClick={() => setPreviewOpen(false)}
-                      title={t('workspace.closePreviewHint')}
-                      aria-label={t('workspace.closePreviewHint')}
-                      className="hidden lg:flex w-7 h-7 rounded-[6px] items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      label={t('workspace.closePreviewHint')}
+                      size="sm"
+                      className="hidden lg:inline-flex"
+                    />
                   </div>
                 </div>
 

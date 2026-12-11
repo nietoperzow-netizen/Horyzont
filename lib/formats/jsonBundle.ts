@@ -10,11 +10,13 @@ import {
   resolveOperatorOpTeam,
 } from '@/lib/operation/operationManifest';
 import { normalizeOperationRoster } from '@/lib/operation/roster';
+import { normalizePoiCatalogs } from '@/lib/poi/poiCatalog';
 import {
   DEFAULT_LAYERS,
   DEFAULT_OPERATION_ID,
   DEFAULT_OPERATION_NAME,
 } from '@/lib/seed/defaultScenario';
+import { mapObjectKindToDefaultSymbolId } from '@/lib/symbols/symbolRegistry';
 import type {
   AppStateBundle,
   MapObject,
@@ -136,11 +138,30 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
             },
           ];
 
+    const isPointGeom = !obj.geometryType || obj.geometryType === 'Point';
+    const shouldUpgradeToPointSymbol =
+      isPointGeom && (!obj.horizonFeatureType || obj.horizonFeatureType === 'map_object');
+
+    const horizonFeatureType = shouldUpgradeToPointSymbol
+      ? ('point_symbol' as const)
+      : obj.horizonFeatureType;
+    const horizonStyle = shouldUpgradeToPointSymbol
+      ? {
+          scaleMode: 'fixed_screen' as const,
+          textContent: obj.name,
+          ...obj.horizonStyle,
+          symbolId:
+            obj.horizonStyle?.symbolId ?? mapObjectKindToDefaultSymbolId(obj.kind),
+        }
+      : obj.horizonStyle;
+
     return {
       ...obj,
       layerId,
       authorName,
       status,
+      ...(horizonFeatureType ? { horizonFeatureType } : {}),
+      ...(horizonStyle ? { horizonStyle } : {}),
       createdAt,
       movedAt,
       deactivatedAt,
@@ -233,6 +254,9 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     bundle.operationRoster,
     operationManifest.operationId
   );
+  const poiCatalogs = normalizePoiCatalogs(
+    (bundle as Partial<AppStateBundle>).poiCatalogs
+  );
 
   return {
     ...bundle,
@@ -247,6 +271,7 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     operatorIdentity,
     layers,
     objects,
+    poiCatalogs,
   };
 }
 
