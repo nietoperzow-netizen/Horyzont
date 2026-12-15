@@ -449,6 +449,7 @@ function OperationModeModalContent({
     <ModalDialog
       open={true}
       onClose={onClose}
+      disableBackdropClose
       maxWidthClass="max-w-[680px]"
       icon={<Compass className="w-4 h-4" />}
       title={t('modes.modalTitle')}

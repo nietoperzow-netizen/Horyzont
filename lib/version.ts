@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.42.10';
+export const APP_VERSION = '0.42.11';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.42.11',
+    date: '2026-12-15',
+    summaryPl:
+      'Zablokowano przypadkowe zamykanie okna wyboru trybu pracy i formularzy zakładania lub dołączania do operacji po kliknięciu poza obszarem okna (components/OperationModeModal.tsx — disableBackdropClose).',
+    summaryEn:
+      'Prevented accidental dismissal of the Operation Mode modal and its create/join forms when clicking outside the dialog on the backdrop (components/OperationModeModal.tsx — disableBackdropClose).',
+  },
   {
     version: '0.42.10',
     date: '2026-12-15',
