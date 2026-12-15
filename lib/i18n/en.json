@@ -813,6 +813,9 @@
     "stateOn": "Grid ON",
     "stateOff": "Grid OFF",
     "autoStepPrefix": "Auto",
+    "observerPositionLabel": "Observer position",
+    "observerPositionHint": "Shows large coordinates on top navigation bar",
+    "observerBadgeLabel": "OBS",
     "systemLabel": "Grid system",
     "systems": {
       "mgrs": "MGRS",
@@ -842,6 +845,7 @@
     "tooltips": {
       "toggleHints": "Show or hide helper tooltips across the grid palette",
       "toggleGrid": "Turns the map coordinate grid and border marginalia labels ON or OFF",
+      "observerPosition": "Shows or hides a large observer coordinate overlay centered on the top navigation bar in the active grid format",
       "autoStep": "Grid spacing scales automatically with zoom (down to 1 m / 0.00001°)",
       "system_mgrs": "Offline rectangular MGRS grid computed locally without external APIs",
       "system_utm": "Offline metric UTM zone grid computed locally without external APIs",

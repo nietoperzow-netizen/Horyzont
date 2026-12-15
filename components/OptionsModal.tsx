@@ -12,6 +12,7 @@ import { useI18n } from '@/lib/i18n';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import { useAppStore } from '@/lib/store/appStore';
 import { ModalDialog } from '@/ui/ModalDialog';
+import { AppColophonFooter } from './AppColophonFooter';
 
 type OptionsTabId = 'plugins' | 'map';
 
@@ -245,6 +246,8 @@ export function OptionsModal({ open, onClose }: OptionsModalProps) {
           </div>
         </div>
       )}
+
+      <AppColophonFooter />
     </ModalDialog>
   );
 }

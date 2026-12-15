@@ -49,6 +49,10 @@ export function GridFloatingPanel({
   const { t } = useI18n();
   const enabled = useGridStore((s) => s.enabled);
   const toggleEnabled = useGridStore((s) => s.toggleEnabled);
+  const showObserverPosition = useGridStore((s) => s.showObserverPosition);
+  const toggleShowObserverPosition = useGridStore(
+    (s) => s.toggleShowObserverPosition
+  );
   const system = useGridStore((s) => s.system);
   const setSystem = useGridStore((s) => s.setSystem);
   const highlightColor = useGridStore((s) => s.highlightColor);
@@ -149,6 +153,46 @@ export function GridFloatingPanel({
             </span>
           )}
         </div>
+      </div>
+
+      {/* Observer Position Top Bar Switch */}
+      <div
+        title={hint('grid.tooltips.observerPosition')}
+        className="px-2.5 py-1.5 min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center justify-between gap-2.5"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+            {t('grid.observerPositionLabel')}
+          </div>
+          <div className="text-[10px] text-[var(--text-muted)] truncate">
+            {t('grid.observerPositionHint')}
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showObserverPosition}
+          aria-label={t('grid.observerPositionLabel')}
+          onClick={toggleShowObserverPosition}
+          className="min-w-[44px] min-h-[44px] md:min-h-[32px] flex items-center justify-end shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] rounded-[6px]"
+        >
+          <span
+            aria-hidden="true"
+            className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+              showObserverPosition
+                ? 'bg-[var(--accent-primary)]'
+                : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className={`w-4 h-4 rounded-full transition-transform ${
+                showObserverPosition
+                  ? 'translate-x-4 bg-[var(--accent-primary-fg)]'
+                  : 'translate-x-0 bg-[var(--surface-primary)]'
+              }`}
+            />
+          </span>
+        </button>
       </div>
 
       {/* Coordinate System Selection (MGRS, UTM, WGS84) */}

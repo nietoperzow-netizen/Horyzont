@@ -813,6 +813,9 @@
     "stateOn": "Siatka WŁ",
     "stateOff": "Siatka WYŁ",
     "autoStepPrefix": "Auto",
+    "observerPositionLabel": "Pozycja obserwatora",
+    "observerPositionHint": "Wyświetla duży odczyt na górnym pasku nawigacji",
+    "observerBadgeLabel": "OBS",
     "systemLabel": "Układ siatki",
     "systems": {
       "mgrs": "MGRS",
@@ -842,6 +845,7 @@
     "tooltips": {
       "toggleHints": "Włącz lub wyłącz podpowiedzi narzędziowe w panelu siatki",
       "toggleGrid": "Włącza lub wyłącza siatkę współrzędnych na mapie oraz etykiety brzegowe",
+      "observerPosition": "Włącza lub wyłącza duży odczyt pozycji obserwatora na środku górnego paska nawigacyjnego w aktywnym układzie siatki",
       "autoStep": "Skok siatki dobierany automatycznie do przybliżenia (aż do 1 m / 0.00001°)",
       "system_mgrs": "Wojskowa siatka prostokątna MGRS liczona lokalnie offline",
       "system_utm": "Metryczna siatka strefowa UTM liczona lokalnie offline",

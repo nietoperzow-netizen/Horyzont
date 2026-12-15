@@ -16,6 +16,7 @@ export const GRID_PREFS_STORAGE_KEY = `${APP_BRAND.technicalId}_grid_prefs_v1`;
 
 interface PersistedGridPrefs {
   enabled: boolean;
+  showObserverPosition: boolean;
   system: CoordinateGridSystemId;
   highlightColor: GridHighlightColorId;
   brightness: GridBrightnessLevel;
@@ -25,6 +26,7 @@ interface PersistedGridPrefs {
 
 const DEFAULT_PERSISTED_PREFS: PersistedGridPrefs = {
   enabled: false,
+  showObserverPosition: false,
   system: 'mgrs',
   highlightColor: 'teal',
   brightness: 75,
@@ -57,6 +59,10 @@ function sanitizePersistedPrefs(raw: unknown): PersistedGridPrefs {
       typeof obj.enabled === 'boolean'
         ? obj.enabled
         : DEFAULT_PERSISTED_PREFS.enabled,
+    showObserverPosition:
+      typeof obj.showObserverPosition === 'boolean'
+        ? obj.showObserverPosition
+        : DEFAULT_PERSISTED_PREFS.showObserverPosition,
     system: isValidGridSystem(obj.system)
       ? obj.system
       : DEFAULT_PERSISTED_PREFS.system,
@@ -99,6 +105,7 @@ export function loadGridPrefs(): PersistedGridPrefs {
 
 export interface GridStoreState {
   enabled: boolean;
+  showObserverPosition: boolean;
   system: CoordinateGridSystemId;
   highlightColor: GridHighlightColorId;
   brightness: GridBrightnessLevel;
@@ -112,6 +119,8 @@ export interface GridStoreState {
   hydrateFromStorage: () => void;
   setEnabled: (enabled: boolean) => void;
   toggleEnabled: () => void;
+  setShowObserverPosition: (visible: boolean) => void;
+  toggleShowObserverPosition: () => void;
   setSystem: (system: CoordinateGridSystemId) => void;
   setHighlightColor: (color: GridHighlightColorId) => void;
   setBrightness: (brightness: GridBrightnessLevel) => void;
@@ -129,6 +138,7 @@ export interface GridStoreState {
 function persistFromState(state: GridStoreState): void {
   saveGridPrefs({
     enabled: state.enabled,
+    showObserverPosition: state.showObserverPosition,
     system: state.system,
     highlightColor: state.highlightColor,
     brightness: state.brightness,
@@ -139,6 +149,7 @@ function persistFromState(state: GridStoreState): void {
 
 export const useGridStore = create<GridStoreState>((set, get) => ({
   enabled: DEFAULT_PERSISTED_PREFS.enabled,
+  showObserverPosition: DEFAULT_PERSISTED_PREFS.showObserverPosition,
   system: DEFAULT_PERSISTED_PREFS.system,
   highlightColor: DEFAULT_PERSISTED_PREFS.highlightColor,
   brightness: DEFAULT_PERSISTED_PREFS.brightness,
@@ -169,6 +180,16 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
 
   toggleEnabled: () => {
     set((s) => ({ enabled: !s.enabled }));
+    persistFromState(get());
+  },
+
+  setShowObserverPosition: (showObserverPosition) => {
+    set({ showObserverPosition });
+    persistFromState(get());
+  },
+
+  toggleShowObserverPosition: () => {
+    set((s) => ({ showObserverPosition: !s.showObserverPosition }));
     persistFromState(get());
   },
 

@@ -5,9 +5,49 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.42.6';
+export const APP_VERSION = '0.42.11';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.42.11',
+    date: '2026-12-15',
+    summaryPl:
+      'Zablokowano przypadkowe zamykanie okna wyboru trybu pracy i formularzy zakładania lub dołączania do operacji po kliknięciu poza obszarem okna (components/OperationModeModal.tsx — disableBackdropClose).',
+    summaryEn:
+      'Prevented accidental dismissal of the Operation Mode modal and its create/join forms when clicking outside the dialog on the backdrop (components/OperationModeModal.tsx — disableBackdropClose).',
+  },
+  {
+    version: '0.42.10',
+    date: '2026-12-15',
+    summaryPl:
+      'Uproszczono stopkę autorską do czystego zapisu „© Wojciech Skrzypek” bez przedrostka „Dane autorskie” oraz wyodrębniono wspólny komponent stopki (components/AppColophonFooter.tsx), umieszczając ją zarówno w oknie Opcje, jak i w początkowym oknie wyboru trybu pracy (components/OperationModeModal.tsx).',
+    summaryEn:
+      'Simplified the author footer to a clean "© Wojciech Skrzypek" line without the "Credits" prefix and extracted a shared footer component (components/AppColophonFooter.tsx) rendered in both the Options modal and the startup Operation Mode modal (components/OperationModeModal.tsx).',
+  },
+  {
+    version: '0.42.9',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano w dolnej części okna Opcje (components/OptionsModal.tsx, lib/config/appBrand.ts) zwięzłą stopkę z danymi autorskimi (Wojciech Skrzypek), nazwą aplikacji, aktualną wersją oraz rokiem i miesiącem wydania.',
+    summaryEn:
+      'Added a compact footer in the Options modal (components/OptionsModal.tsx, lib/config/appBrand.ts) showing author credits (Wojciech Skrzypek), application name, current version, and release month/year.',
+  },
+  {
+    version: '0.42.8',
+    date: '2026-12-15',
+    summaryPl:
+      'Przeniesiono odczyt pozycji obserwatora z mapy bezpośrednio na górny pasek nawigacyjny (components/TopHeader.tsx) jako czystą, wyśrodkowaną nakładkę tekstową o dwukrotnie większym rozmiarze czcionki (bez ramki i bez zasłaniania mapy).',
+    summaryEn:
+      'Moved the observer position readout off the map and directly onto the top navigation bar (components/TopHeader.tsx) as a clean centered typographic overlay at double font size (borderless, keeping the map clear).',
+  },
+  {
+    version: '0.42.7',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano przełącznik „Pozycja obserwatora” bezpośrednio nad wyborem układu siatki w panelu Siatka współrzędnych (modules/grid/gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx). Po jego włączeniu aktualna pozycja obserwatora wyświetla się na środku górnego paska nad mapą w formacie aktywnego układu siatki (MGRS, UTM lub WGS84 DMS).',
+    summaryEn:
+      'Added an "Observer position" toggle directly above the Grid system selector in the Coordinate Grid panel (modules/grid/gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx). When enabled, the observer coordinates appear centered at the top of the map formatted in the active grid system (MGRS, UTM, or WGS84 DMS).',
+  },
   {
     version: '0.42.6',
     date: '2026-12-15',
