@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.40.0';
+export const APP_VERSION = '0.41.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.41.1',
+    date: '2026-12-14',
+    summaryPl:
+      'Usunięto etykietę techniczną źródła DEM („Model awaryjny (offline)”) z dolnego paska odczytu pozycji na mapie oraz dodano w oknie Opcji zakładkę „Mapa” z przełącznikami ukrywania całego paska współrzędnych oraz uproszczonego dziesiętnego zapisu WGS84 obok aktywnego układu siatki.',
+    summaryEn:
+      'Removed the technical DEM source label ("Fallback terrain (offline)") from the bottom-left map readout bar and added a "Map" tab in Options with toggles for the entire coordinates readout bar and the simplified decimal WGS84 readout alongside the active grid format.',
+  },
+  {
+    version: '0.41.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Uruchomiono dwa kolejne silniki siatek współrzędnych offline — pełną siatkę metryczną UTM (lib/grid/utm.ts) oraz siatkę geograficzną WGS84 (lib/grid/wgs84.ts) — wspierane przez współdzielony moduł przycinania i etykiet brzegowych (lib/grid/gridGeometry.ts). W palecie dotykowej siatki odblokowano natychmiastowe przełączanie między MGRS, UTM i WGS84 ze wspólnym skalowaniem automatycznym aż do 1 m / 0.00001° przy dużym zbliżeniu, zsynchronizowano dolny odczyt kursora na mapie z wybranym układem (MGRS / UTM / DMS + WGS84) oraz dodano kopiowanie UTM w menu kontekstowym mapy.',
+    summaryEn:
+      'Implemented the remaining two offline coordinate grid scripts — full metric UTM (lib/grid/utm.ts) and geographic WGS84 graticule (lib/grid/wgs84.ts) — backed by shared geometry clipping and edge-tick helpers (lib/grid/gridGeometry.ts). Unlocked live switching between MGRS, UTM, and WGS84 in the touch grid palette with automatic zoom scaling down to 1 m / 0.00001°, synced the bottom-left MapViewport cursor readout with the active grid system (MGRS / UTM / DMS alongside decimal WGS84), and added Copy UTM to the map context menu.',
+  },
   {
     version: '0.40.0',
     date: '2026-12-14',

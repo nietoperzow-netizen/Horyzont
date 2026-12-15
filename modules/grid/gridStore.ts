@@ -8,8 +8,8 @@ import type {
   GridBrightnessLevel,
   GridHighlightColorId,
   GridInstrumentSlotId,
-  MgrsPrecisionMeters,
 } from '@/lib/grid/types';
+import { useAppStore } from '@/lib/store/appStore';
 
 export const GRID_PREFS_STORAGE_KEY = `${APP_BRAND.technicalId}_grid_prefs_v1`;
 
@@ -28,6 +28,10 @@ const DEFAULT_PERSISTED_PREFS: PersistedGridPrefs = {
   brightness: 75,
   tooltipsEnabled: GRID_TOOLTIPS_DEFAULT_ENABLED,
 };
+
+function isValidGridSystem(val: unknown): val is CoordinateGridSystemId {
+  return val === 'mgrs' || val === 'utm' || val === 'wgs84';
+}
 
 function isValidHighlightColor(val: unknown): val is GridHighlightColorId {
   return (
@@ -50,8 +54,9 @@ function sanitizePersistedPrefs(raw: unknown): PersistedGridPrefs {
       typeof obj.enabled === 'boolean'
         ? obj.enabled
         : DEFAULT_PERSISTED_PREFS.enabled,
-    // Phase 1 ships full MGRS; Stage 2 will enable UTM / WGS84 selection
-    system: 'mgrs',
+    system: isValidGridSystem(obj.system)
+      ? obj.system
+      : DEFAULT_PERSISTED_PREFS.system,
     highlightColor: isValidHighlightColor(obj.highlightColor)
       ? obj.highlightColor
       : DEFAULT_PERSISTED_PREFS.highlightColor,
@@ -90,7 +95,8 @@ export interface GridStoreState {
   system: CoordinateGridSystemId;
   highlightColor: GridHighlightColorId;
   brightness: GridBrightnessLevel;
-  currentAutoStepM: MgrsPrecisionMeters;
+  currentAutoStepM: number;
+  currentAutoStepLabel: string;
   activeGzdLabel: string | null;
   instrumentSlots: Record<GridInstrumentSlotId, boolean>;
   tooltipsEnabled: boolean;
@@ -101,7 +107,11 @@ export interface GridStoreState {
   setSystem: (system: CoordinateGridSystemId) => void;
   setHighlightColor: (color: GridHighlightColorId) => void;
   setBrightness: (brightness: GridBrightnessLevel) => void;
-  setViewportTelemetry: (stepM: MgrsPrecisionMeters, activeGzdLabel: string | null) => void;
+  setViewportTelemetry: (
+    stepM: number,
+    stepLabel: string,
+    activeGzdLabel: string | null
+  ) => void;
   toggleInstrumentSlot: (slot: GridInstrumentSlotId) => void;
   setTooltipsEnabled: (enabled: boolean) => void;
 }
@@ -122,6 +132,7 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
   highlightColor: DEFAULT_PERSISTED_PREFS.highlightColor,
   brightness: DEFAULT_PERSISTED_PREFS.brightness,
   currentAutoStepM: 10000,
+  currentAutoStepLabel: '10 km',
   activeGzdLabel: null,
   instrumentSlots: {
     compass: false,
@@ -136,6 +147,7 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
       ...prefs,
       hydrated: true,
     });
+    useAppStore.getState().setActiveGridSystem(prefs.system);
   },
 
   setEnabled: (enabled) => {
@@ -149,9 +161,9 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
   },
 
   setSystem: (system) => {
-    // Only MGRS is active in Phase 1; UTM/WGS84 slots are Stage 2
-    if (system !== 'mgrs') return;
+    if (!isValidGridSystem(system)) return;
     set({ system });
+    useAppStore.getState().setActiveGridSystem(system);
     persistFromState(get());
   },
 
@@ -165,11 +177,13 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
     persistFromState(get());
   },
 
-  setViewportTelemetry: (currentAutoStepM, activeGzdLabel) =>
+  setViewportTelemetry: (currentAutoStepM, currentAutoStepLabel, activeGzdLabel) =>
     set((s) =>
-      s.currentAutoStepM === currentAutoStepM && s.activeGzdLabel === activeGzdLabel
+      s.currentAutoStepM === currentAutoStepM &&
+      s.currentAutoStepLabel === currentAutoStepLabel &&
+      s.activeGzdLabel === activeGzdLabel
         ? s
-        : { currentAutoStepM, activeGzdLabel }
+        : { currentAutoStepM, currentAutoStepLabel, activeGzdLabel }
     ),
 
   toggleInstrumentSlot: (slot) =>

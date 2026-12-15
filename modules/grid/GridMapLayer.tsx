@@ -5,7 +5,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { Check } from 'lucide-react';
 import { GRID_HIGHLIGHT_PALETTE } from '@/lib/grid/gridColors';
 import { getCoordinateGridProvider } from '@/lib/grid/gridProviders';
-import { formatMgrs, formatWgs84 } from '@/lib/grid/mgrs';
+import { formatMgrs, formatUtm, formatWgs84 } from '@/lib/grid/mgrs';
 import type {
   GridBrightnessLevel,
   GridEdgeTick,
@@ -262,9 +262,11 @@ export function GridMapLayer({
         | undefined;
       activeSource?.setData(result.geoJson);
 
-      const centerMgrs = formatMgrs(center.lat, center.lng, result.stepM);
-      const primaryPrefix = centerMgrs.split(' ').slice(0, 2).join(' ');
-      setViewportTelemetry(result.stepM, primaryPrefix || null);
+      setViewportTelemetry(
+        result.stepM,
+        result.stepLabel,
+        result.primaryZoneLabel
+      );
 
       setEdgeTicks(result.edgeTicks);
       setSquareLabels(result.squareLabels);
@@ -306,6 +308,7 @@ export function GridMapLayer({
       'grid-coords',
       (target): MapContextMenuSection[] => {
         const mgrsValue = formatMgrs(target.lat, target.lon, 1);
+        const utmValue = formatUtm(target.lat, target.lon);
         const wgsValue = formatWgs84(target.lat, target.lon, 6);
 
         return [
@@ -323,6 +326,17 @@ export function GridMapLayer({
                     void navigator.clipboard.writeText(mgrsValue);
                   }
                   showCopiedToast(`${t('contextMenu.coordsCopied')}: ${mgrsValue}`);
+                },
+              },
+              {
+                id: 'grid-copy-utm',
+                label: `${t('grid.copyUtm')} (${utmValue})`,
+                icon: 'copy',
+                onSelect: () => {
+                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                    void navigator.clipboard.writeText(utmValue);
+                  }
+                  showCopiedToast(`${t('contextMenu.coordsCopied')}: ${utmValue}`);
                 },
               },
               {

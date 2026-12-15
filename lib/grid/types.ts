@@ -55,7 +55,7 @@ export interface GeoViewportBounds {
 
 export interface GridLineFeatureProps {
   kind: 'gzd' | 'major' | 'minor';
-  axis: 'easting' | 'northing' | 'gzd';
+  axis: 'easting' | 'northing' | 'gzd' | 'lat' | 'lon';
   gzd: string;
   label: string;
 }
@@ -70,7 +70,9 @@ export interface CoordinateGridBuildParams {
 }
 
 export interface CoordinateGridBuildResult {
-  stepM: MgrsPrecisionMeters;
+  stepM: number;
+  stepLabel: string;
+  primaryZoneLabel: string | null;
   geoJson: GeoJSON.FeatureCollection<GeoJSON.LineString, GridLineFeatureProps>;
   edgeTicks: GridEdgeTick[];
   squareLabels: GridSquareLabel[];
@@ -80,7 +82,7 @@ export interface CoordinateGridProvider {
   readonly id: CoordinateGridSystemId;
   readonly available: boolean;
   format: (lat: number, lon: number, precisionM?: MgrsPrecisionMeters) => string;
-  buildViewportGrid?: (
+  buildViewportGrid: (
     params: CoordinateGridBuildParams
   ) => CoordinateGridBuildResult;
 }

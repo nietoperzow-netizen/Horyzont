@@ -1,3 +1,9 @@
+import {
+  appendClippedPolyline,
+  filterEdgeTicks,
+  formatMetricStepLabel,
+  intersectScreenPolylineWithEdge,
+} from './gridGeometry';
 import type {
   CoordinateGridBuildParams,
   CoordinateGridBuildResult,
@@ -433,101 +439,6 @@ function enumerateVisibleGzdCells(bounds: GeoViewportBounds): GzdCell[] {
   return cells;
 }
 
-/**
- * Liang-Barsky 2D segment clipper against an axis-aligned [minX, minY, maxX, maxY] box.
- */
-function clipSegmentToRect(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  minX: number,
-  minY: number,
-  maxX: number,
-  maxY: number
-): [number, number, number, number] | null {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  let t0 = 0;
-  let t1 = 1;
-
-  const checks: [number, number][] = [
-    [-dx, x0 - minX],
-    [dx, maxX - x0],
-    [-dy, y0 - minY],
-    [dy, maxY - y0],
-  ];
-
-  for (const [p, q] of checks) {
-    if (p === 0) {
-      if (q < 0) return null;
-    } else {
-      const r = q / p;
-      if (p < 0) {
-        if (r > t1) return null;
-        if (r > t0) t0 = r;
-      } else {
-        if (r < t0) return null;
-        if (r < t1) t1 = r;
-      }
-    }
-  }
-
-  return [x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy];
-}
-
-function appendClippedPolyline(
-  rawPoints: [number, number][],
-  clipBox: { minX: number; minY: number; maxX: number; maxY: number },
-  onSegment: (coords: [number, number][]) => void
-): void {
-  let currentRun: [number, number][] = [];
-
-  for (let i = 0; i < rawPoints.length - 1; i++) {
-    const [ax, ay] = rawPoints[i];
-    const [bx, by] = rawPoints[i + 1];
-    const clipped = clipSegmentToRect(
-      ax,
-      ay,
-      bx,
-      by,
-      clipBox.minX,
-      clipBox.minY,
-      clipBox.maxX,
-      clipBox.maxY
-    );
-    if (!clipped) {
-      if (currentRun.length >= 2) {
-        onSegment(currentRun);
-      }
-      currentRun = [];
-      continue;
-    }
-    const [cx0, cy0, cx1, cy1] = clipped;
-    if (currentRun.length === 0) {
-      currentRun.push([cx0, cy0], [cx1, cy1]);
-    } else {
-      const last = currentRun[currentRun.length - 1];
-      if (
-        Math.abs(last[0] - cx0) < 1e-8 &&
-        Math.abs(last[1] - cy0) < 1e-8
-      ) {
-        currentRun.push([cx1, cy1]);
-      } else {
-        if (currentRun.length >= 2) onSegment(currentRun);
-        currentRun = [
-          [cx0, cy0],
-          [cx1, cy1],
-        ];
-      }
-    }
-  }
-
-  if (currentRun.length >= 2) {
-    onSegment(currentRun);
-  }
-}
-
 function formatGridAxisLabel(
   valueM: number,
   stepM: MgrsPrecisionMeters
@@ -541,37 +452,6 @@ function formatGridAxisLabel(
   return String(scaled).padStart(digits, '0');
 }
 
-function intersectScreenPolylineWithEdge(
-  pts: Array<{ x: number; y: number }>,
-  edge: 'top' | 'bottom' | 'left' | 'right',
-  coordValue: number
-): number | null {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    if (edge === 'top' || edge === 'bottom') {
-      const minY = Math.min(a.y, b.y);
-      const maxY = Math.max(a.y, b.y);
-      if (coordValue >= minY && coordValue <= maxY && Math.abs(b.y - a.y) > 0.01) {
-        const t = (coordValue - a.y) / (b.y - a.y);
-        if (t >= 0 && t <= 1) {
-          return a.x + t * (b.x - a.x);
-        }
-      }
-    } else {
-      const minX = Math.min(a.x, b.x);
-      const maxX = Math.max(a.x, b.x);
-      if (coordValue >= minX && coordValue <= maxX && Math.abs(b.x - a.x) > 0.01) {
-        const t = (coordValue - a.x) / (b.x - a.x);
-        if (t >= 0 && t <= 1) {
-          return a.y + t * (b.y - a.y);
-        }
-      }
-    }
-  }
-  return null;
-}
-
 /**
  * Generates viewport-clipped MGRS vector lines (GeoJSON LineStrings),
  * 4-edge marginalia coordinate ticks, and square identifier labels.
@@ -582,6 +462,14 @@ export function buildMgrsViewportGrid(
 ): CoordinateGridBuildResult {
   const { bounds, zoom, centerLat, widthPx, heightPx, project } = params;
   const stepM = selectAutoMgrsStepMeters(zoom, centerLat);
+  const stepLabel = formatMetricStepLabel(stepM);
+  const centerLon = (bounds.west + bounds.east) / 2;
+  const centerPrefix = formatMgrs(centerLat, centerLon, stepM)
+    .split(' ')
+    .slice(0, 2)
+    .join(' ');
+  const primaryZoneLabel = centerPrefix || null;
+
   const features: GeoJSON.Feature<GeoJSON.LineString, GridLineFeatureProps>[] = [];
   const rawTicks: GridEdgeTick[] = [];
   const squareLabels: GridSquareLabel[] = [];
@@ -590,6 +478,8 @@ export function buildMgrsViewportGrid(
   if (visibleCells.length === 0) {
     return {
       stepM,
+      stepLabel,
+      primaryZoneLabel,
       geoJson: { type: 'FeatureCollection', features: [] },
       edgeTicks: [],
       squareLabels: [],
@@ -909,43 +799,15 @@ export function buildMgrsViewportGrid(
     }
   }
 
-  // Filter & space edge ticks so labels never overlap each other or HUD corners
-  const edgeTicks: GridEdgeTick[] = [];
-  const sides: Array<'top' | 'bottom' | 'left' | 'right'> = [
-    'top',
-    'bottom',
-    'left',
-    'right',
-  ];
-
-  for (const side of sides) {
-    const isHorizontal = side === 'top' || side === 'bottom';
-    const minPos = isHorizontal ? 54 : 52;
-    const maxPos = isHorizontal
-      ? Math.max(minPos, widthPx - (side === 'top' ? 128 : 54))
-      : Math.max(minPos, heightPx - (side === 'left' ? 68 : 48));
-    const minGapPx = isHorizontal ? 50 : 28;
-
-    const candidates = rawTicks
-      .filter((t) => t.side === side && t.posPx >= minPos && t.posPx <= maxPos)
-      .sort((a, b) => a.posPx - b.posPx);
-
-    let lastPos = -Infinity;
-    for (const cand of candidates) {
-      if (cand.posPx - lastPos >= minGapPx) {
-        edgeTicks.push(cand);
-        lastPos = cand.posPx;
-      }
-    }
-  }
-
   return {
     stepM,
+    stepLabel,
+    primaryZoneLabel,
     geoJson: {
       type: 'FeatureCollection',
       features,
     },
-    edgeTicks,
+    edgeTicks: filterEdgeTicks(rawTicks, widthPx, heightPx, 50, 28),
     squareLabels,
   };
 }

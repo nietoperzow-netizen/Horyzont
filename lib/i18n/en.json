@@ -64,9 +64,6 @@
     "cursorCoords": "Position",
     "terrainElevation": "Terrain",
     "elevationLoading": "Reading DEM...",
-    "demSourceLive": "Terrarium DEM (live)",
-    "demSourceCache": "Terrarium DEM (cache)",
-    "demSourceFallback": "Fallback terrain (offline)",
     "mapStyleDark": "Dark",
     "mapStyleOsm": "OSM",
     "basemapSwitchToDark": "Map basemap: Light (OSM) — switch to dark",
@@ -802,7 +799,12 @@
   "options": {
     "title": "Options",
     "tabs": {
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "map": "Map"
+    },
+    "map": {
+      "showCoordsBar": "Map coordinates readout bar",
+      "showDecimalWgs84": "Simplified decimal WGS84 coordinates"
     }
   },
   "grid": {
@@ -832,14 +834,15 @@
     },
     "contextMenuSectionTitle": "Grid coordinates",
     "copyMgrs": "Copy MGRS",
+    "copyUtm": "Copy UTM",
     "copyWgs84": "Copy WGS84",
     "tooltips": {
       "toggleHints": "Show or hide helper tooltips across the grid palette",
       "toggleGrid": "Turns the map coordinate grid and border marginalia labels ON or OFF",
-      "autoStep": "Grid spacing scales automatically with zoom (100 km down to 1 m)",
+      "autoStep": "Grid spacing scales automatically with zoom (down to 1 m / 0.00001°)",
       "system_mgrs": "Offline rectangular MGRS grid computed locally without external APIs",
-      "system_utm": "UTM metric grid — coming in Stage 2",
-      "system_wgs84": "WGS84 geographic graticule — coming in Stage 2",
+      "system_utm": "Offline metric UTM zone grid computed locally without external APIs",
+      "system_wgs84": "Offline WGS84 latitude/longitude graticule computed locally without external APIs",
       "color_neutral": "Adaptive monochrome grid matching the active basemap",
       "color_teal": "High-contrast bright teal highlight for topographic and dark maps",
       "color_green": "High-contrast bright tactical green highlight",

@@ -14,7 +14,6 @@ import type {
   CoordinateGridSystemId,
   GridBrightnessLevel,
   GridInstrumentSlotId,
-  MgrsPrecisionMeters,
 } from '@/lib/grid/types';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -40,11 +39,6 @@ const INSTRUMENT_SLOTS: Array<{
   { id: 'protractor', Icon: Ruler },
 ];
 
-function formatStepLabel(stepM: MgrsPrecisionMeters): string {
-  if (stepM >= 1000) return `${stepM / 1000} km`;
-  return `${stepM} m`;
-}
-
 export function GridFloatingPanel({
   open,
   onClose,
@@ -60,7 +54,7 @@ export function GridFloatingPanel({
   const setHighlightColor = useGridStore((s) => s.setHighlightColor);
   const brightness = useGridStore((s) => s.brightness);
   const setBrightness = useGridStore((s) => s.setBrightness);
-  const currentAutoStepM = useGridStore((s) => s.currentAutoStepM);
+  const currentAutoStepLabel = useGridStore((s) => s.currentAutoStepLabel);
   const activeGzdLabel = useGridStore((s) => s.activeGzdLabel);
   const instrumentSlots = useGridStore((s) => s.instrumentSlots);
   const toggleInstrumentSlot = useGridStore((s) => s.toggleInstrumentSlot);
@@ -137,7 +131,7 @@ export function GridFloatingPanel({
           className="min-h-[44px] px-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex flex-col justify-center items-end font-mono tabular-nums shrink-0"
         >
           <span className="text-[11px] font-medium text-[var(--text-primary)] leading-tight">
-            {t('grid.autoStepPrefix')} · {formatStepLabel(currentAutoStepM)}
+            {t('grid.autoStepPrefix')} · {currentAutoStepLabel}
           </span>
           {activeGzdLabel && (
             <span className="text-[10px] text-[var(--text-muted)] leading-tight">
@@ -147,7 +141,7 @@ export function GridFloatingPanel({
         </div>
       </div>
 
-      {/* Coordinate System Selection (MGRS active, UTM & WGS84 Stage 2) */}
+      {/* Coordinate System Selection (MGRS, UTM, WGS84) */}
       <div className="space-y-1.5">
         <div className="text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
           {t('grid.systemLabel')}
@@ -165,22 +159,17 @@ export function GridFloatingPanel({
                 onClick={() => setSystem(sysId)}
                 aria-pressed={isSelected}
                 title={hint(`grid.tooltips.system_${sysId}`)}
-                className={`min-h-[44px] px-2 rounded-[6px] border font-mono flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                className={`min-h-[44px] px-2 rounded-[6px] border font-mono flex items-center justify-center transition-colors ${
                   !isAvailable
                     ? 'border-[var(--border-subtle)] bg-[var(--surface-inset)] text-[var(--text-muted)] opacity-60 cursor-not-allowed'
                     : isSelected
-                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] cursor-pointer'
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium cursor-pointer'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-primary)] text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer'
                 }`}
               >
                 <span className="text-xs font-medium tracking-wide">
                   {t(`grid.systems.${sysId}`)}
                 </span>
-                {!isAvailable && (
-                  <span className="text-[9px] uppercase tracking-wider leading-none">
-                    {t('grid.stage2Short')}
-                  </span>
-                )}
               </button>
             );
           })}

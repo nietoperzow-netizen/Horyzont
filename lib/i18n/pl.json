@@ -64,9 +64,6 @@
     "cursorCoords": "Pozycja",
     "terrainElevation": "Teren",
     "elevationLoading": "Odczyt DEM...",
-    "demSourceLive": "Terrarium DEM (sieć)",
-    "demSourceCache": "Terrarium DEM (cache)",
-    "demSourceFallback": "Model awaryjny (offline)",
     "mapStyleDark": "Ciemna",
     "mapStyleOsm": "OSM",
     "basemapSwitchToDark": "Podkład mapy: Jasny (OSM) — przełącz na ciemny",
@@ -802,7 +799,12 @@
   "options": {
     "title": "Opcje",
     "tabs": {
-      "plugins": "Wtyczki"
+      "plugins": "Wtyczki",
+      "map": "Mapa"
+    },
+    "map": {
+      "showCoordsBar": "Pasek współrzędnych na mapie",
+      "showDecimalWgs84": "Uproszczone współrzędne WGS84"
     }
   },
   "grid": {
@@ -832,14 +834,15 @@
     },
     "contextMenuSectionTitle": "Współrzędne siatki",
     "copyMgrs": "Kopiuj MGRS",
+    "copyUtm": "Kopiuj UTM",
     "copyWgs84": "Kopiuj WGS84",
     "tooltips": {
       "toggleHints": "Włącz lub wyłącz podpowiedzi narzędziowe w panelu siatki",
       "toggleGrid": "Włącza lub wyłącza siatkę współrzędnych na mapie oraz etykiety brzegowe",
-      "autoStep": "Skok siatki dobierany automatycznie do przybliżenia (100 km aż do 1 m)",
+      "autoStep": "Skok siatki dobierany automatycznie do przybliżenia (aż do 1 m / 0.00001°)",
       "system_mgrs": "Wojskowa siatka prostokątna MGRS liczona lokalnie offline",
-      "system_utm": "Siatka UTM w metrach — dostępna w kolejnym etapie",
-      "system_wgs84": "Siatka stopniowa WGS84 — dostępna w kolejnym etapie",
+      "system_utm": "Metryczna siatka strefowa UTM liczona lokalnie offline",
+      "system_wgs84": "Siatka geograficzna równoleżników i południków WGS84 liczona lokalnie offline",
       "color_neutral": "Kontrastowa monochromatyczna siatka dopasowana do trybu mapy",
       "color_teal": "Jasny cyjan (teal) do map topograficznych i nocnych",
       "color_green": "Jasna zieleń taktyczna o wysokim kontraście",

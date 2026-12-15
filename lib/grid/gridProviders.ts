@@ -1,9 +1,6 @@
-import {
-  buildMgrsViewportGrid,
-  formatMgrs,
-  formatUtm,
-  formatWgs84,
-} from './mgrs';
+import { buildMgrsViewportGrid, formatMgrs, formatWgs84 } from './mgrs';
+import { buildUtmViewportGrid, formatUtm } from './utm';
+import { buildWgs84ViewportGrid } from './wgs84';
 import type { CoordinateGridProvider, CoordinateGridSystemId } from './types';
 
 export const COORDINATE_GRID_PROVIDERS: Record<
@@ -18,13 +15,15 @@ export const COORDINATE_GRID_PROVIDERS: Record<
   },
   utm: {
     id: 'utm',
-    available: false,
+    available: true,
     format: (lat, lon) => formatUtm(lat, lon),
+    buildViewportGrid: buildUtmViewportGrid,
   },
   wgs84: {
     id: 'wgs84',
-    available: false,
+    available: true,
     format: (lat, lon) => formatWgs84(lat, lon, 5),
+    buildViewportGrid: buildWgs84ViewportGrid,
   },
 };
 

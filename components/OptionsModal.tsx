@@ -1,13 +1,19 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { Settings } from 'lucide-react';
+import {
+  getUiLayoutServerSnapshot,
+  getUiLayoutSnapshot,
+  subscribeUiLayout,
+  updateUiLayoutPreferences,
+} from '@/lib/adapters/uiLayoutStorage';
 import { useI18n } from '@/lib/i18n';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import { useAppStore } from '@/lib/store/appStore';
 import { ModalDialog } from '@/ui/ModalDialog';
 
-type OptionsTabId = 'plugins';
+type OptionsTabId = 'plugins' | 'map';
 
 interface OptionsTabDef {
   id: OptionsTabId;
@@ -16,6 +22,7 @@ interface OptionsTabDef {
 
 const OPTIONS_TABS: OptionsTabDef[] = [
   { id: 'plugins', labelKey: 'options.tabs.plugins' },
+  { id: 'map', labelKey: 'options.tabs.map' },
 ];
 
 interface OptionsModalProps {
@@ -28,6 +35,11 @@ export function OptionsModal({ open, onClose }: OptionsModalProps) {
   const [activeTab, setActiveTab] = useState<OptionsTabId>('plugins');
   const disabledModules = useAppStore((s) => s.disabledModules);
   const setModuleEnabled = useAppStore((s) => s.setModuleEnabled);
+  const uiLayout = useSyncExternalStore(
+    subscribeUiLayout,
+    getUiLayoutSnapshot,
+    getUiLayoutServerSnapshot
+  );
 
   const plugins = useMemo(
     () =>
@@ -118,6 +130,86 @@ export function OptionsModal({ open, onClose }: OptionsModalProps) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {activeTab === 'map' && (
+        <div
+          role="tabpanel"
+          className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] divide-y divide-[var(--border-subtle)] overflow-hidden"
+        >
+          <div className="px-3 py-1.5 min-h-[44px] flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+              {t('options.map.showCoordsBar')}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={uiLayout.showMapCoordsBar}
+              aria-label={t('options.map.showCoordsBar')}
+              onClick={() =>
+                updateUiLayoutPreferences({
+                  showMapCoordsBar: !uiLayout.showMapCoordsBar,
+                })
+              }
+              className="min-w-[44px] min-h-[44px] md:min-h-[32px] flex items-center justify-end shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] rounded-[6px]"
+            >
+              <span
+                aria-hidden="true"
+                className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                  uiLayout.showMapCoordsBar
+                    ? 'bg-[var(--accent-primary)]'
+                    : 'bg-[var(--border-strong)]'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] transition-transform ${
+                    uiLayout.showMapCoordsBar ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+
+          <div
+            className={`px-3 py-1.5 min-h-[44px] flex items-center justify-between gap-3 transition-opacity ${
+              uiLayout.showMapCoordsBar ? '' : 'opacity-50'
+            }`}
+          >
+            <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+              {t('options.map.showDecimalWgs84')}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              disabled={!uiLayout.showMapCoordsBar}
+              aria-checked={uiLayout.showSecondaryWgs84}
+              aria-label={t('options.map.showDecimalWgs84')}
+              onClick={() =>
+                updateUiLayoutPreferences({
+                  showSecondaryWgs84: !uiLayout.showSecondaryWgs84,
+                })
+              }
+              className={`min-w-[44px] min-h-[44px] md:min-h-[32px] flex items-center justify-end shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] rounded-[6px] ${
+                uiLayout.showMapCoordsBar ? 'cursor-pointer' : 'cursor-not-allowed'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                  uiLayout.showSecondaryWgs84
+                    ? 'bg-[var(--accent-primary)]'
+                    : 'bg-[var(--border-strong)]'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] transition-transform ${
+                    uiLayout.showSecondaryWgs84 ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
         </div>
       )}
     </ModalDialog>
