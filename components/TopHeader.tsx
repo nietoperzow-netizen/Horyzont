@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Cloud, Compass, RefreshCw, Save, User, Wrench } from 'lucide-react';
+import { Cloud, Compass, Contrast, RefreshCw, Save, User, Wrench } from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
 import { useTheme, type ThemeMode } from '@/lib/theme';
@@ -77,6 +77,10 @@ export function TopHeader({
           ? t('sync.badgeNas')
           : t('sync.badgeOffline');
   const syncTitle = `${t('sync.title')} · ${syncStatusSummary}`;
+  const themeToggleTitle =
+    theme === 'dark'
+      ? t('header.themeSwitchToLight')
+      : t('header.themeSwitchToDark');
 
   const iconBtnBase =
     'min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]';
@@ -175,18 +179,21 @@ export function TopHeader({
           <User className="w-4 h-4 shrink-0" />
         </button>
 
-        {/* Segmented Light | Dark Theme Switcher */}
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t('header.themeLabel')}
-          value={theme}
-          onChange={(val) => setTheme(val as ThemeMode)}
-          className="shrink-0"
-          options={[
-            { value: 'light', label: <span className="font-mono">{t('header.themeLight')}</span> },
-            { value: 'dark', label: <span className="font-mono">{t('header.themeDark')}</span> },
-          ]}
-        />
+        {/* Compact App Light | Dark Theme Switcher */}
+        <button
+          type="button"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          aria-pressed={theme === 'dark'}
+          aria-label={themeToggleTitle}
+          title={themeToggleTitle}
+          className={`${iconBtnBase} ${getIconBtnTone(false)}`}
+        >
+          <Contrast
+            className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+              theme === 'dark' ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
         {/* Quick PL | EN Language Switcher */}
         <SegmentedControl

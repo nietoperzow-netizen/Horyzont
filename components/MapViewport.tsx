@@ -5,8 +5,11 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   LocateFixed,
+  Map as MapIcon,
   Minus,
+  Moon,
   Plus,
+  Sun,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -23,7 +26,6 @@ import type {
 import { canInspectMapObject } from '@/lib/map/mapInteractions';
 import { useAppStore } from '@/lib/store/appStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
-import { SegmentedControl } from '@/ui/SegmentedControl';
 import { MapContextMenu } from './map/MapContextMenu';
 import type {
   ElevationSourceMode,
@@ -607,17 +609,44 @@ export function MapViewport({
       {/* Top-Right Basemap Switcher, Zoom & Center Controls */}
       <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none">
         <div className="flex items-center gap-1.5 pointer-events-auto">
-          <SegmentedControl<'osm' | 'dark'>
-            value={basemapMode}
-            onChange={onChangeBasemapMode}
-            size="xs"
-            ariaLabel={t('rail.toggleBasemap')}
-            className="bg-[var(--surface-elevated)]/95 backdrop-blur-md shadow-[var(--ring-card)] font-mono"
-            options={[
-              { value: 'osm', label: t('map.mapStyleOsm') },
-              { value: 'dark', label: t('map.mapStyleDark') },
-            ]}
-          />
+          <button
+            type="button"
+            onClick={() =>
+              onChangeBasemapMode(basemapMode === 'dark' ? 'osm' : 'dark')
+            }
+            aria-pressed={basemapMode === 'dark'}
+            title={
+              basemapMode === 'dark'
+                ? t('map.basemapSwitchToLight')
+                : t('map.basemapSwitchToDark')
+            }
+            aria-label={
+              basemapMode === 'dark'
+                ? t('map.basemapSwitchToLight')
+                : t('map.basemapSwitchToDark')
+            }
+            className={`relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
+              basemapMode === 'dark'
+                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] hover:opacity-90'
+                : 'bg-[var(--surface-elevated)]/95 border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+            }`}
+          >
+            <MapIcon className="w-4 h-4 shrink-0" />
+            <span
+              aria-hidden="true"
+              className={`absolute bottom-1 right-1 w-3 h-3 rounded-full flex items-center justify-center ${
+                basemapMode === 'dark'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                  : 'bg-[var(--surface-elevated)] text-[var(--text-primary)]'
+              }`}
+            >
+              {basemapMode === 'dark' ? (
+                <Moon className="w-2.5 h-2.5" />
+              ) : (
+                <Sun className="w-2.5 h-2.5" />
+              )}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => mapRef.current?.zoomIn()}

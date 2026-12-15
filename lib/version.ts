@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.39.0';
+export const APP_VERSION = '0.39.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.39.1',
+    date: '2026-12-14',
+    summaryPl:
+      'Zastąpiono rozbudowane tekstowe przełączniki motywu aplikacji (TopHeader) oraz trybu podkładu mapy (MapViewport) kompaktowymi, jednolicie zwymiarowanymi przyciskami ikonowymi (32×32 px desktop / 44×44 px mobile): dzielonym okręgiem kontrastu (Contrast) dla stylu całej aplikacji oraz ikoną mapy ze wskaźnikiem dnia/nocy (Map + Sun/Moon) wyłącznie dla podkładu mapy.',
+    summaryEn:
+      'Replaced the text-heavy app theme switcher (TopHeader) and basemap style switcher (MapViewport) with compact, uniformly sized icon toggle buttons (32×32px desktop / 44×44px mobile): a split contrast circle (Contrast) for the overall app theme and a map icon paired with a Sun/Moon indicator (Map + Sun/Moon) exclusively for the map basemap.',
+  },
   {
     version: '0.39.0',
     date: '2026-12-14',
