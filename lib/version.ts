@@ -5,9 +5,25 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.42.8';
+export const APP_VERSION = '0.42.10';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.42.10',
+    date: '2026-12-15',
+    summaryPl:
+      'Uproszczono stopkę autorską do czystego zapisu „© Wojciech Skrzypek” bez przedrostka „Dane autorskie” oraz wyodrębniono wspólny komponent stopki (components/AppColophonFooter.tsx), umieszczając ją zarówno w oknie Opcje, jak i w początkowym oknie wyboru trybu pracy (components/OperationModeModal.tsx).',
+    summaryEn:
+      'Simplified the author footer to a clean "© Wojciech Skrzypek" line without the "Credits" prefix and extracted a shared footer component (components/AppColophonFooter.tsx) rendered in both the Options modal and the startup Operation Mode modal (components/OperationModeModal.tsx).',
+  },
+  {
+    version: '0.42.9',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano w dolnej części okna Opcje (components/OptionsModal.tsx, lib/config/appBrand.ts) zwięzłą stopkę z danymi autorskimi (Wojciech Skrzypek), nazwą aplikacji, aktualną wersją oraz rokiem i miesiącem wydania.',
+    summaryEn:
+      'Added a compact footer in the Options modal (components/OptionsModal.tsx, lib/config/appBrand.ts) showing author credits (Wojciech Skrzypek), application name, current version, and release month/year.',
+  },
   {
     version: '0.42.8',
     date: '2026-12-15',

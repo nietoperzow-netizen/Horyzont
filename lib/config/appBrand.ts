@@ -9,6 +9,7 @@ export interface BrandLocaleVariant {
 export const APP_BRAND = {
   /** Technical identifier used strictly where an app-level namespace is required (storage, cache, filenames). */
   technicalId: 'horizon',
+  author: 'Wojciech Skrzypek',
   names: {
     en: {
       short: 'Horizon',
