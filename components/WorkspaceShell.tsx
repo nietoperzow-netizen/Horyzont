@@ -20,6 +20,10 @@ import {
   type SavedMapCamera,
 } from '@/lib/adapters/uiLayoutStorage';
 import {
+  loadDisabledModules,
+  subscribeDisabledModulesStorage,
+} from '@/lib/adapters/disabledModulesStorage';
+import {
   computeLayerContentHash,
   parseGeoJsonToLayerImport,
   serializeLayerGeoJson,
@@ -77,6 +81,7 @@ import { OperationModeModal } from './OperationModeModal';
 import { OperatorIdentityModal } from './OperatorIdentityModal';
 import { ChangelogModal } from './ChangelogModal';
 import { SyncConfigModal } from './SyncConfigModal';
+import { OptionsModal } from './OptionsModal';
 import '@/modules/weather';
 import '@/modules/visibility';
 import '@/modules/los';
@@ -302,6 +307,7 @@ export function WorkspaceShell() {
   } | null>(null);
 
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [optionsModalOpen, setOptionsModalOpen] = useState(false);
   const [hqModalOpen, setHqModalOpen] = useState(false);
   const [mainStageOverlayHost, setMainStageOverlayHost] = useState<HTMLElement | null>(null);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
@@ -309,6 +315,36 @@ export function WorkspaceShell() {
 
   const diskHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
   const syncInFlightRef = useRef(false);
+
+  // Hydrate persisted disabled plugin toggles on client mount and keep tabs synced
+  useEffect(() => {
+    useAppStore.getState().hydrateDisabledModules(loadDisabledModules());
+    return subscribeDisabledModulesStorage((modules) => {
+      useAppStore.getState().hydrateDisabledModules(modules);
+    });
+  }, []);
+
+  // Automatically close open drawers, trays, or floating panels when their plugin is disabled
+  useEffect(() => {
+    const closePoi = poiPanelOpen && disabledModules.includes('poi');
+    const closeLosTray = losTrayOpen && disabledModules.includes('los');
+    const closeDrawer =
+      drawerOpen &&
+      ((activeTab === 'chat' && disabledModules.includes('chat')) ||
+        (activeTab === 'gpsServer' && disabledModules.includes('gpsServer')) ||
+        (activeTab === 'visibility' &&
+          disabledModules.includes('visibility') &&
+          disabledModules.includes('los')));
+
+    if (!closePoi && !closeLosTray && !closeDrawer) return;
+
+    updateUiLayoutPreferences((prev) => ({
+      ...prev,
+      ...(closePoi ? { poiPanelOpen: false } : {}),
+      ...(closeLosTray ? { losTrayOpen: false } : {}),
+      ...(closeDrawer ? { drawerOpen: false } : {}),
+    }));
+  }, [disabledModules, drawerOpen, activeTab, poiPanelOpen, losTrayOpen]);
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -2521,6 +2557,7 @@ export function WorkspaceShell() {
           />
         );
       default: {
+        if (disabledModules.includes(panelId as AppModuleId)) return null;
         const plugin = pluginRegistry.get(panelId as AppModuleId);
         const PanelComp = plugin?.PanelComponent;
         return PanelComp ? <PanelComp /> : null;
@@ -2602,6 +2639,8 @@ export function WorkspaceShell() {
               losTrayOpen: !prev.losTrayOpen,
             }))
           }
+          optionsOpen={optionsModalOpen}
+          onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
         />
 
         {/* Workspace Content Area: Optional Side Panel Drawer + Map Stage */}
@@ -2702,7 +2741,7 @@ export function WorkspaceShell() {
                 </ErrorBoundary>
               )}
 
-              {poiPanelOpen && (
+              {poiPanelOpen && !disabledModules.includes('poi') && (
                 <ErrorBoundary moduleId="poi">
                   <PoiFloatingPanel
                     drawerOpen={drawerOpen}
@@ -2764,6 +2803,10 @@ export function WorkspaceShell() {
         onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
       />
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+      <OptionsModal
+        open={optionsModalOpen}
+        onClose={() => setOptionsModalOpen(false)}
+      />
       <SyncConfigModal
         open={syncModalOpen}
         syncConfig={bundle.syncConfig ?? syncConfig}

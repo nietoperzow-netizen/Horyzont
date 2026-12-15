@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.38.1';
+export const APP_VERSION = '0.39.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.39.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Dodano przycisk koła zębatego na dole lewego paska narzędziowego oraz samodzielny, wyśrodkowany modal Opcji (OptionsModal, poza rejestrem wtyczek) z pierwszą zakładką przełączników dla wszystkich 7 zarejestrowanych wtyczek. Wdrożono trwały zapis stanu wyłączonych wtyczek w pamięci przeglądarki (localStorage) z synchronizacją przez centralny hub stanu (useAppStore) oraz automatyczne ukrywanie ikon paska bocznego i zamykanie aktywnych paneli po wyłączeniu powiązanej wtyczki.',
+    summaryEn:
+      'Added a bottom gear button to the left ActivityRail and a standalone, centered OptionsModal (outside pluginRegistry) with an extensible tab bar starting with the Plugins toggle list for all 7 registered plugins. Implemented browser localStorage persistence for disabledModules synced through the central appStore hub, along with automatic hiding of sidebar triggers and closure of open panels when a plugin is disabled.',
+  },
   {
     version: '0.38.1',
     date: '2026-12-14',

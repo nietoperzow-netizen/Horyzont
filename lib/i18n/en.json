@@ -54,7 +54,8 @@
     "togglePoiPanel": "POI Catalog & Favorites",
     "toggleDrawingBar": "Map drawing toolbar",
     "toggleLosTray": "Show / hide LoS terrain profile",
-    "toggleBasemap": "Toggle map basemap (OSM / Dark)"
+    "toggleBasemap": "Toggle map basemap (OSM / Dark)",
+    "openOptions": "Application options"
   },
   "map": {
     "cursorCoords": "Position",
@@ -792,6 +793,12 @@
     "disableModuleHint": "Disables the module and DEV button. Restore anytime with Ctrl+Shift+D.",
     "disableModuleAction": "Disable",
     "localOnlyNotice": "Controls in this palette run locally in browser memory only and never modify production layers or the Traccar webhook."
+  },
+  "options": {
+    "title": "Options",
+    "tabs": {
+      "plugins": "Plugins"
+    }
   }
 }
 

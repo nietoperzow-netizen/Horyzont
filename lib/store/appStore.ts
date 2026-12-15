@@ -19,6 +19,10 @@ import type {
   WorkspaceMode,
 } from '@/lib/types/domain';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
+import {
+  sanitizeDisabledModules,
+  saveDisabledModules,
+} from '@/lib/adapters/disabledModulesStorage';
 
 export type AppModuleId =
   | 'core'
@@ -154,6 +158,7 @@ export interface AppStoreState {
   activeModule: AppModuleId;
   setActiveModule: (moduleId: AppModuleId) => void;
   disabledModules: AppModuleId[];
+  hydrateDisabledModules: (modules: AppModuleId[]) => void;
   setModuleEnabled: (moduleId: AppModuleId, enabled: boolean) => void;
   operationId: string;
   objects: MapObject[];
@@ -241,14 +246,18 @@ export const useAppStore = create<AppStoreState>((set) => ({
     set({ activeModule: moduleId });
   },
   disabledModules: [],
+  hydrateDisabledModules: (modules) =>
+    set({ disabledModules: sanitizeDisabledModules(modules) }),
   setModuleEnabled: (moduleId, enabled) =>
-    set((state) => ({
-      disabledModules: enabled
+    set((state) => {
+      const nextDisabledModules = enabled
         ? state.disabledModules.filter((id) => id !== moduleId)
         : state.disabledModules.includes(moduleId)
           ? state.disabledModules
-          : [...state.disabledModules, moduleId],
-    })),
+          : [...state.disabledModules, moduleId];
+      saveDisabledModules(nextDisabledModules);
+      return { disabledModules: nextDisabledModules };
+    }),
   operationId: DEFAULT_OPERATION_ID,
   objects: [],
   setObjects: (objects) => set({ objects }),

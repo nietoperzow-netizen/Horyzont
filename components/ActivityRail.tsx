@@ -11,6 +11,7 @@ import {
   PenTool,
   Radio,
   ScanEye,
+  Settings,
   Shapes,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -46,6 +47,8 @@ interface ActivityRailProps {
   onCenterArea: () => void;
   losTrayOpen: boolean;
   onToggleLosTray: () => void;
+  optionsOpen: boolean;
+  onOpenOptions: () => void;
 }
 
 export function ActivityRail({
@@ -62,12 +65,15 @@ export function ActivityRail({
   onCenterArea,
   losTrayOpen,
   onToggleLosTray,
+  optionsOpen,
+  onOpenOptions,
 }: ActivityRailProps) {
   const { t } = useI18n();
   const disabledModules = useAppStore((s) => s.disabledModules);
   const visibilityToolsEnabled =
     !disabledModules.includes('visibility') || !disabledModules.includes('los');
   const losEnabled = !disabledModules.includes('los');
+  const poiEnabled = !disabledModules.includes('poi');
 
   const iconBtnBase =
     'min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]';
@@ -78,6 +84,9 @@ export function ActivityRail({
       : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]';
 
   const renderPanelTrigger = (panelId: SidebarPanelId, dividerBefore = false) => {
+    if (panelId === 'chat' && disabledModules.includes('chat')) return null;
+    if (panelId === 'gpsServer' && disabledModules.includes('gpsServer')) return null;
+    if (panelId === 'visibility' && !visibilityToolsEnabled) return null;
     const entry = panels.find((p) => p.id === panelId);
     if (!entry) return null;
     const Icon = PANEL_ICONS[panelId];
@@ -125,16 +134,18 @@ export function ActivityRail({
         </button>
 
         {/* Independent Floating POI Catalog Toggle */}
-        <button
-          type="button"
-          onClick={onTogglePoiPanel}
-          title={t('rail.togglePoiPanel')}
-          aria-label={t('rail.togglePoiPanel')}
-          aria-pressed={poiPanelOpen}
-          className={`${iconBtnBase} ${getBtnTone(poiPanelOpen)}`}
-        >
-          <MapPinned className="w-4 h-4" />
-        </button>
+        {poiEnabled && (
+          <button
+            type="button"
+            onClick={onTogglePoiPanel}
+            title={t('rail.togglePoiPanel')}
+            aria-label={t('rail.togglePoiPanel')}
+            aria-pressed={poiPanelOpen}
+            className={`${iconBtnBase} ${getBtnTone(poiPanelOpen)}`}
+          >
+            <MapPinned className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Independent Bottom Drawing Bar Toggle */}
         <button
@@ -186,6 +197,21 @@ export function ActivityRail({
             <Mountain className="w-4 h-4" />
           </button>
         )}
+      </div>
+
+      {/* Bottom Group: Standalone Application Options Trigger */}
+      <div className="mt-auto pt-2 flex flex-col items-center gap-1.5 w-full px-1 shrink-0">
+        <div className="w-6 h-px bg-[var(--border-subtle)] my-0.5" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={onOpenOptions}
+          title={t('rail.openOptions')}
+          aria-label={t('rail.openOptions')}
+          aria-pressed={optionsOpen}
+          className={`${iconBtnBase} ${getBtnTone(optionsOpen)}`}
+        >
+          <Settings className="w-4 h-4" />
+        </button>
       </div>
     </nav>
   );
