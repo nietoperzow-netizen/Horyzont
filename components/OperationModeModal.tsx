@@ -37,6 +37,7 @@ import type {
 } from '@/lib/types/domain';
 import { ModalDialog } from '@/ui/ModalDialog';
 import { StatusNotice } from '@/ui/StatusNotice';
+import { AppColophonFooter } from './AppColophonFooter';
 
 type ModalScreen = 'choose_mode' | 'hq_setup' | 'join_wizard';
 
@@ -393,11 +394,12 @@ function OperationModeModalContent({
 
   const footerContent =
     screen === 'choose_mode' ? (
-      <div className="w-full flex justify-end">
+      <div className="w-full flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <AppColophonFooter unbordered className="min-w-0" />
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="self-end sm:self-auto shrink-0 min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] hover:border-[var(--border-hover)] text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           {t('modes.closeKeepCurrent')}
         </button>
@@ -447,6 +449,7 @@ function OperationModeModalContent({
     <ModalDialog
       open={true}
       onClose={onClose}
+      disableBackdropClose
       maxWidthClass="max-w-[680px]"
       icon={<Compass className="w-4 h-4" />}
       title={t('modes.modalTitle')}

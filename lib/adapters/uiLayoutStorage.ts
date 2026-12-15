@@ -19,6 +19,10 @@ export interface UiLayoutPreferences {
   losTrayOpen: boolean;
   layerManagerOpen: boolean;
   poiPanelOpen: boolean;
+  gridPanelOpen: boolean;
+  showMapCoordsBar: boolean;
+  showSecondaryWgs84: boolean;
+  showMapAttribution: boolean;
   basemapOverride: BasemapOverrideState | null;
   mapCamera: SavedMapCamera | null;
 }
@@ -31,6 +35,10 @@ export const DEFAULT_UI_LAYOUT: UiLayoutPreferences = {
   losTrayOpen: false,
   layerManagerOpen: false,
   poiPanelOpen: false,
+  gridPanelOpen: false,
+  showMapCoordsBar: true,
+  showSecondaryWgs84: true,
+  showMapAttribution: true,
   basemapOverride: null,
   mapCamera: null,
 };
@@ -86,6 +94,26 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
       ? obj.poiPanelOpen
       : DEFAULT_UI_LAYOUT.poiPanelOpen;
 
+  const gridPanelOpen =
+    typeof obj.gridPanelOpen === 'boolean'
+      ? obj.gridPanelOpen
+      : DEFAULT_UI_LAYOUT.gridPanelOpen;
+
+  const showMapCoordsBar =
+    typeof obj.showMapCoordsBar === 'boolean'
+      ? obj.showMapCoordsBar
+      : DEFAULT_UI_LAYOUT.showMapCoordsBar;
+
+  const showSecondaryWgs84 =
+    typeof obj.showSecondaryWgs84 === 'boolean'
+      ? obj.showSecondaryWgs84
+      : DEFAULT_UI_LAYOUT.showSecondaryWgs84;
+
+  const showMapAttribution =
+    typeof obj.showMapAttribution === 'boolean'
+      ? obj.showMapAttribution
+      : DEFAULT_UI_LAYOUT.showMapAttribution;
+
   let basemapOverride: BasemapOverrideState | null = null;
   if (obj.basemapOverride && typeof obj.basemapOverride === 'object') {
     const bo = obj.basemapOverride as Record<string, unknown>;
@@ -125,6 +153,10 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
     losTrayOpen,
     layerManagerOpen,
     poiPanelOpen,
+    gridPanelOpen,
+    showMapCoordsBar,
+    showSecondaryWgs84,
+    showMapAttribution,
     basemapOverride,
     mapCamera,
   };

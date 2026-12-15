@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -14,8 +14,12 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
+import { formatMgrs, formatUtm } from '@/lib/grid/mgrs';
+import { formatWgs84Dms } from '@/lib/grid/wgs84';
 import {
+  getUiLayoutServerSnapshot,
   getUiLayoutSnapshot,
+  subscribeUiLayout,
   type SavedMapCamera,
 } from '@/lib/adapters/uiLayoutStorage';
 import { hitTestDrawingObject } from '@/lib/drawing/hitTestDrawing';
@@ -27,10 +31,7 @@ import { canInspectMapObject } from '@/lib/map/mapInteractions';
 import { useAppStore } from '@/lib/store/appStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
 import { MapContextMenu } from './map/MapContextMenu';
-import type {
-  ElevationSourceMode,
-  MapObject,
-} from '@/lib/types/domain';
+import type { MapObject } from '@/lib/types/domain';
 
 export type MapPickMode =
   | 'idle'
@@ -130,8 +131,15 @@ export function MapViewport({
 }: MapViewportProps) {
   void _editingLayerId;
   const { t } = useI18n();
+  const activeGridSystem = useAppStore((s) => s.activeGridSystem);
+  const uiLayout = useSyncExternalStore(
+    subscribeUiLayout,
+    getUiLayoutSnapshot,
+    getUiLayoutServerSnapshot
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const attributionControlRef = useRef<maplibregl.AttributionControl | null>(null);
   const mapLoadedRef = useRef(false);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
   const [mapLoadedState, setMapLoadedState] = useState(false);
@@ -149,12 +157,10 @@ export function MapViewport({
     lat: number;
     lon: number;
     elevM: number;
-    source: ElevationSourceMode;
   }>({
     lat: DEFAULT_MAP_VIEW.lat,
     lon: DEFAULT_MAP_VIEW.lon,
     elevM: DEFAULT_MAP_VIEW.elevM,
-    source: 'terrarium_live',
   });
 
   // Keep latest callbacks/state accessible to MapLibre event listeners without recreating map
@@ -223,7 +229,7 @@ export function MapViewport({
       bearing: 0,
       dragRotate: false,
       pitchWithRotate: false,
-      attributionControl: { compact: true },
+      attributionControl: false,
       style: {
         version: 8,
         sources: {
@@ -314,11 +320,12 @@ export function MapViewport({
         e.lngLat.lat,
         e.lngLat.lng
       );
+      const mgrsStr = formatMgrs(e.lngLat.lat, e.lngLat.lng, 1);
+      useAppStore.getState().setCursorMgrs(mgrsStr);
       setCursorReadout({
         lat: e.lngLat.lat,
         lon: e.lngLat.lng,
         elevM: sample.elevationM,
-        source: sample.source,
       });
     });
 
@@ -461,11 +468,11 @@ export function MapViewport({
 
       const { lat, lng } = e.lngLat;
       const sample = await sharedElevationProvider.getElevation(lat, lng);
+      useAppStore.getState().setCursorMgrs(formatMgrs(lat, lng, 1));
       setCursorReadout({
         lat,
         lon: lng,
         elevM: sample.elevationM,
-        source: sample.source,
       });
 
       if (mode === 'pick_observer') {
@@ -522,6 +529,28 @@ export function MapViewport({
     applyBasemapPaint(map, basemapMode);
   }, [basemapMode]);
 
+  // Toggle MapLibre bottom-right attribution badge dynamically from Options -> Map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedState) return;
+    const existing = attributionControlRef.current;
+
+    if (uiLayout.showMapAttribution) {
+      if (!existing) {
+        const ctrl = new maplibregl.AttributionControl({ compact: true });
+        attributionControlRef.current = ctrl;
+        map.addControl(ctrl, 'bottom-right');
+      }
+    } else if (existing) {
+      try {
+        map.removeControl(existing);
+      } catch {
+        // Ignore if already removed
+      }
+      attributionControlRef.current = null;
+    }
+  }, [mapLoadedState, uiLayout.showMapAttribution]);
+
   // Fly to requested coordinates
   useEffect(() => {
     const map = mapRef.current;
@@ -532,13 +561,6 @@ export function MapViewport({
       duration: 550,
     });
   }, [flyToTarget]);
-
-  const demSourceText =
-    cursorReadout.source === 'terrarium_live'
-      ? t('map.demSourceLive')
-      : cursorReadout.source === 'terrarium_cache'
-        ? t('map.demSourceCache')
-        : t('map.demSourceFallback');
 
   return (
     <div
@@ -607,7 +629,7 @@ export function MapViewport({
       )}
 
       {/* Top-Right Basemap Switcher, Zoom & Center Controls */}
-      <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none">
+      <div className="absolute top-3 right-3 z-[28] flex flex-col items-end gap-1 pointer-events-none">
         <div className="flex items-center gap-1.5 pointer-events-auto">
           <button
             type="button"
@@ -681,25 +703,40 @@ export function MapViewport({
         >
           <LocateFixed className="w-4 h-4" />
         </button>
-        <div ref={setTopRightControlHost} className="contents" />
+        <div
+          ref={setTopRightControlHost}
+          className="pointer-events-auto flex flex-col items-end gap-1"
+        />
       </div>
 
       {/* Bottom-Left Coordinate & Elevation Readout */}
-      <div className="absolute bottom-3 left-3 z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-3 text-[11px] shadow-[var(--ring-card)]">
-        <span className="font-mono tabular-nums text-[var(--text-primary)]">
-          {cursorReadout.lat.toFixed(5)}, {cursorReadout.lon.toFixed(5)}
-        </span>
-        <span className="text-[var(--border-subtle)]" aria-hidden="true">
-          ·
-        </span>
-        <span className="font-mono tabular-nums text-[var(--status-clear)] font-medium">
-          {cursorReadout.elevM.toFixed(1)} {t('map.elevationUnit')}
-        </span>
-        <span className="text-[var(--border-subtle)]" aria-hidden="true">
-          ·
-        </span>
-        <span className="font-mono text-[var(--text-muted)]">{demSourceText}</span>
-      </div>
+      {uiLayout.showMapCoordsBar && (
+        <div className="absolute bottom-3 left-3 z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] max-w-[calc(100%-24px)] shadow-[var(--ring-card)]">
+          {uiLayout.showSecondaryWgs84 && (
+            <>
+              <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                {cursorReadout.lat.toFixed(5)}, {cursorReadout.lon.toFixed(5)}
+              </span>
+              <span className="text-[var(--border-subtle)]" aria-hidden="true">
+                ·
+              </span>
+            </>
+          )}
+          <span className="font-mono tabular-nums text-[var(--text-primary)] font-medium">
+            {activeGridSystem === 'utm'
+              ? `UTM ${formatUtm(cursorReadout.lat, cursorReadout.lon)}`
+              : activeGridSystem === 'wgs84'
+                ? formatWgs84Dms(cursorReadout.lat, cursorReadout.lon)
+                : `MGRS ${formatMgrs(cursorReadout.lat, cursorReadout.lon, 1)}`}
+          </span>
+          <span className="text-[var(--border-subtle)]" aria-hidden="true">
+            ·
+          </span>
+          <span className="font-mono tabular-nums text-[var(--status-clear)] font-medium">
+            {cursorReadout.elevM.toFixed(1)} {t('map.elevationUnit')}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

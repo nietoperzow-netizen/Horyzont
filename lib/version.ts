@@ -5,9 +5,129 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.39.1';
+export const APP_VERSION = '0.42.11';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.42.11',
+    date: '2026-12-15',
+    summaryPl:
+      'Zablokowano przypadkowe zamykanie okna wyboru trybu pracy i formularzy zakładania lub dołączania do operacji po kliknięciu poza obszarem okna (components/OperationModeModal.tsx — disableBackdropClose).',
+    summaryEn:
+      'Prevented accidental dismissal of the Operation Mode modal and its create/join forms when clicking outside the dialog on the backdrop (components/OperationModeModal.tsx — disableBackdropClose).',
+  },
+  {
+    version: '0.42.10',
+    date: '2026-12-15',
+    summaryPl:
+      'Uproszczono stopkę autorską do czystego zapisu „© Wojciech Skrzypek” bez przedrostka „Dane autorskie” oraz wyodrębniono wspólny komponent stopki (components/AppColophonFooter.tsx), umieszczając ją zarówno w oknie Opcje, jak i w początkowym oknie wyboru trybu pracy (components/OperationModeModal.tsx).',
+    summaryEn:
+      'Simplified the author footer to a clean "© Wojciech Skrzypek" line without the "Credits" prefix and extracted a shared footer component (components/AppColophonFooter.tsx) rendered in both the Options modal and the startup Operation Mode modal (components/OperationModeModal.tsx).',
+  },
+  {
+    version: '0.42.9',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano w dolnej części okna Opcje (components/OptionsModal.tsx, lib/config/appBrand.ts) zwięzłą stopkę z danymi autorskimi (Wojciech Skrzypek), nazwą aplikacji, aktualną wersją oraz rokiem i miesiącem wydania.',
+    summaryEn:
+      'Added a compact footer in the Options modal (components/OptionsModal.tsx, lib/config/appBrand.ts) showing author credits (Wojciech Skrzypek), application name, current version, and release month/year.',
+  },
+  {
+    version: '0.42.8',
+    date: '2026-12-15',
+    summaryPl:
+      'Przeniesiono odczyt pozycji obserwatora z mapy bezpośrednio na górny pasek nawigacyjny (components/TopHeader.tsx) jako czystą, wyśrodkowaną nakładkę tekstową o dwukrotnie większym rozmiarze czcionki (bez ramki i bez zasłaniania mapy).',
+    summaryEn:
+      'Moved the observer position readout off the map and directly onto the top navigation bar (components/TopHeader.tsx) as a clean centered typographic overlay at double font size (borderless, keeping the map clear).',
+  },
+  {
+    version: '0.42.7',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano przełącznik „Pozycja obserwatora” bezpośrednio nad wyborem układu siatki w panelu Siatka współrzędnych (modules/grid/gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx). Po jego włączeniu aktualna pozycja obserwatora wyświetla się na środku górnego paska nad mapą w formacie aktywnego układu siatki (MGRS, UTM lub WGS84 DMS).',
+    summaryEn:
+      'Added an "Observer position" toggle directly above the Grid system selector in the Coordinate Grid panel (modules/grid/gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx). When enabled, the observer coordinates appear centered at the top of the map formatted in the active grid system (MGRS, UTM, or WGS84 DMS).',
+  },
+  {
+    version: '0.42.6',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano w zakładce Opcje → Mapa przełącznik „Informacja o źródłach mapy” pozwalający ukryć panelik atrybucji w prawym dolnym rogu mapy. Dodatkowo dok przyrządów nawigacyjnych (Kompas i Kątomierz) automatycznie omija informację o mapie, gdy jest włączona, a po jej wyłączeniu opada dokładnie na wysokość lewego paska współrzędnych.',
+    summaryEn:
+      'Added a "Map source attribution notice" switch under Options → Map to hide the bottom-right MapLibre attribution badge. Additionally, the navigation instruments dock (Compass and Protractor) automatically clears the attribution box when visible and sits flush on the bottom-left coordinate readout baseline when hidden.',
+  },
+  {
+    version: '0.42.5',
+    date: '2026-12-15',
+    summaryPl:
+      'Przeniesiono dok przyrządów nawigacyjnych (Kompas i Kątomierz w GridInstrumentsDock) do prawego dolnego rogu mapy (bottom-3 right-3 z-20), jeden obok drugiego dokładnie na wysokości lewego paska odczytu współrzędnych.',
+    summaryEn:
+      'Moved the on-map navigation instruments dock (Compass and Protractor in GridInstrumentsDock) to the bottom-right corner of the map (bottom-3 right-3 z-20), side by side aligned with the bottom-left coordinate readout bar.',
+  },
+  {
+    version: '0.42.4',
+    date: '2026-12-15',
+    summaryPl:
+      'Uproszczono wybór koloru podświetlenia w palecie Siatki współrzędnych do jednego rzędu czterech przycisków z kolorowymi kwadracikami (bez opisów tekstowych), zachowując adaptacyjną paletę i przełącznik „Automatyczny kontrast”.',
+    summaryEn:
+      'Simplified the Coordinate Grid highlight picker into a single row of four icon-free color square buttons while keeping the adaptive palette and "Auto-contrast" switch.',
+  },
+  {
+    version: '0.42.3',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano modułowy przełącznik „Automatyczny kontrast” w palecie Siatki współrzędnych (lib/grid/gridColors.ts, gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx), który w zależności od jasnego lub ciemnego podkładu mapy automatycznie przyciemnia odcień podświetlenia (np. głęboka zieleń, ciemny teal, ciemny pomarańcz na jasnym OSM) oraz dostosowuje jasność linii i etykiet brzegowych.',
+    summaryEn:
+      'Added a modular "Auto-contrast" switch to the Coordinate Grid palette (lib/grid/gridColors.ts, gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx) that automatically deepens grid highlight shades (e.g., deep green, deep teal, burnt orange on light OSM basemaps) and adapts line/tick brightness to the active light or dark map style.',
+  },
+  {
+    version: '0.42.2',
+    date: '2026-12-15',
+    summaryPl:
+      'Utworzono dokumentację techniczną oraz podręcznik użytkownika dla modułu map offline i lokalnych danych DEM PMTiles (docs/mechanika-pmtiles-i-map-offline.md), opisującą źródła i magazyn danych, strukturę kodu, warstwy komunikacji oraz szczegółowy mechanizm fallbacku na mapy online.',
+    summaryEn:
+      'Added user guide and developer architecture documentation for the PMTiles offline basemap and local DEM module (docs/mechanika-pmtiles-i-map-offline.md), covering data sources, storage layout, code components, communication layers, and the online map/DEM fallback pipeline.',
+  },
+  {
+    version: '0.42.1',
+    date: '2026-12-15',
+    summaryPl:
+      'Naprawiono brak reakcji przycisku modułu map offline PMTiles pod ikoną pogody: dodano jawne pointer-events-auto dla przycisku oraz hosta portalu w prawym górnym rogu mapy, podniesiono warstwę kontrolek mapowych (z-[28]) ponad warstwy rysowania i wyboru obszaru oraz osadzono pływający panel PMTiles wewnątrz sceny mapy obok przycisków (a na telefonach jako dolny arkusz).',
+    summaryEn:
+      'Fixed unclickable PMTiles offline maps trigger button beneath the weather icon: added explicit pointer-events-auto on both the trigger button and the top-right portal host, elevated the top-right map controls stack (z-[28]) above drawing and ROI capture overlays, and anchored the PMTiles floating panel inside main_stage alongside the right controls on desktop (and as a bottom sheet on mobile).',
+  },
+  {
+    version: '0.42.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Wdrożono w pełni niezależny, odmontowywalny moduł map offline i lokalnego terenu DEM w standardzie PMTiles (modules/pmtiles/ oraz lib/pmtiles/) zaprojektowany pod PWA, Capacitor i Kotlin. Zachowano dotychczasową mapę online (OSM + Terrarium DEM) jako stan domyślny oraz płynny fallback w trybie Hybryda (PMTiles -> Online API) i pełne odcięcie sieci w trybie Offline. Dodano własny kodek PMTiles v3 (krzywa Hilberta, odczyt z przesunięciem, pakowacz i ekstraktor wycinków), magazyn binarny OPFS z awaryjnym IndexedDB, pobieranie własnych fragmentów mapy i DEM na urządzenie, import/eksport plików .pmtiles oraz integrację DEM z LoS, Viewshed i odczytem wysokości.',
+    summaryEn:
+      'Implemented a standalone, unmount-safe PMTiles offline basemap and local DEM module (modules/pmtiles/ and lib/pmtiles/) structured for PWA, Capacitor, and future Kotlin migration. Preserved the existing online basemap (OSM + Terrarium DEM) as the default mode alongside seamless online fallback in Hybrid mode (PMTiles -> Online API) and zero-network Offline mode. Added a pure TypeScript PMTiles v3 codec (Hilbert addressing, range reader, fragment archive packager, and subset extractor), OPFS binary storage adapter with IndexedDB fallback, in-app regional/fragment downloading, .pmtiles file import/export, and local DEM wiring for LoS, Viewshed, and cursor elevation.',
+  },
+  {
+    version: '0.41.1',
+    date: '2026-12-14',
+    summaryPl:
+      'Usunięto etykietę techniczną źródła DEM („Model awaryjny (offline)”) z dolnego paska odczytu pozycji na mapie oraz dodano w oknie Opcji zakładkę „Mapa” z przełącznikami ukrywania całego paska współrzędnych oraz uproszczonego dziesiętnego zapisu WGS84 obok aktywnego układu siatki.',
+    summaryEn:
+      'Removed the technical DEM source label ("Fallback terrain (offline)") from the bottom-left map readout bar and added a "Map" tab in Options with toggles for the entire coordinates readout bar and the simplified decimal WGS84 readout alongside the active grid format.',
+  },
+  {
+    version: '0.41.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Uruchomiono dwa kolejne silniki siatek współrzędnych offline — pełną siatkę metryczną UTM (lib/grid/utm.ts) oraz siatkę geograficzną WGS84 (lib/grid/wgs84.ts) — wspierane przez współdzielony moduł przycinania i etykiet brzegowych (lib/grid/gridGeometry.ts). W palecie dotykowej siatki odblokowano natychmiastowe przełączanie między MGRS, UTM i WGS84 ze wspólnym skalowaniem automatycznym aż do 1 m / 0.00001° przy dużym zbliżeniu, zsynchronizowano dolny odczyt kursora na mapie z wybranym układem (MGRS / UTM / DMS + WGS84) oraz dodano kopiowanie UTM w menu kontekstowym mapy.',
+    summaryEn:
+      'Implemented the remaining two offline coordinate grid scripts — full metric UTM (lib/grid/utm.ts) and geographic WGS84 graticule (lib/grid/wgs84.ts) — backed by shared geometry clipping and edge-tick helpers (lib/grid/gridGeometry.ts). Unlocked live switching between MGRS, UTM, and WGS84 in the touch grid palette with automatic zoom scaling down to 1 m / 0.00001°, synced the bottom-left MapViewport cursor readout with the active grid system (MGRS / UTM / DMS alongside decimal WGS84), and added Copy UTM to the map context menu.',
+  },
+  {
+    version: '0.40.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Wdrożono wbudowany, stały (poza rejestrem wtyczek) moduł siatki współrzędnych i przyrządów nawigacyjnych (modules/grid/ oraz lib/grid/) oparty w 100% na lokalnych obliczeniach matematycznych offline bez pobierania zewnętrznych siatek przez API. Dodano pełną siatkę prostokątną MGRS (strefy GZD z wyjątkami 32V/Svalbard, kwadraty 100 km, automatyczne skalowanie rastra od 100 km aż do 1 m przy dużym przybliżeniu) z przycinanymi etykietami współrzędnych na czterech krawędziach mapy, dotykową pływającą paletę z lewego paska narzędziowego (wybór układu MGRS/UTM/WGS84, 4 tryby podświetlenia, jasność 25–100%, centralnie wyłączalne podpowiedzi oraz sloty pod kompas i kątomierz), odczyt MGRS w dolnym pasku kursora, kopiowanie współrzędnych MGRS/WGS84 w menu kontekstowym mapy oraz kontrakt zdarzeń (horizon:query-own-position) i pozycję urządzenia w appStore pod przyszły czat i GPS.',
+    summaryEn:
+      'Added a permanent, built-in Coordinate Grid & Navigation Instruments module (modules/grid/ and lib/grid/, outside pluginRegistry) powered 100% by deterministic offline math with zero external grid downloads. Implemented full MGRS rectangular grids (GZD zones with Norway 32V and Svalbard exceptions, 100 km squares, and automatic zoom scaling from 100 km down to 1 m at close zoom) with 4-edge marginalia coordinate ticks, a touch-first floating palette from the left ActivityRail (MGRS active + Stage 2 UTM/WGS84 slots, 4 highlight colors, 25–100% brightness, centrally toggleable tooltips, and permanent Compass/Protractor dock slots), live MGRS readout alongside WGS84 in MapViewport, MGRS/WGS84 coordinate copying in the map context menu, and a shared device position / own-position query contract in appStore for upcoming GPS and tactical chat features.',
+  },
   {
     version: '0.39.1',
     date: '2026-12-14',

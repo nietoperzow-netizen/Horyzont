@@ -4,6 +4,7 @@ import React from 'react';
 import {
   Eye,
   FolderTree,
+  Grid3X3,
   LocateFixed,
   MapPinned,
   MessageSquare,
@@ -47,6 +48,8 @@ interface ActivityRailProps {
   onCenterArea: () => void;
   losTrayOpen: boolean;
   onToggleLosTray: () => void;
+  gridPanelOpen: boolean;
+  onToggleGridPanel: () => void;
   optionsOpen: boolean;
   onOpenOptions: () => void;
 }
@@ -65,6 +68,8 @@ export function ActivityRail({
   onCenterArea,
   losTrayOpen,
   onToggleLosTray,
+  gridPanelOpen,
+  onToggleGridPanel,
   optionsOpen,
   onOpenOptions,
 }: ActivityRailProps) {
@@ -179,6 +184,18 @@ export function ActivityRail({
           className={`${iconBtnBase} ${getBtnTone(false)}`}
         >
           <LocateFixed className="w-4 h-4" />
+        </button>
+
+        {/* Built-in Permanent Coordinate Grid & Navigation Tools Trigger */}
+        <button
+          type="button"
+          onClick={onToggleGridPanel}
+          title={t('rail.toggleGridPanel')}
+          aria-label={t('rail.toggleGridPanel')}
+          aria-pressed={gridPanelOpen}
+          className={`${iconBtnBase} ${getBtnTone(gridPanelOpen)}`}
+        >
+          <Grid3X3 className="w-4 h-4" />
         </button>
 
         {losEnabled && (
