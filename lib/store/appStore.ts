@@ -42,7 +42,8 @@ export type AppModuleId =
   | 'gpsServer'
   | 'poi'
   | 'devTools'
-  | 'grid';
+  | 'grid'
+  | 'pmtiles';
 
 export interface ObserverContextSnapshot {
   observerObjectId: string | null;

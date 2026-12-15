@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { APP_BRAND } from '@/lib/config/appBrand';
+import { GRID_AUTO_CONTRAST_DEFAULT } from '@/lib/grid/gridColors';
 import { GRID_TOOLTIPS_DEFAULT_ENABLED } from '@/lib/grid/tooltipPolicy';
 import type {
   CoordinateGridSystemId,
@@ -18,6 +19,7 @@ interface PersistedGridPrefs {
   system: CoordinateGridSystemId;
   highlightColor: GridHighlightColorId;
   brightness: GridBrightnessLevel;
+  autoContrast: boolean;
   tooltipsEnabled: boolean;
 }
 
@@ -26,6 +28,7 @@ const DEFAULT_PERSISTED_PREFS: PersistedGridPrefs = {
   system: 'mgrs',
   highlightColor: 'teal',
   brightness: 75,
+  autoContrast: GRID_AUTO_CONTRAST_DEFAULT,
   tooltipsEnabled: GRID_TOOLTIPS_DEFAULT_ENABLED,
 };
 
@@ -63,6 +66,10 @@ function sanitizePersistedPrefs(raw: unknown): PersistedGridPrefs {
     brightness: isValidBrightness(obj.brightness)
       ? obj.brightness
       : DEFAULT_PERSISTED_PREFS.brightness,
+    autoContrast:
+      typeof obj.autoContrast === 'boolean'
+        ? obj.autoContrast
+        : DEFAULT_PERSISTED_PREFS.autoContrast,
     tooltipsEnabled:
       typeof obj.tooltipsEnabled === 'boolean'
         ? obj.tooltipsEnabled
@@ -95,6 +102,7 @@ export interface GridStoreState {
   system: CoordinateGridSystemId;
   highlightColor: GridHighlightColorId;
   brightness: GridBrightnessLevel;
+  autoContrast: boolean;
   currentAutoStepM: number;
   currentAutoStepLabel: string;
   activeGzdLabel: string | null;
@@ -107,6 +115,8 @@ export interface GridStoreState {
   setSystem: (system: CoordinateGridSystemId) => void;
   setHighlightColor: (color: GridHighlightColorId) => void;
   setBrightness: (brightness: GridBrightnessLevel) => void;
+  setAutoContrast: (autoContrast: boolean) => void;
+  toggleAutoContrast: () => void;
   setViewportTelemetry: (
     stepM: number,
     stepLabel: string,
@@ -122,6 +132,7 @@ function persistFromState(state: GridStoreState): void {
     system: state.system,
     highlightColor: state.highlightColor,
     brightness: state.brightness,
+    autoContrast: state.autoContrast,
     tooltipsEnabled: state.tooltipsEnabled,
   });
 }
@@ -131,6 +142,7 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
   system: DEFAULT_PERSISTED_PREFS.system,
   highlightColor: DEFAULT_PERSISTED_PREFS.highlightColor,
   brightness: DEFAULT_PERSISTED_PREFS.brightness,
+  autoContrast: DEFAULT_PERSISTED_PREFS.autoContrast,
   currentAutoStepM: 10000,
   currentAutoStepLabel: '10 km',
   activeGzdLabel: null,
@@ -174,6 +186,16 @@ export const useGridStore = create<GridStoreState>((set, get) => ({
 
   setBrightness: (brightness) => {
     set({ brightness });
+    persistFromState(get());
+  },
+
+  setAutoContrast: (autoContrast) => {
+    set({ autoContrast });
+    persistFromState(get());
+  },
+
+  toggleAutoContrast: () => {
+    set((s) => ({ autoContrast: !s.autoContrast }));
     persistFromState(get());
   },
 

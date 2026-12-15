@@ -804,7 +804,8 @@
     },
     "map": {
       "showCoordsBar": "Pasek współrzędnych na mapie",
-      "showDecimalWgs84": "Uproszczone współrzędne WGS84"
+      "showDecimalWgs84": "Uproszczone współrzędne WGS84",
+      "showAttribution": "Informacja o źródłach mapy"
     }
   },
   "grid": {
@@ -820,6 +821,8 @@
     },
     "stage2Short": "Etap 2",
     "colorLabel": "Podświetlenie",
+    "autoContrastLabel": "Automatyczny kontrast",
+    "autoContrastHint": "Dopasowuje odcień i jasność do trybu mapy",
     "colors": {
       "neutral": "Neutralny",
       "teal": "Jasny teal",
@@ -843,6 +846,7 @@
       "system_mgrs": "Wojskowa siatka prostokątna MGRS liczona lokalnie offline",
       "system_utm": "Metryczna siatka strefowa UTM liczona lokalnie offline",
       "system_wgs84": "Siatka geograficzna równoleżników i południków WGS84 liczona lokalnie offline",
+      "autoContrast": "Automatycznie przyciemnia kolor i podbija kontrast na jasnej mapie lub łagodzi odcień na ciemnej",
       "color_neutral": "Kontrastowa monochromatyczna siatka dopasowana do trybu mapy",
       "color_teal": "Jasny cyjan (teal) do map topograficznych i nocnych",
       "color_green": "Jasna zieleń taktyczna o wysokim kontraście",
@@ -851,6 +855,54 @@
       "instrument_compass": "Slot stałego kompasu na ekranie mapy (w przygotowaniu)",
       "instrument_protractor": "Slot stałego kątomierza z podziałką na ekranie mapy (w przygotowaniu)"
     }
+  },
+  "pmtiles": {
+    "pluginTitle": "Mapy offline (PMTiles)",
+    "title": "Mapy offline · PMTiles",
+    "triggerTooltip": "Mapy offline (PMTiles) i pobieranie wycinków",
+    "packsUnit": "paczek",
+    "modeLabel": "Tryb źródła mapy i terenu",
+    "modes": {
+      "online": "Online",
+      "hybrid": "Hybryda",
+      "offline": "Offline"
+    },
+    "modeHints": {
+      "online": "Domyślna mapa sieciowa OSM oraz Terrarium DEM przez API.",
+      "hybrid": "Najpierw lokalne paczki PMTiles, z automatycznym fallbackiem do API online.",
+      "offline": "Wyłącznie lokalne paczki PMTiles i pamięć podręczna — zero zapytań w sieć."
+    },
+    "fragmentSectionTitle": "Pobierz fragment mapy do PMTiles",
+    "useViewportBtn": "Użyj widoku",
+    "drawRegionBtn": "Zaznacz prostokąt",
+    "regionNamePlaceholder": "Nazwa sektora (opcjonalnie)...",
+    "includeBasemap": "Podkład mapy",
+    "includeDem": "Teren DEM",
+    "tilesUnit": "kafelków",
+    "limitExceeded": "Zbyt duży obszar (>3 000 kafelków)",
+    "downloadingLabel": "Pobieranie kafelków...",
+    "downloadingBasemap": "Pobieranie podkładu...",
+    "downloadingDem": "Pobieranie terenu DEM...",
+    "downloadingRemote": "Pobieranie paczki PMTiles...",
+    "cancelDownloadBtn": "Przerwij pobieranie",
+    "downloadFragmentBtn": "Pobierz fragment do PMTiles",
+    "downloadError": "Nie udało się pobrać fragmentu mapy lub archiwum PMTiles.",
+    "invalidFileError": "Wybrany plik nie jest poprawnym archiwum PMTiles v3.",
+    "importSectionTitle": "Import lub pobranie pliku .pmtiles",
+    "kindBasemap": "Podkład",
+    "kindDem": "DEM",
+    "formatVector": "Wektor",
+    "importFileBtn": "Wgraj .pmtiles",
+    "fromUrlBtn": "Z adresu URL",
+    "extractSelectedBoundsOnly": "Wytnij tylko zaznaczony fragment",
+    "downloadRemoteBtn": "Pobierz archiwum PMTiles",
+    "savedPacksTitle": "Zapisane paczki lokalne (tylko do odczytu)",
+    "emptyPacksHint": "Brak zapisanych paczek PMTiles. Użyj obecnego widoku lub zaznacz fragment mapy, aby pobrać go na urządzenie.",
+    "togglePackAria": "Włącz lub wyłącz paczkę PMTiles",
+    "exportPackAria": "Eksportuj plik .pmtiles na dysk",
+    "deletePackAria": "Usuń paczkę PMTiles z pamięci",
+    "roiDrawHint": "Przeciągnij na mapie lub dotknij pierwszego narożnika wycinka",
+    "roiTapSecondCorner": "Dotknij przeciwległego narożnika wycinka"
   }
 }
 

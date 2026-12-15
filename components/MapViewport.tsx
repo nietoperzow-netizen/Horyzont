@@ -139,6 +139,7 @@ export function MapViewport({
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const attributionControlRef = useRef<maplibregl.AttributionControl | null>(null);
   const mapLoadedRef = useRef(false);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
   const [mapLoadedState, setMapLoadedState] = useState(false);
@@ -228,7 +229,7 @@ export function MapViewport({
       bearing: 0,
       dragRotate: false,
       pitchWithRotate: false,
-      attributionControl: { compact: true },
+      attributionControl: false,
       style: {
         version: 8,
         sources: {
@@ -528,6 +529,28 @@ export function MapViewport({
     applyBasemapPaint(map, basemapMode);
   }, [basemapMode]);
 
+  // Toggle MapLibre bottom-right attribution badge dynamically from Options -> Map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedState) return;
+    const existing = attributionControlRef.current;
+
+    if (uiLayout.showMapAttribution) {
+      if (!existing) {
+        const ctrl = new maplibregl.AttributionControl({ compact: true });
+        attributionControlRef.current = ctrl;
+        map.addControl(ctrl, 'bottom-right');
+      }
+    } else if (existing) {
+      try {
+        map.removeControl(existing);
+      } catch {
+        // Ignore if already removed
+      }
+      attributionControlRef.current = null;
+    }
+  }, [mapLoadedState, uiLayout.showMapAttribution]);
+
   // Fly to requested coordinates
   useEffect(() => {
     const map = mapRef.current;
@@ -606,7 +629,7 @@ export function MapViewport({
       )}
 
       {/* Top-Right Basemap Switcher, Zoom & Center Controls */}
-      <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none">
+      <div className="absolute top-3 right-3 z-[28] flex flex-col items-end gap-1 pointer-events-none">
         <div className="flex items-center gap-1.5 pointer-events-auto">
           <button
             type="button"
@@ -680,7 +703,10 @@ export function MapViewport({
         >
           <LocateFixed className="w-4 h-4" />
         </button>
-        <div ref={setTopRightControlHost} className="contents" />
+        <div
+          ref={setTopRightControlHost}
+          className="pointer-events-auto flex flex-col items-end gap-1"
+        />
       </div>
 
       {/* Bottom-Left Coordinate & Elevation Readout */}

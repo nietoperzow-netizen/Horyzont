@@ -6,6 +6,12 @@ export interface ElevationSample {
   source: ElevationSourceMode;
 }
 
+export interface LocalElevationTileSource {
+  readonly id: string;
+  getTileBlob(z: number, x: number, y: number): Promise<Blob | null>;
+  isNetworkFallbackAllowed(): boolean;
+}
+
 export interface ElevationProvider {
   readonly id: string;
   prefetchArea(lat: number, lon: number, radiusM: number): Promise<ElevationSourceMode>;
@@ -54,9 +60,19 @@ export class TerrariumElevationProvider implements ElevationProvider {
   private readonly tileCache = new Map<string, CachedTileGrid>();
   private readonly inflight = new Map<string, Promise<CachedTileGrid | null>>();
   private lastSourceMode: ElevationSourceMode = 'terrarium_live';
+  private localTileSource: LocalElevationTileSource | null = null;
 
   constructor(zoom: number = DEFAULT_DEM_ZOOM) {
     this.zoom = zoom;
+  }
+
+  registerLocalTileSource(source: LocalElevationTileSource | null): void {
+    this.localTileSource = source;
+    this.tileCache.clear();
+  }
+
+  clearRuntimeTileCache(): void {
+    this.tileCache.clear();
   }
 
   private tileKey(z: number, x: number, y: number): string {
@@ -113,8 +129,24 @@ export class TerrariumElevationProvider implements ElevationProvider {
 
     const promise = (async (): Promise<CachedTileGrid | null> => {
       const url = this.tileUrl(z, x, y);
+      const localSource = this.localTileSource;
+      const allowNetwork = localSource ? localSource.isNetworkFallbackAllowed() : true;
+
       try {
-        // 1. Check Cache API first for offline resilience
+        // 0. Check pluggable local PMTiles DEM source first when attached
+        if (localSource) {
+          const localBlob = await localSource.getTileBlob(z, x, y);
+          if (localBlob) {
+            const elevations = await this.decodePngBlob(localBlob);
+            if (elevations) {
+              const grid: CachedTileGrid = { elevations, source: 'terrarium_cache' };
+              this.tileCache.set(key, grid);
+              return grid;
+            }
+          }
+        }
+
+        // 1. Check Cache API for offline resilience
         if (typeof caches !== 'undefined') {
           const cache = await caches.open(TERRARIUM_CACHE_NAME);
           const cachedResponse = await cache.match(url);
@@ -128,8 +160,11 @@ export class TerrariumElevationProvider implements ElevationProvider {
             }
           }
 
-          // 2. Fetch live if online and store in Cache API
-          if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          // 2. Fetch live if online and network fallback is permitted
+          if (
+            allowNetwork &&
+            (typeof navigator === 'undefined' || navigator.onLine !== false)
+          ) {
             const networkResponse = await fetch(url, { mode: 'cors' });
             if (networkResponse.ok) {
               await cache.put(url, networkResponse.clone());
@@ -142,7 +177,7 @@ export class TerrariumElevationProvider implements ElevationProvider {
               }
             }
           }
-        } else if (typeof fetch !== 'undefined') {
+        } else if (allowNetwork && typeof fetch !== 'undefined') {
           const networkResponse = await fetch(url, { mode: 'cors' });
           if (networkResponse.ok) {
             const blob = await networkResponse.blob();

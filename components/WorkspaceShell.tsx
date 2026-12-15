@@ -100,6 +100,7 @@ import '@/modules/poi';
 import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
 import { GridModule } from '@/modules/grid';
 import '@/modules/devTools';
+import '@/modules/pmtiles';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
   useAppStore,
