@@ -56,6 +56,7 @@
     "togglePoiPanel": "POI Catalog & Favorites",
     "toggleDrawingBar": "Map drawing toolbar",
     "toggleLosTray": "Show / hide LoS terrain profile",
+    "toggleGridPanel": "Coordinate grid and navigation tools",
     "toggleBasemap": "Toggle map basemap (OSM / Dark)",
     "openOptions": "Application options"
   },
@@ -802,6 +803,50 @@
     "title": "Options",
     "tabs": {
       "plugins": "Plugins"
+    }
+  },
+  "grid": {
+    "title": "Coordinate Grid",
+    "stateOn": "Grid ON",
+    "stateOff": "Grid OFF",
+    "autoStepPrefix": "Auto",
+    "systemLabel": "Grid system",
+    "systems": {
+      "mgrs": "MGRS",
+      "utm": "UTM",
+      "wgs84": "WGS84"
+    },
+    "stage2Short": "Stage 2",
+    "colorLabel": "Highlight",
+    "colors": {
+      "neutral": "Neutral",
+      "teal": "Bright Teal",
+      "green": "Bright Green",
+      "orange": "Orange"
+    },
+    "brightnessLabel": "Brightness",
+    "instrumentsLabel": "Map instruments",
+    "instruments": {
+      "compass": "Compass",
+      "protractor": "Protractor"
+    },
+    "contextMenuSectionTitle": "Grid coordinates",
+    "copyMgrs": "Copy MGRS",
+    "copyWgs84": "Copy WGS84",
+    "tooltips": {
+      "toggleHints": "Show or hide helper tooltips across the grid palette",
+      "toggleGrid": "Turns the map coordinate grid and border marginalia labels ON or OFF",
+      "autoStep": "Grid spacing scales automatically with zoom (100 km down to 1 m)",
+      "system_mgrs": "Offline rectangular MGRS grid computed locally without external APIs",
+      "system_utm": "UTM metric grid — coming in Stage 2",
+      "system_wgs84": "WGS84 geographic graticule — coming in Stage 2",
+      "color_neutral": "Adaptive monochrome grid matching the active basemap",
+      "color_teal": "High-contrast bright teal highlight for topographic and dark maps",
+      "color_green": "High-contrast bright tactical green highlight",
+      "color_orange": "High-visibility orange over terrain and forest tiles",
+      "brightness": "Sets opacity of grid lines and marginalia edge ticks",
+      "instrument_compass": "Permanent on-map compass slot (coming in Stage 2)",
+      "instrument_protractor": "Permanent on-map protractor & scale slot (coming in Stage 2)"
     }
   }
 }

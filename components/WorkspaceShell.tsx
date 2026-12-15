@@ -98,6 +98,7 @@ import '@/modules/chat';
 import '@/modules/gpsServer';
 import '@/modules/poi';
 import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
+import { GridModule } from '@/modules/grid';
 import '@/modules/devTools';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
@@ -265,6 +266,7 @@ export function WorkspaceShell() {
     losTrayOpen,
     layerManagerOpen,
     poiPanelOpen,
+    gridPanelOpen,
     basemapOverride,
   } = uiLayout;
   const [pickMode, setPickMode] = useState<MapPickMode>('idle');
@@ -2639,6 +2641,13 @@ export function WorkspaceShell() {
               losTrayOpen: !prev.losTrayOpen,
             }))
           }
+          gridPanelOpen={gridPanelOpen}
+          onToggleGridPanel={() =>
+            updateUiLayoutPreferences((prev) => ({
+              ...prev,
+              gridPanelOpen: !prev.gridPanelOpen,
+            }))
+          }
           optionsOpen={optionsModalOpen}
           onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
         />
@@ -2701,6 +2710,18 @@ export function WorkspaceShell() {
                 drawingActive={activeDrawingTool !== 'select'}
                 renderOverlaySlot={(slotCtx) => (
                   <>
+                    <ErrorBoundary moduleId="grid" compact>
+                      <GridModule
+                        map={slotCtx.map}
+                        mapLoaded={slotCtx.mapLoaded}
+                        basemapMode={slotCtx.basemapMode}
+                        panelOpen={gridPanelOpen}
+                        onClosePanel={() =>
+                          updateUiLayoutPreferences({ gridPanelOpen: false })
+                        }
+                        floatingPanelHost={mainStageOverlayHost}
+                      />
+                    </ErrorBoundary>
                     <ErrorBoundary moduleId="drawing" compact>
                       <MapDrawingModule
                         map={slotCtx.map}

@@ -56,6 +56,7 @@
     "togglePoiPanel": "Katalog POI i Ulubione",
     "toggleDrawingBar": "Pasek narzędzi rysowania",
     "toggleLosTray": "Pokaż / ukryj profil terenu LoS",
+    "toggleGridPanel": "Siatka współrzędnych i przyrządy nawigacyjne",
     "toggleBasemap": "Przełącz podkład mapy (OSM / Ciemna)",
     "openOptions": "Opcje aplikacji"
   },
@@ -802,6 +803,50 @@
     "title": "Opcje",
     "tabs": {
       "plugins": "Wtyczki"
+    }
+  },
+  "grid": {
+    "title": "Siatka współrzędnych",
+    "stateOn": "Siatka WŁ",
+    "stateOff": "Siatka WYŁ",
+    "autoStepPrefix": "Auto",
+    "systemLabel": "Układ siatki",
+    "systems": {
+      "mgrs": "MGRS",
+      "utm": "UTM",
+      "wgs84": "WGS84"
+    },
+    "stage2Short": "Etap 2",
+    "colorLabel": "Podświetlenie",
+    "colors": {
+      "neutral": "Neutralny",
+      "teal": "Jasny teal",
+      "green": "Jasna zieleń",
+      "orange": "Pomarańcz"
+    },
+    "brightnessLabel": "Jasność",
+    "instrumentsLabel": "Przyrządy na mapie",
+    "instruments": {
+      "compass": "Kompas",
+      "protractor": "Kątomierz"
+    },
+    "contextMenuSectionTitle": "Współrzędne siatki",
+    "copyMgrs": "Kopiuj MGRS",
+    "copyWgs84": "Kopiuj WGS84",
+    "tooltips": {
+      "toggleHints": "Włącz lub wyłącz podpowiedzi narzędziowe w panelu siatki",
+      "toggleGrid": "Włącza lub wyłącza siatkę współrzędnych na mapie oraz etykiety brzegowe",
+      "autoStep": "Skok siatki dobierany automatycznie do przybliżenia (100 km aż do 1 m)",
+      "system_mgrs": "Wojskowa siatka prostokątna MGRS liczona lokalnie offline",
+      "system_utm": "Siatka UTM w metrach — dostępna w kolejnym etapie",
+      "system_wgs84": "Siatka stopniowa WGS84 — dostępna w kolejnym etapie",
+      "color_neutral": "Kontrastowa monochromatyczna siatka dopasowana do trybu mapy",
+      "color_teal": "Jasny cyjan (teal) do map topograficznych i nocnych",
+      "color_green": "Jasna zieleń taktyczna o wysokim kontraście",
+      "color_orange": "Wyrazisty pomarańcz czytelny na ciemnych i zielonych podkładach",
+      "brightness": "Ustawia przejrzystość linii siatki i oznaczeń brzegowych",
+      "instrument_compass": "Slot stałego kompasu na ekranie mapy (w przygotowaniu)",
+      "instrument_protractor": "Slot stałego kątomierza z podziałką na ekranie mapy (w przygotowaniu)"
     }
   }
 }

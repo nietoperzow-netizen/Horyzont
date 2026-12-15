@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.39.1';
+export const APP_VERSION = '0.40.0';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.40.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Wdrożono wbudowany, stały (poza rejestrem wtyczek) moduł siatki współrzędnych i przyrządów nawigacyjnych (modules/grid/ oraz lib/grid/) oparty w 100% na lokalnych obliczeniach matematycznych offline bez pobierania zewnętrznych siatek przez API. Dodano pełną siatkę prostokątną MGRS (strefy GZD z wyjątkami 32V/Svalbard, kwadraty 100 km, automatyczne skalowanie rastra od 100 km aż do 1 m przy dużym przybliżeniu) z przycinanymi etykietami współrzędnych na czterech krawędziach mapy, dotykową pływającą paletę z lewego paska narzędziowego (wybór układu MGRS/UTM/WGS84, 4 tryby podświetlenia, jasność 25–100%, centralnie wyłączalne podpowiedzi oraz sloty pod kompas i kątomierz), odczyt MGRS w dolnym pasku kursora, kopiowanie współrzędnych MGRS/WGS84 w menu kontekstowym mapy oraz kontrakt zdarzeń (horizon:query-own-position) i pozycję urządzenia w appStore pod przyszły czat i GPS.',
+    summaryEn:
+      'Added a permanent, built-in Coordinate Grid & Navigation Instruments module (modules/grid/ and lib/grid/, outside pluginRegistry) powered 100% by deterministic offline math with zero external grid downloads. Implemented full MGRS rectangular grids (GZD zones with Norway 32V and Svalbard exceptions, 100 km squares, and automatic zoom scaling from 100 km down to 1 m at close zoom) with 4-edge marginalia coordinate ticks, a touch-first floating palette from the left ActivityRail (MGRS active + Stage 2 UTM/WGS84 slots, 4 highlight colors, 25–100% brightness, centrally toggleable tooltips, and permanent Compass/Protractor dock slots), live MGRS readout alongside WGS84 in MapViewport, MGRS/WGS84 coordinate copying in the map context menu, and a shared device position / own-position query contract in appStore for upcoming GPS and tactical chat features.',
+  },
   {
     version: '0.39.1',
     date: '2026-12-14',

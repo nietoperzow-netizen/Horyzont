@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import type { NewDrawingFeaturePayload } from '@/lib/drawing/drawingTypes';
+import { formatMgrs, formatUtm, formatWgs84 } from '@/lib/grid/mgrs';
+import type {
+  CoordinateGridSystemId,
+  DevicePositionSnapshot,
+} from '@/lib/grid/types';
 import { createDefaultOperatorIdentity } from '@/lib/identity/operatorIdentity';
 import type { MapContextMenuTarget } from '@/lib/map/contextMenuTypes';
 import { createDefaultOperationManifest } from '@/lib/operation/operationManifest';
@@ -36,7 +41,8 @@ export type AppModuleId =
   | 'chat'
   | 'gpsServer'
   | 'poi'
-  | 'devTools';
+  | 'devTools'
+  | 'grid';
 
 export interface ObserverContextSnapshot {
   observerObjectId: string | null;
@@ -193,6 +199,22 @@ export interface AppStoreState {
   setWorkspaceCommands: (commands: WorkspaceCommandHandlers) => void;
   mapContext: MapContextSnapshot;
   setMapContext: (patch: Partial<MapContextSnapshot>) => void;
+  activeGridSystem: CoordinateGridSystemId;
+  setActiveGridSystem: (system: CoordinateGridSystemId) => void;
+  cursorMgrs: string | null;
+  setCursorMgrs: (mgrs: string | null) => void;
+  devicePosition: DevicePositionSnapshot | null;
+  setDevicePosition: (
+    pos: {
+      lat: number;
+      lon: number;
+      elevM?: number | null;
+      accuracyM?: number | null;
+      headingDeg?: number | null;
+      speedMps?: number | null;
+      source?: 'device_gps' | 'manual' | 'sim';
+    } | null
+  ) => void;
   syncWorkspaceState: (
     patch: Partial<
       Pick<
@@ -327,6 +349,29 @@ export const useAppStore = create<AppStoreState>((set) => ({
         updatedAt: Date.now(),
       },
     })),
+  activeGridSystem: 'mgrs',
+  setActiveGridSystem: (activeGridSystem) => set({ activeGridSystem }),
+  cursorMgrs: null,
+  setCursorMgrs: (cursorMgrs) => set({ cursorMgrs }),
+  devicePosition: null,
+  setDevicePosition: (pos) =>
+    set({
+      devicePosition: pos
+        ? {
+            lat: pos.lat,
+            lon: pos.lon,
+            elevM: pos.elevM ?? null,
+            accuracyM: pos.accuracyM ?? null,
+            headingDeg: pos.headingDeg ?? null,
+            speedMps: pos.speedMps ?? null,
+            mgrs: formatMgrs(pos.lat, pos.lon, 1),
+            utm: formatUtm(pos.lat, pos.lon),
+            wgs84: formatWgs84(pos.lat, pos.lon, 5),
+            source: pos.source ?? 'device_gps',
+            updatedAt: Date.now(),
+          }
+        : null,
+    }),
   syncWorkspaceState: (patch) => {
     if (patch.activeModule) {
       contextMenuRegistry.setActive(patch.activeModule);

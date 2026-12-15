@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
+import { formatMgrs } from '@/lib/grid/mgrs';
 import {
   getUiLayoutSnapshot,
   type SavedMapCamera,
@@ -314,6 +315,8 @@ export function MapViewport({
         e.lngLat.lat,
         e.lngLat.lng
       );
+      const mgrsStr = formatMgrs(e.lngLat.lat, e.lngLat.lng, 1);
+      useAppStore.getState().setCursorMgrs(mgrsStr);
       setCursorReadout({
         lat: e.lngLat.lat,
         lon: e.lngLat.lng,
@@ -461,6 +464,7 @@ export function MapViewport({
 
       const { lat, lng } = e.lngLat;
       const sample = await sharedElevationProvider.getElevation(lat, lng);
+      useAppStore.getState().setCursorMgrs(formatMgrs(lat, lng, 1));
       setCursorReadout({
         lat,
         lon: lng,
@@ -685,9 +689,15 @@ export function MapViewport({
       </div>
 
       {/* Bottom-Left Coordinate & Elevation Readout */}
-      <div className="absolute bottom-3 left-3 z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-3 text-[11px] shadow-[var(--ring-card)]">
+      <div className="absolute bottom-3 left-3 z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] max-w-[calc(100%-24px)] shadow-[var(--ring-card)]">
         <span className="font-mono tabular-nums text-[var(--text-primary)]">
           {cursorReadout.lat.toFixed(5)}, {cursorReadout.lon.toFixed(5)}
+        </span>
+        <span className="text-[var(--border-subtle)]" aria-hidden="true">
+          ·
+        </span>
+        <span className="font-mono tabular-nums text-[var(--text-primary)] font-medium">
+          MGRS {formatMgrs(cursorReadout.lat, cursorReadout.lon, 1)}
         </span>
         <span className="text-[var(--border-subtle)]" aria-hidden="true">
           ·
@@ -695,10 +705,12 @@ export function MapViewport({
         <span className="font-mono tabular-nums text-[var(--status-clear)] font-medium">
           {cursorReadout.elevM.toFixed(1)} {t('map.elevationUnit')}
         </span>
-        <span className="text-[var(--border-subtle)]" aria-hidden="true">
+        <span className="text-[var(--border-subtle)] hidden sm:inline" aria-hidden="true">
           ·
         </span>
-        <span className="font-mono text-[var(--text-muted)]">{demSourceText}</span>
+        <span className="font-mono text-[var(--text-muted)] hidden sm:inline">
+          {demSourceText}
+        </span>
       </div>
     </div>
   );
