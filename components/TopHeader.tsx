@@ -3,10 +3,14 @@
 import React from 'react';
 import { Cloud, Compass, Contrast, RefreshCw, Save, User, Wrench } from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
+import { formatMgrs, formatUtm } from '@/lib/grid/mgrs';
+import { formatWgs84Dms } from '@/lib/grid/wgs84';
 import { useI18n } from '@/lib/i18n';
-import { useTheme, type ThemeMode } from '@/lib/theme';
+import { useAppStore } from '@/lib/store/appStore';
+import { useTheme } from '@/lib/theme';
 import type { Locale, SyncConfigState, WorkspaceMode } from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
+import { useGridStore } from '@/modules/grid/gridStore';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 
 interface TopHeaderProps {
@@ -48,6 +52,16 @@ export function TopHeader({
 }: TopHeaderProps) {
   const { locale, setLocale, t } = useI18n();
   const { theme, setTheme } = useTheme();
+  const showObserverPosition = useGridStore((s) => s.showObserverPosition);
+  const gridSystem = useGridStore((s) => s.system);
+  const observer = useAppStore((s) => s.mapContext.observer);
+
+  const observerCoordText =
+    gridSystem === 'utm'
+      ? `UTM ${formatUtm(observer.lat, observer.lon)}`
+      : gridSystem === 'wgs84'
+        ? formatWgs84Dms(observer.lat, observer.lon)
+        : `MGRS ${formatMgrs(observer.lat, observer.lon, 1)}`;
 
   const hasCustomName = operatorDisplayName.trim().length > 0;
   const modeLabel =
@@ -95,7 +109,7 @@ export function TopHeader({
   return (
     <header className="relative z-30 h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
       {/* Zone 1: Brand Wordmark + Version + DevTools trigger */}
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="relative z-20 flex items-center gap-2.5 shrink-0">
         <span
           className="font-[family-name:var(--font-display)] text-[18px] font-medium tracking-[-0.02em] text-[var(--text-primary)] whitespace-nowrap"
           title={getBrandFullName(locale)}
@@ -131,8 +145,24 @@ export function TopHeader({
         )}
       </div>
 
+      {/* Centered Observer Position Typographic Overlay on Top Navigation Bar */}
+      {showObserverPosition && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none shrink-0 flex items-baseline justify-center gap-2.5 px-2 select-text lg:absolute lg:inset-0 lg:z-10 lg:items-center lg:px-0"
+        >
+          <span className="font-mono uppercase tracking-[0.08em] text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+            {t('grid.observerBadgeLabel')}
+          </span>
+          <span className="font-mono tabular-nums text-[18px] sm:text-[20px] lg:text-[22px] font-semibold tracking-[-0.02em] leading-none text-[var(--text-primary)] whitespace-nowrap">
+            {observerCoordText}
+          </span>
+        </div>
+      )}
+
       {/* Zone 2 & 3: Compact Icon Actions, Theme/Language Switchers, Primary Export */}
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div className="relative z-20 flex items-center gap-2 sm:gap-2.5 shrink-0">
         {/* Operation Mode / HQ Switcher */}
         <button
           type="button"

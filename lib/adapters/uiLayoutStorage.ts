@@ -22,6 +22,7 @@ export interface UiLayoutPreferences {
   gridPanelOpen: boolean;
   showMapCoordsBar: boolean;
   showSecondaryWgs84: boolean;
+  showMapAttribution: boolean;
   basemapOverride: BasemapOverrideState | null;
   mapCamera: SavedMapCamera | null;
 }
@@ -37,6 +38,7 @@ export const DEFAULT_UI_LAYOUT: UiLayoutPreferences = {
   gridPanelOpen: false,
   showMapCoordsBar: true,
   showSecondaryWgs84: true,
+  showMapAttribution: true,
   basemapOverride: null,
   mapCamera: null,
 };
@@ -107,6 +109,11 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
       ? obj.showSecondaryWgs84
       : DEFAULT_UI_LAYOUT.showSecondaryWgs84;
 
+  const showMapAttribution =
+    typeof obj.showMapAttribution === 'boolean'
+      ? obj.showMapAttribution
+      : DEFAULT_UI_LAYOUT.showMapAttribution;
+
   let basemapOverride: BasemapOverrideState | null = null;
   if (obj.basemapOverride && typeof obj.basemapOverride === 'object') {
     const bo = obj.basemapOverride as Record<string, unknown>;
@@ -149,6 +156,7 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
     gridPanelOpen,
     showMapCoordsBar,
     showSecondaryWgs84,
+    showMapAttribution,
     basemapOverride,
     mapCamera,
   };

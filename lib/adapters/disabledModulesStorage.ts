@@ -11,6 +11,7 @@ const VALID_TOGGLEABLE_PLUGIN_IDS = new Set<AppModuleId>([
   'chat',
   'gpsServer',
   'devTools',
+  'pmtiles',
 ]);
 
 export function sanitizeDisabledModules(raw: unknown): AppModuleId[] {

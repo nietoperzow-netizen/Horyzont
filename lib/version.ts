@@ -5,9 +5,81 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.41.1';
+export const APP_VERSION = '0.42.8';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.42.8',
+    date: '2026-12-15',
+    summaryPl:
+      'Przeniesiono odczyt pozycji obserwatora z mapy bezpośrednio na górny pasek nawigacyjny (components/TopHeader.tsx) jako czystą, wyśrodkowaną nakładkę tekstową o dwukrotnie większym rozmiarze czcionki (bez ramki i bez zasłaniania mapy).',
+    summaryEn:
+      'Moved the observer position readout off the map and directly onto the top navigation bar (components/TopHeader.tsx) as a clean centered typographic overlay at double font size (borderless, keeping the map clear).',
+  },
+  {
+    version: '0.42.7',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano przełącznik „Pozycja obserwatora” bezpośrednio nad wyborem układu siatki w panelu Siatka współrzędnych (modules/grid/gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx). Po jego włączeniu aktualna pozycja obserwatora wyświetla się na środku górnego paska nad mapą w formacie aktywnego układu siatki (MGRS, UTM lub WGS84 DMS).',
+    summaryEn:
+      'Added an "Observer position" toggle directly above the Grid system selector in the Coordinate Grid panel (modules/grid/gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx). When enabled, the observer coordinates appear centered at the top of the map formatted in the active grid system (MGRS, UTM, or WGS84 DMS).',
+  },
+  {
+    version: '0.42.6',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano w zakładce Opcje → Mapa przełącznik „Informacja o źródłach mapy” pozwalający ukryć panelik atrybucji w prawym dolnym rogu mapy. Dodatkowo dok przyrządów nawigacyjnych (Kompas i Kątomierz) automatycznie omija informację o mapie, gdy jest włączona, a po jej wyłączeniu opada dokładnie na wysokość lewego paska współrzędnych.',
+    summaryEn:
+      'Added a "Map source attribution notice" switch under Options → Map to hide the bottom-right MapLibre attribution badge. Additionally, the navigation instruments dock (Compass and Protractor) automatically clears the attribution box when visible and sits flush on the bottom-left coordinate readout baseline when hidden.',
+  },
+  {
+    version: '0.42.5',
+    date: '2026-12-15',
+    summaryPl:
+      'Przeniesiono dok przyrządów nawigacyjnych (Kompas i Kątomierz w GridInstrumentsDock) do prawego dolnego rogu mapy (bottom-3 right-3 z-20), jeden obok drugiego dokładnie na wysokości lewego paska odczytu współrzędnych.',
+    summaryEn:
+      'Moved the on-map navigation instruments dock (Compass and Protractor in GridInstrumentsDock) to the bottom-right corner of the map (bottom-3 right-3 z-20), side by side aligned with the bottom-left coordinate readout bar.',
+  },
+  {
+    version: '0.42.4',
+    date: '2026-12-15',
+    summaryPl:
+      'Uproszczono wybór koloru podświetlenia w palecie Siatki współrzędnych do jednego rzędu czterech przycisków z kolorowymi kwadracikami (bez opisów tekstowych), zachowując adaptacyjną paletę i przełącznik „Automatyczny kontrast”.',
+    summaryEn:
+      'Simplified the Coordinate Grid highlight picker into a single row of four icon-free color square buttons while keeping the adaptive palette and "Auto-contrast" switch.',
+  },
+  {
+    version: '0.42.3',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano modułowy przełącznik „Automatyczny kontrast” w palecie Siatki współrzędnych (lib/grid/gridColors.ts, gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx), który w zależności od jasnego lub ciemnego podkładu mapy automatycznie przyciemnia odcień podświetlenia (np. głęboka zieleń, ciemny teal, ciemny pomarańcz na jasnym OSM) oraz dostosowuje jasność linii i etykiet brzegowych.',
+    summaryEn:
+      'Added a modular "Auto-contrast" switch to the Coordinate Grid palette (lib/grid/gridColors.ts, gridStore.ts, GridFloatingPanel.tsx, GridMapLayer.tsx) that automatically deepens grid highlight shades (e.g., deep green, deep teal, burnt orange on light OSM basemaps) and adapts line/tick brightness to the active light or dark map style.',
+  },
+  {
+    version: '0.42.2',
+    date: '2026-12-15',
+    summaryPl:
+      'Utworzono dokumentację techniczną oraz podręcznik użytkownika dla modułu map offline i lokalnych danych DEM PMTiles (docs/mechanika-pmtiles-i-map-offline.md), opisującą źródła i magazyn danych, strukturę kodu, warstwy komunikacji oraz szczegółowy mechanizm fallbacku na mapy online.',
+    summaryEn:
+      'Added user guide and developer architecture documentation for the PMTiles offline basemap and local DEM module (docs/mechanika-pmtiles-i-map-offline.md), covering data sources, storage layout, code components, communication layers, and the online map/DEM fallback pipeline.',
+  },
+  {
+    version: '0.42.1',
+    date: '2026-12-15',
+    summaryPl:
+      'Naprawiono brak reakcji przycisku modułu map offline PMTiles pod ikoną pogody: dodano jawne pointer-events-auto dla przycisku oraz hosta portalu w prawym górnym rogu mapy, podniesiono warstwę kontrolek mapowych (z-[28]) ponad warstwy rysowania i wyboru obszaru oraz osadzono pływający panel PMTiles wewnątrz sceny mapy obok przycisków (a na telefonach jako dolny arkusz).',
+    summaryEn:
+      'Fixed unclickable PMTiles offline maps trigger button beneath the weather icon: added explicit pointer-events-auto on both the trigger button and the top-right portal host, elevated the top-right map controls stack (z-[28]) above drawing and ROI capture overlays, and anchored the PMTiles floating panel inside main_stage alongside the right controls on desktop (and as a bottom sheet on mobile).',
+  },
+  {
+    version: '0.42.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Wdrożono w pełni niezależny, odmontowywalny moduł map offline i lokalnego terenu DEM w standardzie PMTiles (modules/pmtiles/ oraz lib/pmtiles/) zaprojektowany pod PWA, Capacitor i Kotlin. Zachowano dotychczasową mapę online (OSM + Terrarium DEM) jako stan domyślny oraz płynny fallback w trybie Hybryda (PMTiles -> Online API) i pełne odcięcie sieci w trybie Offline. Dodano własny kodek PMTiles v3 (krzywa Hilberta, odczyt z przesunięciem, pakowacz i ekstraktor wycinków), magazyn binarny OPFS z awaryjnym IndexedDB, pobieranie własnych fragmentów mapy i DEM na urządzenie, import/eksport plików .pmtiles oraz integrację DEM z LoS, Viewshed i odczytem wysokości.',
+    summaryEn:
+      'Implemented a standalone, unmount-safe PMTiles offline basemap and local DEM module (modules/pmtiles/ and lib/pmtiles/) structured for PWA, Capacitor, and future Kotlin migration. Preserved the existing online basemap (OSM + Terrarium DEM) as the default mode alongside seamless online fallback in Hybrid mode (PMTiles -> Online API) and zero-network Offline mode. Added a pure TypeScript PMTiles v3 codec (Hilbert addressing, range reader, fragment archive packager, and subset extractor), OPFS binary storage adapter with IndexedDB fallback, in-app regional/fragment downloading, .pmtiles file import/export, and local DEM wiring for LoS, Viewshed, and cursor elevation.',
+  },
   {
     version: '0.41.1',
     date: '2026-12-14',

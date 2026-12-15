@@ -8,6 +8,12 @@ export type MgrsPrecisionMeters = 100000 | 10000 | 1000 | 100 | 10 | 1;
 
 export type GridInstrumentSlotId = 'compass' | 'protractor';
 
+export interface GridResolvedAppearance {
+  strokeColor: string;
+  effectiveBrightness: GridBrightnessLevel;
+  autoAdjusted: boolean;
+}
+
 export interface UtmCoordinate {
   zoneNumber: number;
   bandLetter: string;

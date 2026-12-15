@@ -804,7 +804,8 @@
     },
     "map": {
       "showCoordsBar": "Map coordinates readout bar",
-      "showDecimalWgs84": "Simplified decimal WGS84 coordinates"
+      "showDecimalWgs84": "Simplified decimal WGS84 coordinates",
+      "showAttribution": "Map source attribution notice"
     }
   },
   "grid": {
@@ -812,6 +813,9 @@
     "stateOn": "Grid ON",
     "stateOff": "Grid OFF",
     "autoStepPrefix": "Auto",
+    "observerPositionLabel": "Observer position",
+    "observerPositionHint": "Shows large coordinates on top navigation bar",
+    "observerBadgeLabel": "OBS",
     "systemLabel": "Grid system",
     "systems": {
       "mgrs": "MGRS",
@@ -820,6 +824,8 @@
     },
     "stage2Short": "Stage 2",
     "colorLabel": "Highlight",
+    "autoContrastLabel": "Auto-contrast",
+    "autoContrastHint": "Adapts shade and brightness to basemap mode",
     "colors": {
       "neutral": "Neutral",
       "teal": "Bright Teal",
@@ -839,10 +845,12 @@
     "tooltips": {
       "toggleHints": "Show or hide helper tooltips across the grid palette",
       "toggleGrid": "Turns the map coordinate grid and border marginalia labels ON or OFF",
+      "observerPosition": "Shows or hides a large observer coordinate overlay centered on the top navigation bar in the active grid format",
       "autoStep": "Grid spacing scales automatically with zoom (down to 1 m / 0.00001°)",
       "system_mgrs": "Offline rectangular MGRS grid computed locally without external APIs",
       "system_utm": "Offline metric UTM zone grid computed locally without external APIs",
       "system_wgs84": "Offline WGS84 latitude/longitude graticule computed locally without external APIs",
+      "autoContrast": "Automatically deepens highlight shade and boosts opacity on light maps, or softens glare on dark maps",
       "color_neutral": "Adaptive monochrome grid matching the active basemap",
       "color_teal": "High-contrast bright teal highlight for topographic and dark maps",
       "color_green": "High-contrast bright tactical green highlight",
@@ -851,6 +859,54 @@
       "instrument_compass": "Permanent on-map compass slot (coming in Stage 2)",
       "instrument_protractor": "Permanent on-map protractor & scale slot (coming in Stage 2)"
     }
+  },
+  "pmtiles": {
+    "pluginTitle": "Offline Maps (PMTiles)",
+    "title": "Offline Maps · PMTiles",
+    "triggerTooltip": "Offline maps (PMTiles) and fragment downloader",
+    "packsUnit": "packs",
+    "modeLabel": "Basemap and terrain source mode",
+    "modes": {
+      "online": "Online",
+      "hybrid": "Hybrid",
+      "offline": "Offline"
+    },
+    "modeHints": {
+      "online": "Standard live OSM basemap and Terrarium DEM via network API.",
+      "hybrid": "Local PMTiles packs first, with seamless fallback to online API.",
+      "offline": "Strictly local PMTiles packs and cache — zero outgoing network requests."
+    },
+    "fragmentSectionTitle": "Download map fragment to PMTiles",
+    "useViewportBtn": "Use viewport",
+    "drawRegionBtn": "Draw bounds",
+    "regionNamePlaceholder": "Sector name (optional)...",
+    "includeBasemap": "Map basemap",
+    "includeDem": "DEM terrain",
+    "tilesUnit": "tiles",
+    "limitExceeded": "Area too large (>3,000 tiles)",
+    "downloadingLabel": "Downloading tiles...",
+    "downloadingBasemap": "Downloading basemap...",
+    "downloadingDem": "Downloading DEM terrain...",
+    "downloadingRemote": "Downloading PMTiles pack...",
+    "cancelDownloadBtn": "Cancel download",
+    "downloadFragmentBtn": "Download fragment to PMTiles",
+    "downloadError": "Failed to download the map fragment or PMTiles archive.",
+    "invalidFileError": "Selected file is not a valid PMTiles v3 archive.",
+    "importSectionTitle": "Import or fetch .pmtiles file",
+    "kindBasemap": "Basemap",
+    "kindDem": "DEM",
+    "formatVector": "Vector",
+    "importFileBtn": "Import .pmtiles",
+    "fromUrlBtn": "From URL",
+    "extractSelectedBoundsOnly": "Extract selected fragment only",
+    "downloadRemoteBtn": "Download PMTiles archive",
+    "savedPacksTitle": "Saved local packs (read-only)",
+    "emptyPacksHint": "No PMTiles packs saved yet. Capture the current viewport or draw a rectangle to store an area offline.",
+    "togglePackAria": "Enable or disable PMTiles pack",
+    "exportPackAria": "Export .pmtiles file to disk",
+    "deletePackAria": "Delete PMTiles pack from storage",
+    "roiDrawHint": "Drag on map or tap the first corner of the region",
+    "roiTapSecondCorner": "Tap the opposite corner of the region"
   }
 }
 

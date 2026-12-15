@@ -210,6 +210,39 @@ export function OptionsModal({ open, onClose }: OptionsModalProps) {
               </span>
             </button>
           </div>
+
+          <div className="px-3 py-1.5 min-h-[44px] flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+              {t('options.map.showAttribution')}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={uiLayout.showMapAttribution}
+              aria-label={t('options.map.showAttribution')}
+              onClick={() =>
+                updateUiLayoutPreferences({
+                  showMapAttribution: !uiLayout.showMapAttribution,
+                })
+              }
+              className="min-w-[44px] min-h-[44px] md:min-h-[32px] flex items-center justify-end shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] rounded-[6px]"
+            >
+              <span
+                aria-hidden="true"
+                className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                  uiLayout.showMapAttribution
+                    ? 'bg-[var(--accent-primary)]'
+                    : 'bg-[var(--border-strong)]'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded-full bg-[var(--surface-primary)] border border-[var(--border-subtle)] transition-transform ${
+                    uiLayout.showMapAttribution ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
         </div>
       )}
     </ModalDialog>

@@ -3,13 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { Check } from 'lucide-react';
-import { GRID_HIGHLIGHT_PALETTE } from '@/lib/grid/gridColors';
+import { resolveGridAppearance } from '@/lib/grid/gridColors';
 import { getCoordinateGridProvider } from '@/lib/grid/gridProviders';
 import { formatMgrs, formatUtm, formatWgs84 } from '@/lib/grid/mgrs';
 import type {
   GridBrightnessLevel,
   GridEdgeTick,
-  GridHighlightColorId,
   GridSquareLabel,
 } from '@/lib/grid/types';
 import { useI18n } from '@/lib/i18n';
@@ -28,14 +27,6 @@ const EMPTY_FC: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
   type: 'FeatureCollection',
   features: [],
 };
-
-function resolveGridStrokeColor(
-  colorId: GridHighlightColorId,
-  basemapMode: 'osm' | 'dark'
-): string {
-  const entry = GRID_HIGHLIGHT_PALETTE[colorId] ?? GRID_HIGHLIGHT_PALETTE.neutral;
-  return basemapMode === 'dark' ? entry.swatchDark : entry.swatchLight;
-}
 
 function resolveLineOpacity(
   kind: 'minor' | 'major' | 'gzd',
@@ -81,6 +72,7 @@ export function GridMapLayer({
   const system = useGridStore((s) => s.system);
   const highlightColor = useGridStore((s) => s.highlightColor);
   const brightness = useGridStore((s) => s.brightness);
+  const autoContrast = useGridStore((s) => s.autoContrast);
   const setViewportTelemetry = useGridStore((s) => s.setViewportTelemetry);
 
   const [edgeTicks, setEdgeTicks] = useState<GridEdgeTick[]>([]);
@@ -88,7 +80,12 @@ export function GridMapLayer({
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
 
-  const strokeColor = resolveGridStrokeColor(highlightColor, basemapMode);
+  const { strokeColor, effectiveBrightness } = resolveGridAppearance({
+    colorId: highlightColor,
+    brightness,
+    basemapMode,
+    autoContrast,
+  });
 
   // Register MapLibre vector source & hierarchical line layers cleanly
   useEffect(() => {
@@ -114,7 +111,7 @@ export function GridMapLayer({
             paint: {
               'line-color': strokeColor,
               'line-width': 1,
-              'line-opacity': resolveLineOpacity('minor', brightness),
+              'line-opacity': resolveLineOpacity('minor', effectiveBrightness),
             },
           },
           beforeLayerId
@@ -131,7 +128,7 @@ export function GridMapLayer({
             paint: {
               'line-color': strokeColor,
               'line-width': 1.65,
-              'line-opacity': resolveLineOpacity('major', brightness),
+              'line-opacity': resolveLineOpacity('major', effectiveBrightness),
             },
           },
           beforeLayerId
@@ -149,7 +146,7 @@ export function GridMapLayer({
               'line-color': strokeColor,
               'line-width': 2.1,
               'line-dasharray': [5, 3],
-              'line-opacity': resolveLineOpacity('gzd', brightness),
+              'line-opacity': resolveLineOpacity('gzd', effectiveBrightness),
             },
           },
           beforeLayerId
@@ -188,7 +185,7 @@ export function GridMapLayer({
         map.setPaintProperty(
           'horizon-grid-minor',
           'line-opacity',
-          enabled ? resolveLineOpacity('minor', brightness) : 0
+          enabled ? resolveLineOpacity('minor', effectiveBrightness) : 0
         );
       }
       if (map.getLayer('horizon-grid-major')) {
@@ -196,7 +193,7 @@ export function GridMapLayer({
         map.setPaintProperty(
           'horizon-grid-major',
           'line-opacity',
-          enabled ? resolveLineOpacity('major', brightness) : 0
+          enabled ? resolveLineOpacity('major', effectiveBrightness) : 0
         );
       }
       if (map.getLayer('horizon-grid-gzd')) {
@@ -204,13 +201,13 @@ export function GridMapLayer({
         map.setPaintProperty(
           'horizon-grid-gzd',
           'line-opacity',
-          enabled ? resolveLineOpacity('gzd', brightness) : 0
+          enabled ? resolveLineOpacity('gzd', effectiveBrightness) : 0
         );
       }
     } catch {
       // Ignore if layers are not ready
     }
-  }, [map, mapLoaded, strokeColor, brightness, enabled]);
+  }, [map, mapLoaded, strokeColor, effectiveBrightness, enabled]);
 
   // Recompute viewport-clipped MGRS lines & 4-edge marginalia labels at 60fps on move/zoom
   useEffect(() => {
@@ -385,7 +382,7 @@ export function GridMapLayer({
                 left: `${Math.round(sq.xPx)}px`,
                 top: `${Math.round(sq.yPx)}px`,
                 transform: 'translate(-50%, -50%)',
-                opacity: Math.max(0.35, brightness / 100),
+                opacity: Math.max(0.35, effectiveBrightness / 100),
                 ...badgeTextStyle,
               }}
               className={`absolute rounded-[4px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/80 px-1.5 py-0.5 font-mono tabular-nums tracking-wider ${
@@ -432,7 +429,7 @@ export function GridMapLayer({
                 key={tick.id}
                 style={{
                   ...posStyle,
-                  opacity: Math.max(0.45, brightness / 100),
+                  opacity: Math.max(0.45, effectiveBrightness / 100),
                   ...badgeTextStyle,
                 }}
                 className={`absolute rounded-[4px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/90 px-1 py-0.5 font-mono tabular-nums text-[10px] leading-none shadow-xs ${

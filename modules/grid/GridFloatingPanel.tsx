@@ -6,7 +6,8 @@ import { Compass, Grid3X3, HelpCircle, Power, Ruler } from 'lucide-react';
 import { PanelFrame } from '@/components/panels/PanelFrame';
 import {
   GRID_HIGHLIGHT_ORDER,
-  GRID_HIGHLIGHT_PALETTE,
+  resolveGridAppearance,
+  resolveGridSwatchColor,
 } from '@/lib/grid/gridColors';
 import { COORDINATE_GRID_PROVIDERS } from '@/lib/grid/gridProviders';
 import { resolveGridHint } from '@/lib/grid/tooltipPolicy';
@@ -48,18 +49,31 @@ export function GridFloatingPanel({
   const { t } = useI18n();
   const enabled = useGridStore((s) => s.enabled);
   const toggleEnabled = useGridStore((s) => s.toggleEnabled);
+  const showObserverPosition = useGridStore((s) => s.showObserverPosition);
+  const toggleShowObserverPosition = useGridStore(
+    (s) => s.toggleShowObserverPosition
+  );
   const system = useGridStore((s) => s.system);
   const setSystem = useGridStore((s) => s.setSystem);
   const highlightColor = useGridStore((s) => s.highlightColor);
   const setHighlightColor = useGridStore((s) => s.setHighlightColor);
   const brightness = useGridStore((s) => s.brightness);
   const setBrightness = useGridStore((s) => s.setBrightness);
+  const autoContrast = useGridStore((s) => s.autoContrast);
+  const toggleAutoContrast = useGridStore((s) => s.toggleAutoContrast);
   const currentAutoStepLabel = useGridStore((s) => s.currentAutoStepLabel);
   const activeGzdLabel = useGridStore((s) => s.activeGzdLabel);
   const instrumentSlots = useGridStore((s) => s.instrumentSlots);
   const toggleInstrumentSlot = useGridStore((s) => s.toggleInstrumentSlot);
   const tooltipsEnabled = useGridStore((s) => s.tooltipsEnabled);
   const setTooltipsEnabled = useGridStore((s) => s.setTooltipsEnabled);
+
+  const resolvedAppearance = resolveGridAppearance({
+    colorId: highlightColor,
+    brightness,
+    basemapMode,
+    autoContrast,
+  });
 
   useEscapeAction(
     'grid-floating-panel',
@@ -141,6 +155,46 @@ export function GridFloatingPanel({
         </div>
       </div>
 
+      {/* Observer Position Top Bar Switch */}
+      <div
+        title={hint('grid.tooltips.observerPosition')}
+        className="px-2.5 py-1.5 min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center justify-between gap-2.5"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+            {t('grid.observerPositionLabel')}
+          </div>
+          <div className="text-[10px] text-[var(--text-muted)] truncate">
+            {t('grid.observerPositionHint')}
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showObserverPosition}
+          aria-label={t('grid.observerPositionLabel')}
+          onClick={toggleShowObserverPosition}
+          className="min-w-[44px] min-h-[44px] md:min-h-[32px] flex items-center justify-end shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] rounded-[6px]"
+        >
+          <span
+            aria-hidden="true"
+            className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+              showObserverPosition
+                ? 'bg-[var(--accent-primary)]'
+                : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className={`w-4 h-4 rounded-full transition-transform ${
+                showObserverPosition
+                  ? 'translate-x-4 bg-[var(--accent-primary-fg)]'
+                  : 'translate-x-0 bg-[var(--surface-primary)]'
+              }`}
+            />
+          </span>
+        </button>
+      </div>
+
       {/* Coordinate System Selection (MGRS, UTM, WGS84) */}
       <div className="space-y-1.5">
         <div className="text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
@@ -176,36 +230,79 @@ export function GridFloatingPanel({
         </div>
       </div>
 
+      {/* Auto-Contrast Switch (removable adaptive color + brightness policy) */}
+      <div
+        title={hint('grid.tooltips.autoContrast')}
+        className="px-2.5 py-1.5 min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center justify-between gap-2.5"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+            {t('grid.autoContrastLabel')}
+          </div>
+          <div className="text-[10px] text-[var(--text-muted)] truncate">
+            {t('grid.autoContrastHint')}
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={autoContrast}
+          aria-label={t('grid.autoContrastLabel')}
+          onClick={toggleAutoContrast}
+          className="min-w-[44px] min-h-[44px] md:min-h-[32px] flex items-center justify-end shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] rounded-[6px]"
+        >
+          <span
+            aria-hidden="true"
+            className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+              autoContrast
+                ? 'bg-[var(--accent-primary)]'
+                : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className={`w-4 h-4 rounded-full transition-transform ${
+                autoContrast
+                  ? 'translate-x-4 bg-[var(--accent-primary-fg)]'
+                  : 'translate-x-0 bg-[var(--surface-primary)]'
+              }`}
+            />
+          </span>
+        </button>
+      </div>
+
       {/* Grid Contrast Highlight Color */}
       <div className="space-y-1.5">
         <div className="text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
           {t('grid.colorLabel')}
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5">
           {GRID_HIGHLIGHT_ORDER.map((colorId) => {
-            const entry = GRID_HIGHLIGHT_PALETTE[colorId];
             const isSelected = highlightColor === colorId;
-            const swatch =
-              basemapMode === 'dark' ? entry.swatchDark : entry.swatchLight;
+            const swatch = resolveGridSwatchColor(
+              colorId,
+              basemapMode,
+              autoContrast
+            );
+            const colorName = t(`grid.colors.${colorId}`);
             return (
               <button
                 key={colorId}
                 type="button"
                 onClick={() => setHighlightColor(colorId)}
                 aria-pressed={isSelected}
+                aria-label={colorName}
                 title={hint(`grid.tooltips.color_${colorId}`)}
-                className={`min-h-[44px] px-2.5 rounded-[6px] border font-mono text-xs flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`min-h-[44px] rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
                   isSelected
-                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-medium'
-                    : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                    ? 'bg-[var(--surface-elevated)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]'
+                    : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
                 }`}
               >
                 <span
                   aria-hidden="true"
                   style={{ backgroundColor: swatch }}
-                  className="w-3.5 h-3.5 rounded-[4px] border border-[var(--border-strong)] shrink-0"
+                  className="w-6 h-6 rounded-[4px] border border-[var(--border-strong)] shrink-0"
                 />
-                <span className="truncate">{t(`grid.colors.${colorId}`)}</span>
               </button>
             );
           })}
@@ -214,8 +311,13 @@ export function GridFloatingPanel({
 
       {/* Grid Brightness / Opacity */}
       <div className="space-y-1.5">
-        <div className="text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
-          {t('grid.brightnessLabel')}
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
+          <span>{t('grid.brightnessLabel')}</span>
+          {autoContrast && resolvedAppearance.effectiveBrightness !== brightness && (
+            <span className="tabular-nums text-[var(--text-secondary)]">
+              {brightness}% → {resolvedAppearance.effectiveBrightness}%
+            </span>
+          )}
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {BRIGHTNESS_LEVELS.map((level) => {

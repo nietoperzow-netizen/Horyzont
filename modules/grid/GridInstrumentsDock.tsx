@@ -1,28 +1,43 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { Compass, Ruler } from 'lucide-react';
+import {
+  getUiLayoutServerSnapshot,
+  getUiLayoutSnapshot,
+  subscribeUiLayout,
+} from '@/lib/adapters/uiLayoutStorage';
 import { useI18n } from '@/lib/i18n';
 import { useGridStore } from './gridStore';
 
 /**
  * Permanent on-map dock host reserved for navigation & aiming instruments
- * (Compass, Protractor / Scale). Renders cleanly clear of top-right zoom controls
- * only when at least one instrument slot is toggled active.
+ * (Compass, Protractor / Scale). Renders side by side in the bottom-right corner,
+ * automatically clearing the bottom-right map attribution box when visible and
+ * sitting flush at bottom-3 when map attribution is hidden in Options.
  */
 export function GridInstrumentsDock() {
   const { t } = useI18n();
   const compassActive = useGridStore((s) => s.instrumentSlots.compass);
   const protractorActive = useGridStore((s) => s.instrumentSlots.protractor);
+  const uiLayout = useSyncExternalStore(
+    subscribeUiLayout,
+    getUiLayoutSnapshot,
+    getUiLayoutServerSnapshot
+  );
 
   if (!compassActive && !protractorActive) {
     return null;
   }
 
+  const bottomOffsetClass = uiLayout.showMapAttribution
+    ? 'bottom-10'
+    : 'bottom-3';
+
   return (
     <div
       data-slot-id="grid_instruments_dock"
-      className="pointer-events-none absolute top-3 right-14 z-[18] flex items-center gap-1.5 max-w-[calc(100%-7rem)]"
+      className={`pointer-events-none absolute ${bottomOffsetClass} right-3 z-20 flex flex-wrap justify-end items-center gap-1.5 max-w-[calc(100%-24px)]`}
     >
       {compassActive && (
         <div
