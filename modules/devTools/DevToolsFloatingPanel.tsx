@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Crosshair,
+  EyeOff,
   LocateFixed,
   Navigation,
   Plus,
@@ -16,14 +18,19 @@ import {
   useEscapeAction,
 } from '@/lib/map/mapInteractions';
 import { useAppStore } from '@/lib/store/appStore';
-import { useGpsServerStore } from '@/modules/gpsServer/gpsServerStore';
 import { StatusNotice } from '@/ui/StatusNotice';
 import {
   MAX_MOCK_GPS_TRACKERS,
   useDevToolsStore,
 } from './devToolsStore';
 
-export function DevToolsFloatingPanel() {
+interface DevToolsFloatingPanelProps {
+  portalHost?: HTMLElement | null;
+}
+
+export function DevToolsFloatingPanel({
+  portalHost = null,
+}: DevToolsFloatingPanelProps) {
   const { t } = useI18n();
   const panelOpen = useDevToolsStore((s) => s.panelOpen);
   const setPanelOpen = useDevToolsStore((s) => s.setPanelOpen);
@@ -35,7 +42,12 @@ export function DevToolsFloatingPanel() {
   const addMockGpsTracker = useDevToolsStore((s) => s.addMockGpsTracker);
   const removeMockGpsTracker = useDevToolsStore((s) => s.removeMockGpsTracker);
   const setMockGpsCoords = useDevToolsStore((s) => s.setMockGpsCoords);
+  const focusMockDevice = useDevToolsStore((s) => s.focusMockDevice);
   const stepMockGpsHeading = useDevToolsStore((s) => s.stepMockGpsHeading);
+  const weatherModuleEnabled = useAppStore(
+    (s) => !s.disabledModules.includes('weather')
+  );
+  const setModuleEnabled = useAppStore((s) => s.setModuleEnabled);
 
   const activeMockDevice =
     mockGpsDevices.find((d) => d.id === activeMockId) ?? mockGpsDevices[0];
@@ -44,7 +56,7 @@ export function DevToolsFloatingPanel() {
     setPanelOpen(false);
     window.dispatchEvent(
       new CustomEvent('horizon:request-pick-mode', {
-        detail: { mode: 'idle', onlyIfMode: 'pick_dev_mock_gps' },
+        detail: { mode: 'idle', onlyIfOwner: 'devTools' },
       })
     );
   };
@@ -56,7 +68,7 @@ export function DevToolsFloatingPanel() {
     handleClose
   );
 
-  // Listen for map click coordinate picks in pick_dev_mock_gps mode
+  // Listen for map click coordinate picks routed via generic pick_plugin_coords
   useEffect(() => {
     const handlePickedCoords = (ev: Event) => {
       const detail = (
@@ -83,12 +95,6 @@ export function DevToolsFloatingPanel() {
 
   const handleToggleMockGps = (checked: boolean) => {
     setMockGpsEnabled(checked);
-    if (!checked) {
-      const gpsStore = useGpsServerStore.getState();
-      for (const dev of mockGpsDevices) {
-        gpsStore.dismissDevice(dev.id);
-      }
-    }
   };
 
   const handleAddSlot = () => {
@@ -97,14 +103,18 @@ export function DevToolsFloatingPanel() {
   };
 
   const handleRemoveSlot = (id: string) => {
-    useGpsServerStore.getState().dismissDevice(id);
     removeMockGpsTracker(id);
   };
 
   const handlePickOnMap = () => {
     window.dispatchEvent(
       new CustomEvent('horizon:request-pick-mode', {
-        detail: { mode: 'pick_dev_mock_gps' },
+        detail: {
+          mode: 'pick_plugin_coords',
+          ownerId: 'devTools',
+          hint: t('devTools.pickingMockGpsHint'),
+          eventName: 'horizon:pick-dev-mock-gps',
+        },
       })
     );
   };
@@ -115,18 +125,26 @@ export function DevToolsFloatingPanel() {
   };
 
   const handleCenterOnTracker = () => {
-    if (!mockGpsEnabled) {
-      setMockGpsEnabled(true);
-    }
     const freshDevice =
       useDevToolsStore
         .getState()
         .mockGpsDevices.find((d) => d.id === activeMockDevice.id) ??
       activeMockDevice;
-    useGpsServerStore.getState().focusDevice(freshDevice);
+    focusMockDevice(freshDevice);
   };
 
-  return (
+  const handleDisableDevTools = () => {
+    setModuleEnabled('devTools', false);
+  };
+
+  const targetHost =
+    portalHost ?? (typeof document !== 'undefined' ? document.body : null);
+
+  const panelClassName = portalHost
+    ? 'pointer-events-auto absolute top-3 left-3 w-[385px] max-w-[calc(100%-24px)] max-h-[calc(100%-24px)]'
+    : 'fixed top-14 left-3 z-[28] w-[385px] max-w-[calc(100%-24px)] max-h-[calc(100%-80px)]';
+
+  const panel = (
     <PanelFrame
       panelId="devTools"
       variant="floating"
@@ -135,7 +153,7 @@ export function DevToolsFloatingPanel() {
       headerIcon={<Wrench className="w-3.5 h-3.5" />}
       onClose={handleClose}
       closeLabel={t('app.closeLabel')}
-      className="fixed top-14 left-3 right-3 sm:left-auto sm:top-14 sm:right-14 z-30 sm:w-[340px] max-h-[60vh]"
+      className={panelClassName}
       bodyClassName="p-3 space-y-3"
     >
       <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] space-y-2.5">
@@ -266,9 +284,54 @@ export function DevToolsFloatingPanel() {
         </div>
       </div>
 
+      <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-xs font-mono font-medium text-[var(--text-primary)] truncate">
+            {t('devTools.weatherModuleLabel')}
+          </div>
+          <div className="text-[10px] text-[var(--text-muted)] leading-snug mt-0.5">
+            {t('devTools.weatherModuleHint')}
+          </div>
+        </div>
+        <label className="relative inline-flex items-center cursor-pointer min-h-[44px] sm:min-h-[36px] px-1 shrink-0">
+          <input
+            type="checkbox"
+            checked={weatherModuleEnabled}
+            onChange={(e) => setModuleEnabled('weather', e.target.checked)}
+            aria-label={t('devTools.weatherModuleLabel')}
+            className="sr-only peer"
+          />
+          <div className="w-9 h-5 bg-[var(--border-strong)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-primary)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-1/2 after:-translate-y-1/2 after:left-[6px] after:bg-[var(--surface-primary)] after:border after:border-[var(--border-subtle)] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent-primary)]" />
+        </label>
+      </div>
+
+      <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-xs font-mono font-medium text-[var(--text-primary)] truncate">
+            {t('devTools.disableModuleBtn')}
+          </div>
+          <div className="text-[10px] text-[var(--text-muted)] leading-snug mt-0.5">
+            {t('devTools.disableModuleHint')}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleDisableDevTools}
+          title={t('devTools.disableModuleBtn')}
+          aria-label={t('devTools.disableModuleBtn')}
+          className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] text-[var(--text-primary)] font-mono text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+        >
+          <EyeOff className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('devTools.disableModuleAction')}</span>
+        </button>
+      </div>
+
       <StatusNotice tone="info">
         {t('devTools.localOnlyNotice')}
       </StatusNotice>
     </PanelFrame>
   );
+
+  if (!targetHost) return null;
+  return createPortal(panel, targetHost);
 }

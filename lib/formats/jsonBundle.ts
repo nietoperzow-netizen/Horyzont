@@ -12,7 +12,6 @@ import {
 import { normalizeOperationRoster } from '@/lib/operation/roster';
 import { normalizePoiCatalogs } from '@/lib/poi/poiCatalog';
 import {
-  DEFAULT_LAYERS,
   DEFAULT_OPERATION_ID,
   DEFAULT_OPERATION_NAME,
 } from '@/lib/seed/defaultScenario';
@@ -83,19 +82,22 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
           opTeamId: resolvedDefaultOpTeam.id,
         };
 
-  const rawLayers =
-    Array.isArray(bundle.layers) && bundle.layers.length > 0
-      ? bundle.layers
-      : DEFAULT_LAYERS;
+  const rawLayers = Array.isArray(bundle.layers) ? bundle.layers : [];
 
   const validLayerIds = new Set(rawLayers.map((l) => l.id));
+  const fallbackLayerId = rawLayers[0]?.id ?? '';
   const activeLayerId =
     typeof bundle.activeLayerId === 'string' && validLayerIds.has(bundle.activeLayerId)
       ? bundle.activeLayerId
-      : rawLayers[0].id;
+      : fallbackLayerId;
 
-  const fallbackLayerId = rawLayers[0].id;
-  const objects: MapObject[] = bundle.objects.map((rawObj) => {
+  const objects: MapObject[] = (Array.isArray(bundle.objects) ? bundle.objects : [])
+    .filter((rawObj) => {
+      const objLayerId =
+        rawObj && typeof rawObj.layerId === 'string' ? rawObj.layerId : '';
+      return validLayerIds.has(objLayerId) || Boolean(fallbackLayerId);
+    })
+    .map((rawObj) => {
     const obj = rawObj as Partial<MapObject> &
       Pick<
         MapObject,
@@ -174,11 +176,8 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
       teamId?: unknown;
       category?: unknown;
     } & Pick<VectorLayer, 'id' | 'name' | 'fileName' | 'visible' | 'updatedAt'>;
-    const isSeedHqLayer =
-      partial.id === 'layer-observation' || partial.id === 'layer-terrain-marks';
-
     const immutable =
-      typeof partial.immutable === 'boolean' ? partial.immutable : isSeedHqLayer;
+      typeof partial.immutable === 'boolean' ? partial.immutable : false;
     const opTeamId =
       typeof partial.opTeamId === 'string' && partial.opTeamId.trim()
         ? partial.opTeamId.trim()
@@ -258,8 +257,14 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
     (bundle as Partial<AppStateBundle>).poiCatalogs
   );
 
+  const cleanBundle = { ...bundle } as AppStateBundle & {
+    visibilityConfig?: unknown;
+  };
+  delete cleanBundle.visibilityConfig;
+
   return {
-    ...bundle,
+    ...cleanBundle,
+    networkMode: 'online_hub',
     workspaceMode,
     modeSelected,
     identityLocked,
@@ -276,9 +281,14 @@ export function normalizeAppStateBundle(bundle: AppStateBundle): AppStateBundle 
 }
 
 export function serializeStateBundle(bundle: AppStateBundle): string {
+  const cleanBundle = { ...bundle } as AppStateBundle & {
+    visibilityConfig?: unknown;
+  };
+  delete cleanBundle.visibilityConfig;
+
   return JSON.stringify(
     {
-      ...bundle,
+      ...cleanBundle,
       schemaVersion: '1.0',
       appVersion: APP_VERSION,
       exportedAt: new Date().toISOString(),
@@ -296,8 +306,7 @@ export function parseStateBundle(rawJson: string): AppStateBundle {
     parsed.schemaVersion !== '1.0' ||
     !Array.isArray(parsed.objects) ||
     !Array.isArray(parsed.reports) ||
-    !Array.isArray(parsed.operators) ||
-    !parsed.visibilityConfig
+    !Array.isArray(parsed.operators)
   ) {
     throw new Error('Invalid JSON state bundle schema');
   }

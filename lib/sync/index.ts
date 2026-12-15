@@ -8,3 +8,5 @@ export {
   type SyncWorkspaceParams,
   type SyncWorkspaceResult,
 } from './syncService';
+export { useBrowserOnline } from './useBrowserOnline';
+

@@ -286,3 +286,44 @@ export function resolvePoiState(
     linkedLayer: layer,
   };
 }
+
+export function getVisibleScopedPois(
+  poiCatalogs: PoiCatalogsState,
+  workspaceMode: WorkspaceMode,
+  operatorOpTeamId: string
+): PoiItem[] {
+  if (workspaceMode === 'hq_create') {
+    const teamList: PoiItem[] = [];
+    for (const arr of Object.values(poiCatalogs.teams)) {
+      teamList.push(...arr);
+    }
+    return [...poiCatalogs.hq, ...teamList];
+  }
+  const myTeam = sanitizeTeamId(operatorOpTeamId);
+  return [...poiCatalogs.hq, ...(poiCatalogs.teams[myTeam] ?? [])];
+}
+
+export function buildLinkedPoiByObjectId(
+  pois: PoiItem[]
+): Map<string, PoiItem> {
+  const byObjectId = new Map<string, PoiItem>();
+  for (const item of pois) {
+    if (item.linkMode !== 'object' || !item.linkedObjectId) continue;
+    const prev = byObjectId.get(item.linkedObjectId);
+    if (!prev || (prev.priority !== 'high' && item.priority === 'high')) {
+      byObjectId.set(item.linkedObjectId, item);
+    }
+  }
+  return byObjectId;
+}
+
+export function isPointSymbolObject(
+  obj: Pick<MapObject, 'horizonFeatureType'>
+): boolean {
+  return (
+    !obj.horizonFeatureType ||
+    obj.horizonFeatureType === 'map_object' ||
+    obj.horizonFeatureType === 'point_symbol'
+  );
+}
+

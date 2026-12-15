@@ -5,9 +5,89 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.33.6';
+export const APP_VERSION = '0.38.1';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.38.1',
+    date: '2026-12-14',
+    summaryPl:
+      'Przeniesiono pływającą paletę Opcji deweloperskich (DevToolsFloatingPanel) do głównej strefy roboczej mapy (main_stage) w tym samym miejscu i formacie co palety warstw — bezpośrednio przy lewej pionowej belce narzędziowej (top-3 left-3, z-[24]).',
+    summaryEn:
+      'Moved the Developer Options floating panel (DevToolsFloatingPanel) into the main map stage slot in the exact top-left position and sizing used by layer palettes, directly alongside the left vertical activity rail (top-3 left-3, z-[24]).',
+  },
+  {
+    version: '0.38.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Wyodrębniono i odizolowano Opcje deweloperskie (devTools) jako samodzielną, odmontowywalną wtyczkę w pluginRegistry (obsługiwaną przez disabledModules), usuwając powiązania między gpsServer a devTools oraz ślady trybu dev z MapViewport i WorkspaceShell. Wydzielono współdzielony komponent TrackerTelemetryLayer oraz portal dolnego stosu kart na mapie. Wyłączenie modułu w palecie bezpiecznie ukrywa przycisk DEV, znaczniki symulatora GPS i otwarte karty, a tymczasowy skrót klawiszowy Ctrl+Shift+D pozwala ponownie włączyć i otworzyć moduł.',
+    summaryEn:
+      'Extracted and isolated Developer Options (devTools) into a standalone, unmount-safe plugin in pluginRegistry (gated by disabledModules), eliminating cross-coupling between gpsServer and devTools as well as dev-specific code in MapViewport and WorkspaceShell. Extracted a shared TrackerTelemetryLayer UI component and a bottom-left telemetry card portal stack. Disabling the module cleanly hides the DEV header trigger, mock GPS trackers, and open cards, while the temporary Ctrl+Shift+D shortcut toggles or re-enables the module.',
+  },
+  {
+    version: '0.37.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Przekształcono analizę zasięgu widzenia (Viewshed) oraz profil terenu LoS w całkowicie niezależne, odwracalne wtyczki w pluginRegistry (obsługiwane przez disabledModules) bez jakiegokolwiek zapisu w GeoJSON, stanie projektu JSON, horizon.config.json czy operation.json. Przeniesiono własne źródła i warstwy MapLibre z rdzenia MapViewport do wnętrza modułów VisibilityMapLayer i LosMapLayer z czystym sprzątaniem przy odmontowaniu oraz uwolniono rdzeń mapy od powiązań z punktem obserwatora i legendą analizy.',
+    summaryEn:
+      'Refactored Viewshed (visibility) and Line-of-Sight (los) into fully standalone, toggleable plugins registered in pluginRegistry (gated by disabledModules) with zero persistence in GeoJSON, project state JSON, horizon.config.json, or operation.json. Moved MapLibre sources and layers out of core MapViewport into VisibilityMapLayer and LosMapLayer with clean unmount teardown, and decoupled map centering/picking from observer defaults.',
+  },
+  {
+    version: '0.36.3',
+    date: '2026-12-14',
+    summaryPl:
+      'Usunięto pływającą nakładkę statusu synchronizacji nad mapą (SyncStatusBadge) oraz podpięto sygnalizację połączenia z Google Drive bezpośrednio do przycisku chmurki synchronizacji na górnym pasku (świeci na zielono przy aktywnym połączeniu z Dyskiem Google i wyświetla bieżący status w podpowiedzi).',
+    summaryEn:
+      'Removed the floating map sync status overlay (SyncStatusBadge) and moved Google Drive connection status directly onto the TopHeader sync Cloud icon button (lights up green when Google Drive is connected and shows live status in its tooltip).',
+  },
+  {
+    version: '0.36.2',
+    date: '2026-12-14',
+    summaryPl:
+      'Wyśrodkowano okno profilu i zmiany nazwy użytkownika (OperatorIdentityModal) zgodnie z pozostałymi oknami modalnymi aplikacji.',
+    summaryEn:
+      'Centered the operator profile and username modal (OperatorIdentityModal) to match all other modals in the application.',
+  },
+  {
+    version: '0.36.1',
+    date: '2026-12-14',
+    summaryPl:
+      'Zastąpiono przycisk „Eksport JSON” w prawym górnym rogu paska TopHeader kompaktowym przyciskiem z ikoną dyskietki oraz podpowiedzią „Zapisz stan projektu” (PL/EN).',
+    summaryEn:
+      'Replaced the "Export JSON" button in the top-right TopHeader bar with a compact floppy-disk Save icon button and "Save project state" tooltip (PL/EN).',
+  },
+  {
+    version: '0.36.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Całkowicie wyzerowano dane startowe aplikacji (brak domyślnych warstw, obiektów na mapie, meldunków, przykładowych operatorów oraz startowych wiadomości czatu; neutralna nazwa operacji startowej i brak automatycznie zaznaczonego punktu). Przeniesiono klucz pamięci przeglądarki na v2 z automatycznym czyszczeniem starszych migawek v1, dzięki czemu dawne warstwy i znaczniki demo nie powrócą po przeładowaniu. Zabezpieczono normalizację paczek JSON (jsonBundle.ts), usuwanie wszystkich warstw oraz pusty stan Menedżera Warstw (PL/EN) przy zerowej liczbie warstw.',
+    summaryEn:
+      'Completely cleared all initial seed data (zero default layers, map objects, reports, sample operators, or sample chat messages; neutral default operation name and no preselected object). Bumped browser storage snapshots to v2 with automatic cleanup of legacy v1 cache keys so old demo layers and markers cannot reappear on reload. Hardened JSON bundle normalization (jsonBundle.ts), deletion down to zero layers, and empty-state copy in LayerManagerModule (PL/EN) for zero-layer workspaces.',
+  },
+  {
+    version: '0.35.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Przebudowano górny pasek narzędzi (TopHeader): usunięto mylący przycisk symulacji połączenia z Hubem („Połączony z Hubem”) oraz zastąpiono go rzeczywistą detekcją stanu sieci przeglądarki (useBrowserOnline), wydzielono okno profilu operatora (OperatorIdentityModal) z kodu nagłówka do samodzielnego komponentu na wzór OperationModeModal i SyncConfigModal oraz zamieniono przyciski wyboru operacji/HQ, magazynu Sync i profilu użytkownika na spójne, kompaktowe przyciski ikonowe z opisowymi podpowiedziami i celami dotykowymi >=44 px na urządzeniach mobilnych.',
+    summaryEn:
+      'Rebuilt the TopHeader bar: completely removed the misleading simulated Hub connection toggle ("Hub Connected") in favor of live browser connectivity detection (useBrowserOnline), extracted the operator profile dialog into a standalone OperatorIdentityModal component matching OperationModeModal and SyncConfigModal, and converted the HQ/operation mode, Storage/Sync, and user profile actions into clean compact icon buttons with descriptive tooltips and >=44px mobile touch targets.',
+  },
+  {
+    version: '0.34.1',
+    date: '2026-12-14',
+    summaryPl:
+      'Naprawiono brak reakcji przycisku warstw pogody (dodano jawne pointer-events-auto na portalu przycisków w prawym górnym rogu i podniesiono HUD MapViewport ponad warstwę rysowania z-[12]) oraz uwolniono paletę pogody i uchwyty obszarów z pułapki z-[5] przy zachowaniu renderowania rastra pogody pod symbolami. Przepięto WeatherModule do rejestru pluginRegistry jako w pełni niezależny moduł mapowy z czystym odmontowaniem zapytań, pętli animacji, menu PPM i blokady mapy oraz przełącznikiem włącz/wyłącz w Opcjach deweloperskich.',
+    summaryEn:
+      'Fixed unresponsive weather layer trigger buttons (added explicit pointer-events-auto to the top-right portal controls and raised MapViewport HUD controls above the z-[12] drawing layer) and freed the floating weather palette and edit handles from the z-[5] stacking trap while keeping weather rasters beneath symbols. Registered WeatherModule into pluginRegistry as a fully independent map plugin with clean unmount cleanup and a runtime ON/OFF toggle in Developer Options.',
+  },
+  {
+    version: '0.34.0',
+    date: '2026-12-14',
+    summaryPl:
+      'Wdrożono hybrydowy znacznik „Pineska-Pieczęć” (Wariant B) dla symboli kartograficznych przekształconych w punkty POI: okrągły medalion z krótkim dolnym grotem kotwiczącym na współrzędnych symbolu, przerywanym pierścieniem zewnętrznym, osadzonym oryginalnym glifem symbolu w jego kolorze warstwy, obsługą wysokiego priorytetu i gwiazdki ulubionych oraz bezpośrednim otwieraniem karty POI po kliknięciu na mapie.',
+    summaryEn:
+      'Implemented the Variant B "Pinned Crest" hybrid map marker for cartographic symbols promoted to POIs: a circular medallion with a sharp bottom coordinate pointer tip, dashed outer halo arc, embedded original SymbolGlyph in its layer color, high-priority & favorite indicators, and direct POI inspector opening on map click.',
+  },
   {
     version: '0.33.6',
     date: '2026-12-09',

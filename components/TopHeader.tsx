@@ -1,145 +1,96 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import {
-  Check,
-  Cloud,
-  Compass,
-  Download,
-  Lock,
-  Pencil,
-  ShieldCheck,
-  User,
-  Wifi,
-  WifiOff,
-  Wrench,
-} from 'lucide-react';
+import React from 'react';
+import { Cloud, Compass, RefreshCw, Save, User, Wrench } from 'lucide-react';
 import { getBrandFullName, getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
-import { normalizeUserId } from '@/lib/identity/operatorIdentity';
-import {
-  buildDynamicLayerLocation,
-  resolveEditableOpTeams,
-  resolveOperatorOpTeam,
-} from '@/lib/operation/operationManifest';
 import { useTheme, type ThemeMode } from '@/lib/theme';
+import type { Locale, SyncConfigState, WorkspaceMode } from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
-import type {
-  Locale,
-  OperationManifest,
-  OperatorIdentity,
-  WorkspaceMode,
-} from '@/lib/types/domain';
-import { ModalDialog } from '@/ui/ModalDialog';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { StatusNotice } from '@/ui/StatusNotice';
 
 interface TopHeaderProps {
-  networkMode: 'online_hub' | 'offgrid';
-  onToggleNetworkMode: () => void;
-  pendingQueueCount: number;
   workspaceMode: WorkspaceMode;
   operationName: string;
-  identityLocked: boolean;
-  operatorIdentity: OperatorIdentity;
-  operationManifest: OperationManifest;
-  onUpdateOperatorIdentity: (patch: {
-    uid: string;
-    displayName: string;
-    opTeamId: string;
-  }) => void;
+  operatorDisplayName: string;
+  opTeamId: string;
+  syncConfig: SyncConfigState;
+  isOffline?: boolean;
+  modeModalOpen?: boolean;
+  syncModalOpen?: boolean;
+  identityModalOpen?: boolean;
+  devToolsOpen?: boolean;
   onExportJson: () => void;
   onOpenChangelog: () => void;
-  onOpenSyncModal: () => void;
   onOpenModeModal: () => void;
-  devToolsOpen?: boolean;
+  onOpenSyncModal: () => void;
+  onOpenIdentityModal: () => void;
   onToggleDevTools?: () => void;
 }
 
 export function TopHeader({
-  networkMode,
-  onToggleNetworkMode,
-  pendingQueueCount,
   workspaceMode,
   operationName,
-  identityLocked,
-  operatorIdentity,
-  operationManifest,
-  onUpdateOperatorIdentity,
+  operatorDisplayName,
+  opTeamId,
+  syncConfig,
+  isOffline = false,
+  modeModalOpen = false,
+  syncModalOpen = false,
+  identityModalOpen = false,
+  devToolsOpen = false,
   onExportJson,
   onOpenChangelog,
-  onOpenSyncModal,
   onOpenModeModal,
-  devToolsOpen = false,
+  onOpenSyncModal,
+  onOpenIdentityModal,
   onToggleDevTools,
 }: TopHeaderProps) {
   const { locale, setLocale, t } = useI18n();
   const { theme, setTheme } = useTheme();
-  const isOnline = networkMode === 'online_hub';
 
-  const editableOpTeams = useMemo(
-    () => resolveEditableOpTeams(operationManifest, workspaceMode),
-    [operationManifest, workspaceMode]
-  );
-  const currentOpTeam = useMemo(
-    () => resolveOperatorOpTeam(operationManifest, operatorIdentity.opTeamId, workspaceMode),
-    [operationManifest, operatorIdentity.opTeamId, workspaceMode]
-  );
+  const hasCustomName = operatorDisplayName.trim().length > 0;
+  const modeLabel =
+    workspaceMode === 'field_join'
+      ? t('header.modeFieldBadge')
+      : t('header.modeHqBadge');
+  const modeTitle = `${t('header.switchModeTitle')} (${modeLabel} · ${operationName})`;
+  const identitySummary = hasCustomName
+    ? `${operatorDisplayName} · ${opTeamId}`
+    : `${t('header.setUsernameShort')} · ${opTeamId}`;
+  const identityTitle = `${t('header.identityTitle')} (${identitySummary})`;
 
-  const [identityOpen, setIdentityOpen] = useState(false);
-  const [draftUid, setDraftUid] = useState(operatorIdentity.uid);
-  const [draftDisplayName, setDraftDisplayName] = useState(
-    operatorIdentity.displayName
-  );
-  const [draftOpTeamId, setDraftOpTeamId] = useState(currentOpTeam.id);
+  const isSyncing = syncConfig.status === 'syncing';
+  const isDriveConnected =
+    !isOffline &&
+    syncConfig.backend === 'google_drive' &&
+    syncConfig.googleDriveConnected;
+  const syncStatusSummary = isSyncing
+    ? t('sync.statusSyncing')
+    : isOffline
+      ? t('sync.offlineBadge')
+      : syncConfig.backend === 'google_drive'
+        ? syncConfig.googleDriveConnected
+          ? t('sync.badgeDriveConnected')
+          : t('sync.badgeDriveDisconnected')
+        : syncConfig.backend === 'nas_ip'
+          ? t('sync.badgeNas')
+          : t('sync.badgeOffline');
+  const syncTitle = `${t('sync.title')} · ${syncStatusSummary}`;
 
-  const hasCustomName = operatorIdentity.displayName.trim().length > 0;
+  const iconBtnBase =
+    'min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]';
 
-  const handleToggleIdentity = () => {
-    setDraftUid(operatorIdentity.uid);
-    setDraftDisplayName(operatorIdentity.displayName);
-    setDraftOpTeamId(currentOpTeam.id);
-    setIdentityOpen((prev) => !prev);
-  };
-
-  const previewPath = useMemo(() => {
-    const cleanUid = normalizeUserId(draftUid, operatorIdentity.uid);
-    const sampleLayerCat = operationManifest.layerCats[0] || 'obserwacja';
-    return buildDynamicLayerLocation({
-      manifest: operationManifest,
-      identity: {
-        ...operatorIdentity,
-        uid: cleanUid,
-        displayName: draftDisplayName.trim(),
-        opTeamId: draftOpTeamId,
-      },
-      layerCatInput: sampleLayerCat,
-      existingRelativePaths: new Set(),
-      workspaceMode,
-    }).relativePath;
-  }, [
-    draftDisplayName,
-    draftOpTeamId,
-    draftUid,
-    operationManifest,
-    operatorIdentity,
-    workspaceMode,
-  ]);
-
-  const handleSubmitIdentity = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanUid = normalizeUserId(draftUid, operatorIdentity.uid);
-    onUpdateOperatorIdentity({
-      uid: cleanUid,
-      displayName: draftDisplayName.trim(),
-      opTeamId: draftOpTeamId,
-    });
-    setIdentityOpen(false);
-  };
+  const getIconBtnTone = (active: boolean, muted = false) =>
+    active
+      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+      : `bg-[var(--surface-primary)] border-[var(--border-subtle)] ${
+          muted ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+        } hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-hover)]`;
 
   return (
     <header className="relative z-30 h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-8 overflow-x-auto">
-      {/* Zone 1: Brand Wordmark (no icon) + Version trigger */}
+      {/* Zone 1: Brand Wordmark + Version + DevTools trigger */}
       <div className="flex items-center gap-2.5 shrink-0">
         <span
           className="font-[family-name:var(--font-display)] text-[18px] font-medium tracking-[-0.02em] text-[var(--text-primary)] whitespace-nowrap"
@@ -176,87 +127,52 @@ export function TopHeader({
         )}
       </div>
 
-      {/* Zone 2 & 3: Operational Status, User Profile, Theme & Language Controls, Primary Export */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        {/* Workspace Mode & Operation Switcher */}
+      {/* Zone 2 & 3: Compact Icon Actions, Theme/Language Switchers, Primary Export */}
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Operation Mode / HQ Switcher */}
         <button
           type="button"
           onClick={onOpenModeModal}
-          title={t('header.switchModeTitle')}
-          className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          aria-pressed={modeModalOpen}
+          aria-label={modeTitle}
+          title={modeTitle}
+          className={`${iconBtnBase} ${getIconBtnTone(modeModalOpen)}`}
         >
-          <Compass className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-          <span>
-            {workspaceMode === 'field_join'
-              ? t('header.modeFieldBadge')
-              : t('header.modeHqBadge')}
-          </span>
-          <span className="hidden lg:inline text-[var(--text-subtle)]" aria-hidden="true">
-            ·
-          </span>
-          <span className="hidden lg:inline max-w-[130px] truncate text-[var(--text-muted)]">
-            {operationName}
-          </span>
+          <Compass className="w-4 h-4 shrink-0" />
         </button>
 
-        {/* Google Drive & Storage Sync Trigger */}
+        {/* Storage & Sync Config */}
         <button
           type="button"
           onClick={onOpenSyncModal}
-          title={t('sync.title')}
-          className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-primary)] hover:border-[var(--border-hover)] font-mono text-[11px] text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Cloud className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-          <span className="hidden md:inline">{t('sync.headerSyncBtn')}</span>
-        </button>
-
-        {/* Network / Offgrid Simulation Switch */}
-        <button
-          type="button"
-          onClick={onToggleNetworkMode}
-          title={isOnline ? t('header.toggleToOffgrid') : t('header.toggleToOnline')}
-          className={`min-h-[44px] md:min-h-[32px] flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-[6px] border font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            isOnline
-              ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--status-clear)] hover:border-[var(--border-hover)]'
-              : 'bg-[var(--surface-primary)] border-[var(--status-warning)]/50 text-[var(--status-warning)] hover:border-[var(--status-warning)]'
+          aria-pressed={syncModalOpen}
+          aria-label={syncTitle}
+          title={syncTitle}
+          className={`${iconBtnBase} ${
+            syncModalOpen
+              ? getIconBtnTone(true)
+              : isDriveConnected
+                ? 'bg-[var(--surface-primary)] border-[var(--status-clear)]/50 text-[var(--status-clear)] hover:border-[var(--status-clear)] hover:bg-[var(--surface-hover)]'
+                : getIconBtnTone(false)
           }`}
         >
-          {isOnline ? (
-            <Wifi className="w-3.5 h-3.5 shrink-0" />
+          {isSyncing ? (
+            <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
           ) : (
-            <WifiOff className="w-3.5 h-3.5 shrink-0" />
-          )}
-          <span className="hidden md:inline">
-            {isOnline ? t('header.onlineHub') : t('header.offgridMode')}
-          </span>
-          {pendingQueueCount > 0 && (
-            <span className="tabular-nums text-[var(--status-warning)]">
-              · {pendingQueueCount} {t('header.queueCount')}
-            </span>
+            <Cloud className="w-4 h-4 shrink-0" />
           )}
         </button>
 
-        {/* User Profile / User ID + Team Trigger */}
+        {/* Operator Identity / Set Username */}
         <button
           type="button"
-          onClick={handleToggleIdentity}
-          aria-expanded={identityOpen}
-          title={t('header.identityTitle')}
-          className={`min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-mono transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            identityOpen
-              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-              : hasCustomName
-                ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-                : 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-          }`}
+          onClick={onOpenIdentityModal}
+          aria-pressed={identityModalOpen}
+          aria-label={identityTitle}
+          title={identityTitle}
+          className={`${iconBtnBase} ${getIconBtnTone(identityModalOpen, !hasCustomName)}`}
         >
-          <User className="w-3.5 h-3.5 shrink-0" />
-          <span className="max-w-[140px] sm:max-w-[210px] truncate">
-            {hasCustomName
-              ? `${operatorIdentity.displayName} · ${currentOpTeam.id}`
-              : `${t('header.setUsernameShort')} · ${currentOpTeam.id}`}
-          </span>
-          <Pencil className="w-3 h-3 opacity-60 shrink-0" />
+          <User className="w-4 h-4 shrink-0" />
         </button>
 
         {/* Segmented Light | Dark Theme Switcher */}
@@ -285,126 +201,17 @@ export function TopHeader({
           ]}
         />
 
-        {/* Primary Action */}
+        {/* Save Project State */}
         <button
           type="button"
           onClick={onExportJson}
-          className="min-h-[44px] md:min-h-[32px] flex items-center gap-1.5 px-3 py-1 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-xs font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          aria-label={t('header.saveProjectState')}
+          title={t('header.saveProjectState')}
+          className={`${iconBtnBase} bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)]`}
         >
-          <Download className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">{t('header.exportQuick')}</span>
+          <Save className="w-4 h-4 shrink-0" />
         </button>
       </div>
-
-      {/* User Profile ModalDialog */}
-      <ModalDialog
-        open={identityOpen}
-        onClose={() => setIdentityOpen(false)}
-        placement="top-right"
-        maxWidthClass="max-w-[370px]"
-        icon={<User className="w-4 h-4" />}
-        title={t('header.identityTitle')}
-        closeLabel={t('app.closeLabel')}
-        bodyClassName="p-4 space-y-3 overflow-y-auto flex-1 min-h-0"
-      >
-        <form onSubmit={handleSubmitIdentity} className="space-y-2.5">
-          {identityLocked ? (
-            <StatusNotice tone="warning" icon={<Lock className="w-3.5 h-3.5" />}>
-              {t('header.identityLockedNotice')}
-            </StatusNotice>
-          ) : (
-            <div className="text-[11px] text-[var(--text-muted)] leading-snug">
-              {t('header.identitySingleUseHint')}
-            </div>
-          )}
-
-          <label className="block space-y-1">
-            <span className="text-[11px] font-mono text-[var(--text-muted)]">
-              {t('header.identityUserId')}
-            </span>
-            <input
-              type="text"
-              required
-              disabled={identityLocked}
-              value={draftUid}
-              onChange={(e) => setDraftUid(e.target.value)}
-              placeholder={t('header.identityUserIdPlaceholder')}
-              className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
-            />
-            <span className="block text-[10px] text-[var(--text-subtle)] leading-snug">
-              {t('header.identityUserIdHint')}
-            </span>
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[11px] font-mono text-[var(--text-muted)]">
-              {t('header.identityDisplayName')}
-            </span>
-            <input
-              type="text"
-              autoFocus={!identityLocked}
-              disabled={identityLocked}
-              value={draftDisplayName}
-              onChange={(e) => setDraftDisplayName(e.target.value)}
-              placeholder={t('header.identityPlaceholder')}
-              className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[11px] font-mono text-[var(--text-muted)]">
-              {t('header.identityTeamLabel')}
-            </span>
-            <select
-              value={draftOpTeamId}
-              onChange={(e) => setDraftOpTeamId(e.target.value)}
-              className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-            >
-              {editableOpTeams.map((opTeam) => (
-                <option key={opTeam.id} value={opTeam.id}>
-                  {opTeam.name} ({opTeam.folder}/)
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="p-2 rounded-[6px] bg-[var(--canvas-bg)] border border-[var(--border-subtle)] space-y-0.5">
-            <div className="text-[10px] font-mono text-[var(--text-muted)]">
-              {t('header.identityFilePreviewLabel')}
-            </div>
-            <div className="text-[11px] font-mono text-[var(--text-primary)] break-all">
-              {previewPath}
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={!draftUid.trim()}
-            className="w-full min-h-[44px] md:min-h-[34px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-fg)] text-xs font-normal cursor-pointer"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>{t('header.identitySave')}</span>
-          </button>
-        </form>
-
-        <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] font-mono">
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[var(--text-muted)] shrink-0">
-              {t('header.identityModeLabel')}
-            </span>
-            <span className="text-[var(--status-clear)] text-right flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 shrink-0" />
-              <span>
-                {t(`header.identityModes.${operatorIdentity.identityMode}`)}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <p className="text-[11px] text-[var(--text-subtle)] leading-relaxed">
-          {t('header.identityFutureHint')}
-        </p>
-      </ModalDialog>
     </header>
   );
 }

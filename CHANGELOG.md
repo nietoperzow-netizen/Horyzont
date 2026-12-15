@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.37.0] - 2026-12-14
+- Removed all `visibilityConfig` / `visibilityDefaults` persistence from project JSON bundles (`lib/types/domain.ts`, `lib/seed/defaultScenario.ts`, `lib/formats/jsonBundle.ts`, `lib/workspace/virtualWorkspace.ts`, `components/WorkspaceShell.tsx`) so Viewshed and LoS remain purely ephemeral runtime map overlays with zero `.geojson` or `.json` footprint.
+- Moved MapLibre sources and layers (`viewshed-visible`, `viewshed-outline`, `observer-point`, `los-line`, `target-point`) out of core `components/MapViewport.tsx` into `VisibilityMapLayer.tsx` and `LosMapLayer.tsx` with basemap theme painting and clean teardown on unmount (`clearViewshed` / `clearLos`, layer/source removal, pickMode reset).
+- Registered `visibilityPlugin` (`modules/visibility/index.ts`) and `losPlugin` (`modules/los/index.ts`, with `BottomTrayComponent` in `lib/plugins/pluginRegistry.ts`), removed direct visibility/LoS overlay & tray imports and `onPickObserver`/`onPickTarget` props from `WorkspaceShell.tsx` and `MapViewport.tsx`, and gated UI entry points in `ObservationToolsPanel.tsx` and `ActivityRail.tsx` via `disabledModules`.
+
+## [0.36.3] - 2026-12-14
+- Removed the floating `SyncStatusBadge` map overlay (`components/SyncStatusBadge.tsx`, `MapViewport.tsx`, `WorkspaceShell.tsx`) and unused `sync.badgeTitle` i18n key (`pl.json`, `en.json`).
+- Wired live `syncConfig` and browser connectivity (`isOffline`) directly into `TopHeader.tsx`: the Cloud sync icon now lights up in semantic Terminal Green (`--status-clear`) when Google Drive is connected, spins while syncing, and reports live sync status in its tooltip.
+
+## [0.36.2] - 2026-12-14
+- Centered `OperatorIdentityModal.tsx` by removing the legacy `placement="top-right"` override so it matches all other application dialogs.
+
+## [0.36.1] - 2026-12-14
+- Replaced the `Export JSON` button in `TopHeader.tsx` with a compact floppy-disk icon button (`Save`) displaying the localized `"Save project state"` / `"Zapisz stan projektu"` tooltip (`pl.json`, `en.json`) with `>=44px` mobile touch target.
+
+## [0.36.0] - 2026-12-14
+- Completely cleared all initial demo/seed data from `lib/seed/defaultScenario.ts`, `lib/operation/operationManifest.ts`, `lib/adapters/googleDriveSyncAdapter.ts`, `lib/store/appStore.ts`, `modules/visibility/useVisibilityStore.ts`, and `modules/chat/chatStore.ts` so the application starts with zero layers (`layers: []`), zero map objects/markers (`objects: []`), zero reports, zero demo operators, and no preselected object.
+- Bumped browser state storage keys to `active_bundle_v2` / `state_fallback_v2` in `lib/adapters/browserStorageAdapter.ts` and automatically purged legacy `v1` snapshots on load/clear so cached demo layers never leak back across reloads.
+- Hardened empty-layer handling across `lib/formats/jsonBundle.ts` (safe zero-layer normalization and orphan object filtering without legacy seed layer IDs), `components/WorkspaceShell.tsx` (allowing layer deletion down to 0 and clearing selection in `handleResetDemo`), and `modules/layers/LayerManagerModule.tsx` (`layers.noLayersEmpty` in `pl.json`/`en.json`).
+
+## [0.35.0] - 2026-12-14
+- Completely removed the misleading simulated Hub connection toggle (`Połączony z Hubem` / `Tryb Offgrid`) from `TopHeader.tsx` and `WorkspaceShell.tsx`, replacing simulated network state checks in `WorkspaceShell.tsx`, `SyncStatusBadge.tsx`, and `syncService.ts` with reactive browser connectivity detection (`lib/sync/useBrowserOnline.ts`) and normalizing legacy `networkMode` in `jsonBundle.ts`.
+- Extracted the user profile / callsign dialog out of `TopHeader.tsx` into a dedicated `components/OperatorIdentityModal.tsx` component (consistent with `OperationModeModal.tsx` and `SyncConfigModal.tsx`), decoupling `TopHeader.tsx` from manifest/identity domain logic.
+- Replaced the HQ / Operation mode, Storage / Sync, and Set Username top-bar controls in `TopHeader.tsx` with compact monochrome icon buttons (`Compass`, `Cloud`, `User`) with accessible tooltips, `aria-pressed` active states, and `>=44px` mobile touch targets; removed obsolete header i18n keys (`pl.json`, `en.json`).
+
+## [0.34.1] - 2026-12-14
+- Fixed unclickable weather trigger buttons in `WeatherModule.tsx` (`pointer-events-auto` on `triggerButtons` portal inside `MapViewport`'s `pointer-events-none` top-right column) and raised `MapViewport.tsx` HUD overlays from `z-10` to `z-20` above `MapDrawingModule` (`z-[12]`).
+- Moved `z-[5]` exclusively onto the weather `<canvas>` so weather rasters stay beneath drawings while the weather palette, drawing canvas, and resize/move handles render above `MapDrawingModule`.
+- Registered `weatherPlugin` into `pluginRegistry` (`modules/weather/index.ts`), removed the direct `WeatherModule` import from `WorkspaceShell.tsx`, added `disabledModules` runtime gating in `useAppStore` (`lib/store/appStore.ts`), added clean unmount abort/`dragPan` restoration in `WeatherModule.tsx`, and added a runtime module toggle in `DevToolsFloatingPanel.tsx` (`pl.json`, `en.json`).
+
+## [0.34.0] - 2026-12-14
+- Added Variant B ("Pinned Crest" / *Pineska-Pieczęć*) hybrid map marker (`ui/PoiSymbolCrest.tsx`) for `point_symbol` objects linked to a POI: circular medallion with bottom pointer tip anchored at `[lon, lat]`, dashed outer halo arc, embedded `SymbolGlyph` retaining layer color, high-priority/favorite states, and live draft preview (`MapDrawingModule.tsx`, `lib/poi/poiCatalog.ts`).
+- Suppressed redundant dashed `POI` highlight rings for POI-linked `point_symbol` markers in `PoiMapOverlay.tsx` and wired non-editing map clicks on Pinned Crest POIs directly to the POI inspector card.
+
 ## [0.33.6] - 2026-12-09
 - Removed scope badges (`HQ` / team tag) beside standalone POI icons on the map and removed scope labels from the map POI inspector subtitle (`PoiMapOverlay.tsx`) so HQ-assigned points are not distinguished on the map.
 - Tightened `canEditPoiScope` (`lib/poi/poiCatalog.ts`), draft scope defaults (`usePoiStore.ts`), and `PoiFloatingPanel.tsx` (+ `pl.json`/`en.json`) so HQ-assigned POIs are locked (read-only with lock indicator) in the POI panel for anyone outside the HQ group (`opTeamId === 'hq'` in `hq_create` mode).

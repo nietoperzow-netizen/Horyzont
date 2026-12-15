@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { GpsDevicePosition } from '@/modules/gpsServer/gpsServerStore';
+import { nextGpsTrackerSelection } from '@/lib/map/mapInteractions';
+import type { GpsDevicePosition } from '@/lib/types/domain';
 
 export const DEV_MOCK_GPS_ID = 'dev_mock_gps_tracker_1';
 export const MAX_MOCK_GPS_TRACKERS = 4;
@@ -86,6 +87,13 @@ function createMockDeviceFromPreset(
   };
 }
 
+export interface DevToolsFocusRequest {
+  id: string;
+  lat: number;
+  lon: number;
+  ts: number;
+}
+
 export interface DevToolsState {
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
@@ -95,6 +103,12 @@ export interface DevToolsState {
   mockGpsDevices: GpsDevicePosition[];
   activeMockId: string;
   setActiveMockId: (id: string) => void;
+  selectedMockIds: string[];
+  selectMockDevice: (id: string, multi?: boolean) => void;
+  dismissMockDevice: (id: string) => void;
+  clearSelectedMockDevices: () => void;
+  focusRequest: DevToolsFocusRequest | null;
+  focusMockDevice: (device: GpsDevicePosition) => void;
   addMockGpsTracker: (center?: { lat: number; lon: number }) => GpsDevicePosition | null;
   removeMockGpsTracker: (id: string) => void;
   setMockGpsCoords: (
@@ -104,6 +118,7 @@ export interface DevToolsState {
     targetId?: string
   ) => void;
   stepMockGpsHeading: (targetId?: string) => void;
+  resetEphemeral: () => void;
 }
 
 const initialMock = createMockDeviceFromPreset(MOCK_GPS_PRESETS[0]);
@@ -118,6 +133,7 @@ export const useDevToolsStore = create<DevToolsState>((set, get) => ({
       const now = new Date().toISOString();
       return {
         mockGpsEnabled,
+        selectedMockIds: mockGpsEnabled ? state.selectedMockIds : [],
         mockGpsDevices: mockGpsEnabled
           ? state.mockGpsDevices.map((d) => ({
               ...d,
@@ -130,6 +146,31 @@ export const useDevToolsStore = create<DevToolsState>((set, get) => ({
   mockGpsDevices: [initialMock],
   activeMockId: initialMock.id,
   setActiveMockId: (activeMockId) => set({ activeMockId }),
+  selectedMockIds: [],
+  selectMockDevice: (id, multi = false) =>
+    set((state) => ({
+      selectedMockIds: nextGpsTrackerSelection(state.selectedMockIds, id, multi),
+    })),
+  dismissMockDevice: (id) =>
+    set((state) => ({
+      selectedMockIds: state.selectedMockIds.filter((item) => item !== id),
+    })),
+  clearSelectedMockDevices: () => set({ selectedMockIds: [] }),
+  focusRequest: null,
+  focusMockDevice: (device) =>
+    set((state) => {
+      const alreadySelected = state.selectedMockIds.includes(device.id);
+      return {
+        mockGpsEnabled: true,
+        selectedMockIds: alreadySelected ? state.selectedMockIds : [device.id],
+        focusRequest: {
+          id: device.id,
+          lat: device.lat,
+          lon: device.lon,
+          ts: Date.now(),
+        },
+      };
+    }),
 
   addMockGpsTracker: (center) => {
     const state = get();
@@ -163,6 +204,7 @@ export const useDevToolsStore = create<DevToolsState>((set, get) => ({
       return {
         mockGpsDevices: next,
         activeMockId: nextActive,
+        selectedMockIds: state.selectedMockIds.filter((item) => item !== id),
       };
     }),
 
@@ -206,5 +248,13 @@ export const useDevToolsStore = create<DevToolsState>((set, get) => ({
           };
         }),
       };
+    }),
+
+  resetEphemeral: () =>
+    set({
+      panelOpen: false,
+      mockGpsEnabled: false,
+      selectedMockIds: [],
+      focusRequest: null,
     }),
 }));

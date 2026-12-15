@@ -48,7 +48,7 @@ import {
   sanitizeTeamId,
 } from '@/lib/poi/poiCatalog';
 import { clearAllPersonalFavorites } from '@/lib/poi/personalFavoritesStorage';
-import { syncService, type PulledOperationPayload } from '@/lib/sync';
+import { syncService, useBrowserOnline, type PulledOperationPayload } from '@/lib/sync';
 import {
   createCleanHqOperationBundle,
   createDefaultStateBundle,
@@ -74,12 +74,12 @@ import { ObservationToolsPanel } from './panels/ObservationToolsPanel';
 import { WorkspaceTreePanel } from './WorkspaceTreePanel';
 import { OperationManifestModal } from './OperationManifestModal';
 import { OperationModeModal } from './OperationModeModal';
+import { OperatorIdentityModal } from './OperatorIdentityModal';
 import { ChangelogModal } from './ChangelogModal';
 import { SyncConfigModal } from './SyncConfigModal';
-import { SyncStatusBadge } from './SyncStatusBadge';
-import { WeatherModule } from '@/modules/weather';
-import { VisibilityMapLayer } from '@/modules/visibility';
-import { LosMapLayer, LosProfileTray } from '@/modules/los';
+import '@/modules/weather';
+import '@/modules/visibility';
+import '@/modules/los';
 import {
   MapDrawingModule,
   SymbolLibraryPanel,
@@ -93,7 +93,7 @@ import '@/modules/chat';
 import '@/modules/gpsServer';
 import '@/modules/poi';
 import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
-import { DevToolsFloatingPanel, useDevToolsStore } from '@/modules/devTools';
+import '@/modules/devTools';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
   useAppStore,
@@ -179,8 +179,10 @@ export function WorkspaceShell() {
     draftHistoryFuture,
   ]);
 
+  const browserOnline = useBrowserOnline();
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [modeModalOpen, setModeModalOpen] = useState(false);
+  const [identityModalOpen, setIdentityModalOpen] = useState(false);
   const [syncConfig, setSyncConfig] = useState<SyncConfigState>({
     backend: 'google_drive',
     googleDriveConnected: false,
@@ -193,6 +195,7 @@ export function WorkspaceShell() {
 
   const selectedObjectId = useAppStore((s) => s.selectedObjectId);
   const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
+  const disabledModules = useAppStore((s) => s.disabledModules);
   const hiddenFeatureIdsArr = useAppStore((s) => s.hiddenFeatureIds);
   const hiddenFeatureIds = useMemo(
     () => new Set(hiddenFeatureIdsArr),
@@ -202,14 +205,44 @@ export function WorkspaceShell() {
   const activeDrawingTool = useDrawingStore((s) => s.activeTool);
   const drawingBarOpen = useDrawingStore((s) => s.drawingBarOpen);
   const toggleDrawingBar = useDrawingStore((s) => s.toggleDrawingBar);
-  const devToolsOpen = useDevToolsStore((s) => s.panelOpen);
-  const toggleDevTools = useDevToolsStore((s) => s.togglePanelOpen);
+  const [devToolsOpen, setDevToolsOpen] = useState(false);
+  const pendingDevToolsOpenRef = useRef(false);
 
+  useEffect(() => {
+    const handlePanelState = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ open?: boolean }>).detail;
+      setDevToolsOpen(Boolean(detail?.open));
+    };
+    const handleReady = () => {
+      if (pendingDevToolsOpenRef.current) {
+        pendingDevToolsOpenRef.current = false;
+        window.dispatchEvent(new CustomEvent('horizon:devtools-open'));
+      }
+    };
+    window.addEventListener('horizon:devtools-panel-state', handlePanelState);
+    window.addEventListener('horizon:devtools-ready', handleReady);
+    return () => {
+      window.removeEventListener('horizon:devtools-panel-state', handlePanelState);
+      window.removeEventListener('horizon:devtools-ready', handleReady);
+    };
+  }, []);
+
+  const handleToggleDevTools = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('horizon:devtools-toggle'));
+  }, []);
+
+  // Temporary Ctrl+Shift+D shortcut to toggle or re-enable Developer Options
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'd') {
         ev.preventDefault();
-        useDevToolsStore.getState().togglePanelOpen();
+        const store = useAppStore.getState();
+        if (store.disabledModules.includes('devTools')) {
+          pendingDevToolsOpenRef.current = true;
+          store.setModuleEnabled('devTools', true);
+        } else {
+          window.dispatchEvent(new CustomEvent('horizon:devtools-toggle'));
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -230,6 +263,17 @@ export function WorkspaceShell() {
     basemapOverride,
   } = uiLayout;
   const [pickMode, setPickMode] = useState<MapPickMode>('idle');
+  const pickModeRef = useRef<MapPickMode>('idle');
+  const [pluginPickMeta, setPluginPickMeta] = useState<{
+    ownerId: string;
+    hint: string;
+    eventName: string;
+  } | null>(null);
+  const pluginPickMetaRef = useRef<{
+    ownerId: string;
+    hint: string;
+    eventName: string;
+  } | null>(null);
 
   const basemapMode: 'osm' | 'dark' =
     basemapOverride && basemapOverride.forTheme === theme
@@ -259,6 +303,7 @@ export function WorkspaceShell() {
 
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [hqModalOpen, setHqModalOpen] = useState(false);
+  const [mainStageOverlayHost, setMainStageOverlayHost] = useState<HTMLElement | null>(null);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
   const [lastDiskSyncAt, setLastDiskSyncAt] = useState<string | null>(null);
 
@@ -275,11 +320,6 @@ export function WorkspaceShell() {
         if (saved.syncConfig) {
           setSyncConfig(saved.syncConfig);
         }
-        window.dispatchEvent(
-          new CustomEvent('horizon:sync-observer-seed', {
-            detail: saved.visibilityConfig,
-          })
-        );
         if (saved.modeSelected === false) {
           setModeModalOpen(true);
         }
@@ -359,12 +399,6 @@ export function WorkspaceShell() {
     ]
   );
 
-  const handleToggleNetworkMode = useCallback(() => {
-    setBundle((prev) => ({
-      ...prev,
-      networkMode: prev.networkMode === 'online_hub' ? 'offgrid' : 'online_hub',
-    }));
-  }, []);
 
   const handleUpdateOperatorIdentity = useCallback(
     (patch: { uid: string; displayName: string; opTeamId: string }) => {
@@ -478,6 +512,11 @@ export function WorkspaceShell() {
     if (nextMode !== 'move_object') {
       setMovingObjectId(null);
     }
+    if (nextMode !== 'pick_plugin_coords') {
+      pluginPickMetaRef.current = null;
+      setPluginPickMeta(null);
+    }
+    pickModeRef.current = nextMode;
     setPickMode(nextMode);
   }, []);
 
@@ -519,16 +558,51 @@ export function WorkspaceShell() {
   useEffect(() => {
     const handleRequestPickMode = (ev: Event) => {
       const detail = (
-        ev as CustomEvent<{ mode?: MapPickMode; onlyIfMode?: MapPickMode }>
+        ev as CustomEvent<{
+          mode?: MapPickMode;
+          onlyIfMode?: MapPickMode;
+          onlyIfOwner?: string;
+          ownerId?: string;
+          hint?: string;
+          eventName?: string;
+        }>
       ).detail;
       if (!detail?.mode) return;
-      if (detail.onlyIfMode) {
-        setPickMode((prev) =>
-          prev === detail.onlyIfMode ? detail.mode! : prev
-        );
-      } else {
-        handleChangePickMode(detail.mode);
+      if (detail.onlyIfOwner) {
+        if (
+          pickModeRef.current === 'pick_plugin_coords' &&
+          pluginPickMetaRef.current?.ownerId === detail.onlyIfOwner
+        ) {
+          handleChangePickMode(detail.mode);
+        }
+        return;
       }
+      if (detail.onlyIfMode) {
+        if (pickModeRef.current === detail.onlyIfMode) {
+          handleChangePickMode(detail.mode);
+        }
+        return;
+      }
+      if (detail.mode === 'pick_plugin_coords') {
+        const nextMeta =
+          detail.ownerId && detail.eventName
+            ? {
+                ownerId: detail.ownerId,
+                hint: detail.hint ?? '',
+                eventName: detail.eventName,
+              }
+            : null;
+        pluginPickMetaRef.current = nextMeta;
+        setPluginPickMeta(nextMeta);
+      } else {
+        pluginPickMetaRef.current = null;
+        setPluginPickMeta(null);
+      }
+      if (detail.mode !== 'move_object') {
+        setMovingObjectId(null);
+      }
+      pickModeRef.current = detail.mode;
+      setPickMode(detail.mode);
     };
     window.addEventListener('horizon:request-pick-mode', handleRequestPickMode);
     return () =>
@@ -1568,7 +1642,7 @@ export function WorkspaceShell() {
       anyChanges &&
       committedUpdatedLayer &&
       activeCfg.autoSyncOnCommit &&
-      prev.networkMode === 'online_hub' &&
+      browserOnline &&
       activeCfg.backend === 'google_drive' &&
       activeCfg.googleDriveConnected
     ) {
@@ -1620,7 +1694,7 @@ export function WorkspaceShell() {
           content: job.content,
           targetFolderId: activeCfg.googleDriveFolderId,
           operationFolderId: activeCfg.googleDriveOperationFolderId,
-          networkMode: nextBundle.networkMode,
+          networkMode: browserOnline ? 'online_hub' : 'offgrid',
         })
         .then((res) => {
           if (res.ok) {
@@ -1638,7 +1712,7 @@ export function WorkspaceShell() {
           }
         });
     }
-  }, [syncConfig]);
+  }, [browserOnline, syncConfig]);
 
   const handleMoveObjectCoords = useCallback(
     (objectId: string, lat: number, lon: number, elevM: number) => {
@@ -1882,7 +1956,7 @@ export function WorkspaceShell() {
     ) {
       return { ok: false };
     }
-    if (curBundle.layers.length <= 1) {
+    if (curBundle.layers.length === 0) {
       return { ok: false };
     }
     if (editingLayerIdRef.current === layerId) {
@@ -1902,11 +1976,11 @@ export function WorkspaceShell() {
       }
     }
     setBundle((prev) => {
-      if (prev.layers.length <= 1) return prev;
+      if (prev.layers.length === 0) return prev;
       const remainingLayers = prev.layers.filter((l) => l.id !== layerId);
       const nextActiveId =
         prev.activeLayerId === layerId
-          ? remainingLayers[0].id
+          ? remainingLayers[0]?.id ?? ''
           : prev.activeLayerId;
       const nextBundle = {
         ...prev,
@@ -2150,7 +2224,7 @@ export function WorkspaceShell() {
     if (
       !hydrated ||
       periodicMinutes === 0 ||
-      bundle.networkMode !== 'online_hub' ||
+      !browserOnline ||
       activeBackend !== 'google_drive' ||
       !isGoogleConnected
     ) {
@@ -2163,7 +2237,7 @@ export function WorkspaceShell() {
     return () => window.clearInterval(timer);
   }, [
     activeBackend,
-    bundle.networkMode,
+    browserOnline,
     handleSyncWorkspaceToBackend,
     hydrated,
     isGoogleConnected,
@@ -2190,11 +2264,6 @@ export function WorkspaceShell() {
         });
         bundleRef.current = nextCleanBundle;
         setBundle(nextCleanBundle);
-        window.dispatchEvent(
-          new CustomEvent('horizon:sync-observer-seed', {
-            detail: nextCleanBundle.visibilityConfig,
-          })
-        );
         window.dispatchEvent(new CustomEvent('horizon:reset-ephemeral'));
         editingLayerIdRef.current = nextCleanBundle.activeLayerId;
         draftLayerObjectsRef.current = [];
@@ -2376,11 +2445,6 @@ export function WorkspaceShell() {
       setMovingObjectId(null);
       bundleRef.current = parsed;
       setBundle(parsed);
-      window.dispatchEvent(
-        new CustomEvent('horizon:sync-observer-seed', {
-          detail: parsed.visibilityConfig,
-        })
-      );
       window.dispatchEvent(new CustomEvent('horizon:reset-ephemeral'));
       window.dispatchEvent(new CustomEvent('horizon:drawing-reset-session'));
       return { ok: true };
@@ -2407,17 +2471,12 @@ export function WorkspaceShell() {
     setPickMode('idle');
     bundleRef.current = fresh;
     setBundle(fresh);
-    window.dispatchEvent(
-      new CustomEvent('horizon:sync-observer-seed', {
-        detail: fresh.visibilityConfig,
-      })
-    );
     window.dispatchEvent(new CustomEvent('horizon:reset-ephemeral'));
     window.dispatchEvent(new CustomEvent('horizon:drawing-reset-session'));
-    useAppStore.getState().setSelectedObjectId('obj-po-jaworzyna');
+    useAppStore.getState().setSelectedObjectId(null);
     setFlyToTarget({
-      lat: fresh.visibilityConfig.observerLat,
-      lon: fresh.visibilityConfig.observerLon,
+      lat: 49.4235,
+      lon: 20.9035,
       ts: Date.now(),
     });
     setModeModalOpen(true);
@@ -2435,6 +2494,12 @@ export function WorkspaceShell() {
   const renderSidebarPanel = (panelId: SidebarPanelId) => {
     switch (panelId) {
       case 'visibility':
+        if (
+          disabledModules.includes('visibility') &&
+          disabledModules.includes('los')
+        ) {
+          return null;
+        }
         return <ObservationToolsPanel />;
       case 'symbols':
         return <SymbolLibraryPanel />;
@@ -2463,31 +2528,41 @@ export function WorkspaceShell() {
     }
   };
 
+  const activeSidebarPanel = drawerOpen ? renderSidebarPanel(activeTab) : null;
+  const losTrayPlugin = !disabledModules.includes('los')
+    ? pluginRegistry.get('los')
+    : undefined;
+  const LosTrayComp = losTrayPlugin?.BottomTrayComponent;
+
   return (
     <div className="h-screen w-screen overflow-hidden bg-[var(--canvas-bg)] text-[var(--text-primary)] flex flex-col">
       <TopHeader
-        networkMode={bundle.networkMode}
-        onToggleNetworkMode={handleToggleNetworkMode}
-        pendingQueueCount={
-          bundle.layers.filter(
-            (l) =>
-              editingLayerId === l.id ||
-              !l.lastSyncedHash ||
-              l.lastSyncedHash !== l.contentHash
-          ).length
-        }
         workspaceMode={bundle.workspaceMode ?? 'hq_create'}
         operationName={bundle.operationName}
-        identityLocked={Boolean(bundle.identityLocked)}
-        operatorIdentity={bundle.operatorIdentity}
-        operationManifest={bundle.operationManifest}
-        onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
+        operatorDisplayName={bundle.operatorIdentity.displayName}
+        opTeamId={
+          resolveOperatorOpTeam(
+            bundle.operationManifest,
+            bundle.operatorIdentity.opTeamId,
+            bundle.workspaceMode ?? 'hq_create'
+          ).id
+        }
+        syncConfig={bundle.syncConfig ?? syncConfig}
+        isOffline={!browserOnline}
+        modeModalOpen={modeModalOpen}
+        syncModalOpen={syncModalOpen}
+        identityModalOpen={identityModalOpen}
+        devToolsOpen={devToolsOpen}
         onExportJson={handleExportJson}
         onOpenChangelog={() => setChangelogOpen(true)}
-        onOpenSyncModal={() => setSyncModalOpen(true)}
         onOpenModeModal={() => setModeModalOpen(true)}
-        devToolsOpen={devToolsOpen}
-        onToggleDevTools={toggleDevTools}
+        onOpenSyncModal={() => setSyncModalOpen(true)}
+        onOpenIdentityModal={() => setIdentityModalOpen((prev) => !prev)}
+        onToggleDevTools={
+          disabledModules.includes('devTools')
+            ? undefined
+            : handleToggleDevTools
+        }
       />
 
       <main className="flex-1 min-h-0 flex flex-row">
@@ -2514,10 +2589,9 @@ export function WorkspaceShell() {
           onToggleDrawingBar={toggleDrawingBar}
           onSelectPanel={handleSelectPanelFromRail}
           onCenterArea={() => {
-            const obs = useAppStore.getState().mapContext.observer;
             setFlyToTarget({
-              lat: obs.lat,
-              lon: obs.lon,
+              lat: 49.4235,
+              lon: 20.9035,
               ts: Date.now(),
             });
           }}
@@ -2532,7 +2606,7 @@ export function WorkspaceShell() {
 
         {/* Workspace Content Area: Optional Side Panel Drawer + Map Stage */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col lg:flex-row">
-          {drawerOpen && (
+          {drawerOpen && activeSidebarPanel && (
             <aside
               data-slot-id="left_rail"
               className={`w-full ${
@@ -2548,11 +2622,9 @@ export function WorkspaceShell() {
                 transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                 className="flex-1 min-h-0 flex flex-col"
               >
-                {renderSidebarPanel(activeTab) && (
-                  <ErrorBoundary key={activeTab} moduleId={activeTab}>
-                    {renderSidebarPanel(activeTab)}
-                  </ErrorBoundary>
-                )}
+                <ErrorBoundary key={activeTab} moduleId={activeTab}>
+                  {activeSidebarPanel}
+                </ErrorBoundary>
               </motion.div>
             </aside>
           )}
@@ -2569,63 +2641,27 @@ export function WorkspaceShell() {
                 movingObjectId={movingObjectId}
                 pickMode={pickMode}
                 onChangePickMode={handleChangePickMode}
+                pluginPickHint={pluginPickMeta?.hint ?? null}
+                onPickedPluginCoords={(lat, lon, elevM) => {
+                  const meta = pluginPickMetaRef.current;
+                  if (meta?.eventName) {
+                    window.dispatchEvent(
+                      new CustomEvent(meta.eventName, {
+                        detail: { lat, lon, elevM },
+                      })
+                    );
+                  }
+                }}
                 basemapMode={basemapMode}
                 onChangeBasemapMode={setBasemapMode}
-                onPickObserver={(lat, lon, elevM) => {
-                  window.dispatchEvent(
-                    new CustomEvent('horizon:set-observer', {
-                      detail: { lat, lon, elevM, openPanel: true },
-                    })
-                  );
-                  setPickMode('idle');
-                }}
-                onPickTarget={(lat, lon) => {
-                  window.dispatchEvent(
-                    new CustomEvent('horizon:check-los', {
-                      detail: { toLat: lat, toLon: lon, openTray: true },
-                    })
-                  );
-                  setPickMode('idle');
-                }}
                 onMoveObjectCoords={handleMoveObjectCoords}
                 onSelectObject={(obj) => handleFocusObject(obj)}
                 onEmptyMapClick={handleEmptyMapClick}
                 onChangeMapCamera={handleChangeMapCamera}
                 flyToTarget={flyToTarget}
                 drawingActive={activeDrawingTool !== 'select'}
-                topLeftSlot={
-                  <SyncStatusBadge
-                    inline
-                    syncConfig={bundle.syncConfig ?? syncConfig}
-                    networkMode={bundle.networkMode}
-                    workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-                    onOpenSyncModal={() => setSyncModalOpen(true)}
-                  />
-                }
                 renderOverlaySlot={(slotCtx) => (
                   <>
-                    <ErrorBoundary moduleId="weather" compact>
-                      <WeatherModule
-                        {...slotCtx}
-                        suppressInteractions={
-                          slotCtx.suppressInteractions || activeDrawingTool !== 'select'
-                        }
-                        isOffgrid={bundle.networkMode === 'offgrid'}
-                      />
-                    </ErrorBoundary>
-                    <ErrorBoundary moduleId="visibility" compact>
-                      <VisibilityMapLayer
-                        map={slotCtx.map}
-                        mapLoaded={slotCtx.mapLoaded}
-                      />
-                    </ErrorBoundary>
-                    <ErrorBoundary moduleId="los" compact>
-                      <LosMapLayer
-                        map={slotCtx.map}
-                        mapLoaded={slotCtx.mapLoaded}
-                        basemapMode={slotCtx.basemapMode}
-                      />
-                    </ErrorBoundary>
                     <ErrorBoundary moduleId="drawing" compact>
                       <MapDrawingModule
                         map={slotCtx.map}
@@ -2635,6 +2671,7 @@ export function WorkspaceShell() {
                       />
                     </ErrorBoundary>
                     {pluginRegistry.getAll().map((p) => {
+                      if (disabledModules.includes(p.id)) return null;
                       const OverlayComp = p.MapOverlayComponent;
                       if (!OverlayComp) return null;
                       return (
@@ -2643,7 +2680,14 @@ export function WorkspaceShell() {
                             map={slotCtx.map}
                             mapLoaded={slotCtx.mapLoaded}
                             basemapMode={slotCtx.basemapMode}
-                            suppressInteractions={slotCtx.suppressInteractions}
+                            suppressInteractions={
+                              slotCtx.suppressInteractions ||
+                              (p.id === 'weather' && activeDrawingTool !== 'select')
+                            }
+                            isOffgrid={!browserOnline}
+                            topRightControlHost={slotCtx.topRightControlHost}
+                            bottomLeftControlHost={slotCtx.bottomLeftControlHost}
+                            floatingPanelHost={mainStageOverlayHost}
                           />
                         </ErrorBoundary>
                       );
@@ -2667,18 +2711,19 @@ export function WorkspaceShell() {
                 </ErrorBoundary>
               )}
 
-              <ErrorBoundary moduleId="devTools" compact>
-                <DevToolsFloatingPanel />
-              </ErrorBoundary>
+              <div
+                ref={setMainStageOverlayHost}
+                className="pointer-events-none absolute inset-0 z-[24]"
+              />
             </div>
 
-            {losTrayOpen && (
+            {losTrayOpen && LosTrayComp && (
               <div
                 data-slot-id="bottom_tray"
                 className="h-[188px] shrink-0 border-t border-[var(--border-subtle)]"
               >
                 <ErrorBoundary moduleId="los" compact>
-                  <LosProfileTray />
+                  <LosTrayComp />
                 </ErrorBoundary>
               </div>
             )}
@@ -2708,6 +2753,15 @@ export function WorkspaceShell() {
         }}
         onCreateHqOperation={handleCreateHqOperation}
         onJoinFieldOperation={handleJoinFieldOperation}
+      />
+      <OperatorIdentityModal
+        open={identityModalOpen}
+        onClose={() => setIdentityModalOpen(false)}
+        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+        identityLocked={Boolean(bundle.identityLocked)}
+        operatorIdentity={bundle.operatorIdentity}
+        operationManifest={bundle.operationManifest}
+        onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
       />
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       <SyncConfigModal

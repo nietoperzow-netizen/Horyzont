@@ -1618,7 +1618,9 @@ export function LayerManagerModule() {
 
         {editableLayers.length === 0 ? (
           <div className="px-3 py-3 text-xs text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
-            {t('layers.hqImmutableNotice')}
+            {layers.length === 0
+              ? t('layers.noLayersEmpty')
+              : t('layers.hqImmutableNotice')}
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)]">

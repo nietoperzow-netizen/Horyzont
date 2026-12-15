@@ -6,8 +6,10 @@ import type { AppStateBundle } from '@/lib/types/domain';
 const DB_NAME = `${APP_BRAND.technicalId}_db`;
 const DB_VERSION = 1;
 const STORE_NAME = 'state_snapshots';
-const STATE_KEY = 'active_bundle_v1';
-const LS_FALLBACK_KEY = `${APP_BRAND.technicalId}_state_fallback_v1`;
+const STATE_KEY = 'active_bundle_v2';
+const LS_FALLBACK_KEY = `${APP_BRAND.technicalId}_state_fallback_v2`;
+const LEGACY_STATE_KEY = 'active_bundle_v1';
+const LEGACY_LS_FALLBACK_KEY = `${APP_BRAND.technicalId}_state_fallback_v1`;
 
 function openDatabase(): Promise<IDBDatabase | null> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
@@ -34,12 +36,21 @@ export class BrowserStorageAdapter implements StateStorePort {
   readonly kind = 'browser_local' as const;
 
   async loadState(): Promise<AppStateBundle | null> {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(LEGACY_LS_FALLBACK_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     const db = await openDatabase();
     if (db) {
       try {
         const result = await new Promise<AppStateBundle | null>((resolve) => {
-          const tx = db.transaction(STORE_NAME, 'readonly');
+          const tx = db.transaction(STORE_NAME, 'readwrite');
           const store = tx.objectStore(STORE_NAME);
+          store.delete(LEGACY_STATE_KEY);
           const req = store.get(STATE_KEY);
           req.onsuccess = () => resolve((req.result as AppStateBundle) ?? null);
           req.onerror = () => resolve(null);
@@ -97,6 +108,7 @@ export class BrowserStorageAdapter implements StateStorePort {
         await new Promise<void>((resolve) => {
           const tx = db.transaction(STORE_NAME, 'readwrite');
           const store = tx.objectStore(STORE_NAME);
+          store.delete(LEGACY_STATE_KEY);
           const req = store.delete(STATE_KEY);
           req.onsuccess = () => resolve();
           req.onerror = () => resolve();
@@ -108,6 +120,7 @@ export class BrowserStorageAdapter implements StateStorePort {
     }
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(LS_FALLBACK_KEY);
+      window.localStorage.removeItem(LEGACY_LS_FALLBACK_KEY);
     }
   }
 }

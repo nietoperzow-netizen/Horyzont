@@ -648,16 +648,16 @@ export async function discoverOperationsOnDrive(
   if (!cachedAccessToken || cachedAccessToken === 'simulated-token-local') {
     await new Promise((r) => setTimeout(r, 450));
     const sampleManifest = createDefaultOperationManifest(
-      'beskid-sadecki',
-      'Beskid Sądecki'
+      'nowa-operacja',
+      'Nowa operacja'
     );
     return {
       ok: true,
       simulated: true,
       operations: [
         {
-          folderId: 'sim-op-beskid-sadecki',
-          folderName: 'beskid-sadecki',
+          folderId: 'sim-op-nowa-operacja',
+          folderName: 'nowa-operacja',
           operationId: sampleManifest.operationId,
           name: sampleManifest.name,
           teamCount: sampleManifest.opTeams.length,

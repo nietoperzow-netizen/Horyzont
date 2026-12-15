@@ -148,13 +148,6 @@ export function buildVirtualWorkspaceTree({
         operatorIdentity: bundle.operatorIdentity,
         layerVisibility,
       },
-      visibilityDefaults: {
-        humanHeightM: bundle.visibilityConfig.observerHumanHeightM,
-        postureOffsetM: bundle.visibilityConfig.postureOffsetM,
-        targetHeightM: bundle.visibilityConfig.targetHeightM,
-        radiusM: bundle.visibilityConfig.radiusM,
-        earthCurvature: bundle.visibilityConfig.earthCurvature,
-      },
     },
     null,
     2
@@ -247,8 +240,8 @@ export function buildVirtualWorkspaceTree({
       layerCats: manifest.layerCats,
       opTeams: manifest.opTeams,
       camera: uiLayout.mapCamera ?? {
-        lat: bundle.visibilityConfig.observerLat,
-        lon: bundle.visibilityConfig.observerLon,
+        lat: 49.4235,
+        lon: 20.9035,
         zoom: 12.2,
       },
       layers: bundle.layers.map((layer) => ({

@@ -14,6 +14,7 @@ import {
   Shapes,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { useAppStore } from '@/lib/store/appStore';
 import type { PanelRegistryEntry, SidebarPanelId } from './panels/panelRegistry';
 
 const PANEL_ICONS: Record<SidebarPanelId, React.ComponentType<{ className?: string }>> = {
@@ -63,6 +64,10 @@ export function ActivityRail({
   onToggleLosTray,
 }: ActivityRailProps) {
   const { t } = useI18n();
+  const disabledModules = useAppStore((s) => s.disabledModules);
+  const visibilityToolsEnabled =
+    !disabledModules.includes('visibility') || !disabledModules.includes('los');
+  const losEnabled = !disabledModules.includes('los');
 
   const iconBtnBase =
     'min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-9 md:h-9 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]';
@@ -153,7 +158,7 @@ export function ActivityRail({
         <div className="w-6 h-px bg-[var(--border-subtle)] my-1" aria-hidden="true" />
 
         {/* Map & Observation Group (Visibility panel + Center + LoS Tray) */}
-        {renderPanelTrigger('visibility')}
+        {visibilityToolsEnabled && renderPanelTrigger('visibility')}
 
         <button
           type="button"
@@ -165,20 +170,22 @@ export function ActivityRail({
           <LocateFixed className="w-4 h-4" />
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleLosTray}
-          title={t('rail.toggleLosTray')}
-          aria-label={t('rail.toggleLosTray')}
-          aria-pressed={losTrayOpen}
-          className={`${iconBtnBase} ${
-            losTrayOpen
-              ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)]'
-              : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
-          }`}
-        >
-          <Mountain className="w-4 h-4" />
-        </button>
+        {losEnabled && (
+          <button
+            type="button"
+            onClick={onToggleLosTray}
+            title={t('rail.toggleLosTray')}
+            aria-label={t('rail.toggleLosTray')}
+            aria-pressed={losTrayOpen}
+            className={`${iconBtnBase} ${
+              losTrayOpen
+                ? 'bg-[var(--surface-primary)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                : 'bg-transparent border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
+            }`}
+          >
+            <Mountain className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </nav>
   );

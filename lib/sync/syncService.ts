@@ -462,7 +462,7 @@ export const syncService = {
         editingLayerId,
       } = params;
 
-      if (bundle.networkMode === 'offgrid' || isBrowserOffline()) {
+      if (isBrowserOffline()) {
         return {
           ok: false,
           count: 0,

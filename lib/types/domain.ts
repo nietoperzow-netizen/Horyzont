@@ -420,7 +420,22 @@ export interface AppStateBundle {
   objects: MapObject[];
   reports: FieldReport[];
   outbox: SyncQueueItem[];
-  visibilityConfig: VisibilityConfig;
   poiCatalogs?: PoiCatalogsState;
+}
+
+export interface GpsDevicePosition {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  speedKmh: number;
+  bearing?: number | null;
+  altitudeM?: number | null;
+  accuracyM?: number | null;
+  batteryPct?: number | null;
+  protocol?: string | null;
+  valid?: boolean | null;
+  updatedAt: string;
+  receivedAt?: string;
 }
 

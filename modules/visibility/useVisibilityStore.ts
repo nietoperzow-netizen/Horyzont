@@ -1,9 +1,23 @@
 import { create } from 'zustand';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
-import { DEFAULT_VISIBILITY_CONFIG } from '@/lib/seed/defaultScenario';
 import { useAppStore } from '@/lib/store/appStore';
 import type { ViewshedResult, VisibilityConfig } from '@/lib/types/domain';
 import { computeViewshed } from '@/lib/visibility/visibilityEngine';
+
+export const DEFAULT_VISIBILITY_CONFIG: VisibilityConfig = {
+  observerObjectId: null,
+  observerLat: 49.4235,
+  observerLon: 20.9035,
+  observerHumanHeightM: 1.75,
+  postureOffsetM: 0,
+  targetHeightM: 2.0,
+  radiusM: 4500,
+  azimuthDeg: 35,
+  sectorAngleDeg: 360,
+  rayCount: 96,
+  samplesPerRay: 52,
+  earthCurvature: true,
+};
 
 let activeAbortController: AbortController | null = null;
 
@@ -24,7 +38,9 @@ function pushObserverToAppStore(
       targetHeightM: config.targetHeightM,
       earthCurvature: config.earthCurvature,
     },
-    ...(viewshedActive !== undefined ? { viewshedActive } : { viewshedActive: prev.viewshedActive }),
+    ...(viewshedActive !== undefined
+      ? { viewshedActive }
+      : { viewshedActive: prev.viewshedActive }),
   });
 }
 
@@ -42,15 +58,15 @@ export interface VisibilityStoreState {
     objectId?: string | null,
     postureOffsetM?: number
   ) => void;
-  seedConfig: (seed: VisibilityConfig) => void;
   refreshObserverElevation: (lat: number, lon: number) => void;
   computeViewshed: () => Promise<void>;
   clearViewshed: () => void;
+  resetEphemeral: () => void;
 }
 
 export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
   config: { ...DEFAULT_VISIBILITY_CONFIG },
-  observerGroundElevationM: 1094,
+  observerGroundElevationM: 850,
   viewshedResult: null,
   isComputing: false,
   progressPercent: 0,
@@ -86,12 +102,6 @@ export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
     if (elevM === undefined) {
       get().refreshObserverElevation(lat, lon);
     }
-  },
-
-  seedConfig: (seed) => {
-    set({ config: { ...seed }, viewshedResult: null });
-    pushObserverToAppStore(seed, get().observerGroundElevationM, false);
-    get().refreshObserverElevation(seed.observerLat, seed.observerLon);
   },
 
   refreshObserverElevation: (lat, lon) => {
@@ -136,5 +146,20 @@ export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
     activeAbortController = null;
     set({ viewshedResult: null, isComputing: false, progressPercent: 0 });
     pushObserverToAppStore(get().config, get().observerGroundElevationM, false);
+  },
+
+  resetEphemeral: () => {
+    activeAbortController?.abort();
+    activeAbortController = null;
+    const nextConfig = { ...DEFAULT_VISIBILITY_CONFIG };
+    set({
+      config: nextConfig,
+      observerGroundElevationM: 850,
+      viewshedResult: null,
+      isComputing: false,
+      progressPercent: 0,
+    });
+    pushObserverToAppStore(nextConfig, 850, false);
+    get().refreshObserverElevation(nextConfig.observerLat, nextConfig.observerLon);
   },
 }));

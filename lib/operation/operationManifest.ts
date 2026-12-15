@@ -40,8 +40,8 @@ export function normalizeManifestFolderPath(
 }
 
 export function createDefaultOperationManifest(
-  operationId = 'beskid-sadecki',
-  operationName = 'Beskid Sądecki'
+  operationId = 'nowa-operacja',
+  operationName = 'Nowa operacja'
 ): OperationManifest {
   return {
     version: '1.0.0',

@@ -1,21 +1,8 @@
 import { create } from 'zustand';
 import { nextGpsTrackerSelection } from '@/lib/map/mapInteractions';
+import type { GpsDevicePosition } from '@/lib/types/domain';
 
-export interface GpsDevicePosition {
-  id: string;
-  name: string;
-  lat: number;
-  lon: number;
-  speedKmh: number;
-  bearing?: number | null;
-  altitudeM?: number | null;
-  accuracyM?: number | null;
-  batteryPct?: number | null;
-  protocol?: string | null;
-  valid?: boolean | null;
-  updatedAt: string;
-  receivedAt?: string;
-}
+export type { GpsDevicePosition };
 
 export type GpsStorageBackend = 'upstash-redis' | 'memory' | 'unknown';
 
@@ -66,14 +53,11 @@ export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
           connectionStatus: 'connecting',
         };
       }
-      const keptIds = state.selectedDeviceIds.filter((id) =>
-        id.startsWith('dev_mock_')
-      );
       return {
         enabled: false,
         connectionStatus: 'disconnected',
-        selectedDeviceIds: keptIds,
-        selectedDeviceId: keptIds[keptIds.length - 1] ?? null,
+        selectedDeviceIds: [],
+        selectedDeviceId: null,
       };
     }),
   serverUrl: '/api/traccar-webhook/{uniqueId}',
@@ -195,8 +179,8 @@ export const useGpsServerStore = create<GpsServerPluginState>((set, get) => ({
 
       const nextDevices = Array.isArray(data.devices) ? data.devices : [];
       const activeIds = new Set(nextDevices.map((d) => d.id));
-      const nextSelectedIds = get().selectedDeviceIds.filter(
-        (id) => id.startsWith('dev_mock_') || activeIds.has(id)
+      const nextSelectedIds = get().selectedDeviceIds.filter((id) =>
+        activeIds.has(id)
       );
 
       set({

@@ -16,12 +16,13 @@ import { useI18n } from '@/lib/i18n';
 import type { MapContextMenuSection } from '@/lib/map/contextMenuTypes';
 import {
   canEditPoiScope,
+  getVisibleScopedPois,
+  isPointSymbolObject,
   resolvePoiState,
-  sanitizeTeamId,
   type ResolvedPoiState,
 } from '@/lib/poi/poiCatalog';
 import { useAppStore } from '@/lib/store/appStore';
-import type { MapObject, PoiItem, VectorLayer } from '@/lib/types/domain';
+import type { MapObject, VectorLayer } from '@/lib/types/domain';
 import { useDrawingStore } from '@/modules/drawing/useDrawingStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
 import { MapInspectorCard } from '@/ui/MapInspectorCard';
@@ -449,21 +450,14 @@ export function PoiMapOverlay({
     [hiddenFeatureIdsArr]
   );
 
-  const visibleTeamPois = useMemo(() => {
-    if (workspaceMode === 'hq_create') {
-      const list: PoiItem[] = [];
-      for (const arr of Object.values(poiCatalogs.teams)) {
-        list.push(...arr);
-      }
-      return list;
-    }
-    const myTeam = sanitizeTeamId(operatorIdentity.opTeamId);
-    return poiCatalogs.teams[myTeam] ?? [];
-  }, [operatorIdentity.opTeamId, poiCatalogs.teams, workspaceMode]);
-
   const allScopedPois = useMemo(
-    () => [...poiCatalogs.hq, ...visibleTeamPois],
-    [poiCatalogs.hq, visibleTeamPois]
+    () =>
+      getVisibleScopedPois(
+        poiCatalogs,
+        workspaceMode,
+        operatorIdentity.opTeamId
+      ),
+    [operatorIdentity.opTeamId, poiCatalogs, workspaceMode]
   );
 
   const resolvedScopedPois = useMemo(
@@ -611,6 +605,13 @@ export function PoiMapOverlay({
             isHighPriority: prev?.isHighPriority ?? false,
           });
         }
+      }
+    }
+
+    // Point symbols promoted to POI render directly via Variant B Pinned Crest (PoiSymbolCrest)
+    for (const [objId, info] of agg.entries()) {
+      if (info.hasPoi && isPointSymbolObject(info.obj)) {
+        agg.delete(objId);
       }
     }
 

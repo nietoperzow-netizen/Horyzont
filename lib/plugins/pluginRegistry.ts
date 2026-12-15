@@ -17,7 +17,12 @@ export interface HorizonPlugin {
     mapLoaded: boolean;
     basemapMode: 'osm' | 'dark';
     suppressInteractions?: boolean;
+    isOffgrid?: boolean;
+    topRightControlHost?: HTMLElement | null;
+    bottomLeftControlHost?: HTMLElement | null;
+    floatingPanelHost?: HTMLElement | null;
   }>;
+  BottomTrayComponent?: ComponentType;
   init?: () => void;
   destroy?: () => void;
 }

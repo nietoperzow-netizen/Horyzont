@@ -12,6 +12,9 @@ const EMPTY_FC: GeoJSON.FeatureCollection = {
   features: [],
 };
 
+const SOURCE_IDS = ['los-line', 'target-point'] as const;
+const LAYER_IDS = ['los-line-layer', 'target-ring'] as const;
+
 interface LosMapLayerProps {
   map: maplibregl.Map | null;
   mapLoaded: boolean;
@@ -27,6 +30,101 @@ export interface CheckLosEventDetail {
 export function LosMapLayer({ map, mapLoaded, basemapMode }: LosMapLayerProps) {
   const { t } = useI18n();
   const losProfile = useLosStore((s) => s.losProfile);
+
+  // Own MapLibre sources & layers and tear them down cleanly when plugin unmounts
+  useEffect(() => {
+    if (!map || !mapLoaded) return;
+
+    const isDark = basemapMode === 'dark';
+    try {
+      for (const sourceId of SOURCE_IDS) {
+        if (!map.getSource(sourceId)) {
+          map.addSource(sourceId, { type: 'geojson', data: EMPTY_FC });
+        }
+      }
+
+      if (!map.getLayer('los-line-layer')) {
+        map.addLayer({
+          id: 'los-line-layer',
+          type: 'line',
+          source: 'los-line',
+          paint: {
+            'line-color': ['get', 'color'],
+            'line-width': 2.5,
+          },
+        });
+      }
+
+      if (!map.getLayer('target-ring')) {
+        map.addLayer({
+          id: 'target-ring',
+          type: 'circle',
+          source: 'target-point',
+          paint: {
+            'circle-radius': 7,
+            'circle-color': isDark
+              ? 'rgba(103, 184, 204, 0.2)'
+              : 'rgba(14, 116, 144, 0.18)',
+            'circle-stroke-color': isDark ? '#67b8cc' : '#0e7490',
+            'circle-stroke-width': 2,
+          },
+        });
+      }
+    } catch {
+      // Ignore transient style teardown errors
+    }
+
+    return () => {
+      useLosStore.getState().clearLos();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('horizon:request-pick-mode', {
+            detail: { mode: 'idle', onlyIfMode: 'pick_target' },
+          })
+        );
+      }
+      try {
+        if (map.getStyle()) {
+          for (const layerId of [...LAYER_IDS].reverse()) {
+            if (map.getLayer(layerId)) {
+              map.removeLayer(layerId);
+            }
+          }
+          for (const sourceId of SOURCE_IDS) {
+            if (map.getSource(sourceId)) {
+              map.removeSource(sourceId);
+            }
+          }
+        }
+      } catch {
+        // Map instance may already be disposed on unmount
+      }
+    };
+    // basemapMode paint updates are handled in dedicated effect below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, mapLoaded]);
+
+  // Update target ring paint colors when basemap theme changes
+  useEffect(() => {
+    if (!map || !mapLoaded) return;
+    const isDark = basemapMode === 'dark';
+    try {
+      if (map.getLayer('target-ring')) {
+        map.setPaintProperty(
+          'target-ring',
+          'circle-color',
+          isDark ? 'rgba(103, 184, 204, 0.2)' : 'rgba(14, 116, 144, 0.18)'
+        );
+        map.setPaintProperty(
+          'target-ring',
+          'circle-stroke-color',
+          isDark ? '#67b8cc' : '#0e7490'
+        );
+      }
+    } catch {
+      // Ignore if layer is not mounted yet
+    }
+  }, [map, mapLoaded, basemapMode]);
 
   // Sync MapLibre GeoJSON sources for LoS ray and target marker
   useEffect(() => {

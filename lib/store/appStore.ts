@@ -31,7 +31,8 @@ export type AppModuleId =
   | 'workspace'
   | 'chat'
   | 'gpsServer'
-  | 'poi';
+  | 'poi'
+  | 'devTools';
 
 export interface ObserverContextSnapshot {
   observerObjectId: string | null;
@@ -152,6 +153,8 @@ const NOOP_WORKSPACE_COMMANDS: WorkspaceCommandHandlers = {
 export interface AppStoreState {
   activeModule: AppModuleId;
   setActiveModule: (moduleId: AppModuleId) => void;
+  disabledModules: AppModuleId[];
+  setModuleEnabled: (moduleId: AppModuleId, enabled: boolean) => void;
   operationId: string;
   objects: MapObject[];
   setObjects: (objects: MapObject[]) => void;
@@ -217,10 +220,10 @@ const DEFAULT_MAP_CONTEXT: MapContextSnapshot = {
   basemapMode: 'osm',
   lastPointerTarget: null,
   observer: {
-    observerObjectId: 'obj-po-jaworzyna',
-    lat: 49.4218,
-    lon: 20.9012,
-    groundElevationM: 1094,
+    observerObjectId: null,
+    lat: 49.4235,
+    lon: 20.9035,
+    groundElevationM: 850,
     humanHeightM: 1.75,
     postureOffsetM: 0,
     targetHeightM: 2.0,
@@ -237,6 +240,15 @@ export const useAppStore = create<AppStoreState>((set) => ({
     contextMenuRegistry.setActive(moduleId);
     set({ activeModule: moduleId });
   },
+  disabledModules: [],
+  setModuleEnabled: (moduleId, enabled) =>
+    set((state) => ({
+      disabledModules: enabled
+        ? state.disabledModules.filter((id) => id !== moduleId)
+        : state.disabledModules.includes(moduleId)
+          ? state.disabledModules
+          : [...state.disabledModules, moduleId],
+    })),
   operationId: DEFAULT_OPERATION_ID,
   objects: [],
   setObjects: (objects) => set({ objects }),
@@ -245,7 +257,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
   activeLayerId: '',
   editingLayerId: null,
   setEditingLayerId: (editingLayerId) => set({ editingLayerId }),
-  selectedObjectId: 'obj-po-jaworzyna',
+  selectedObjectId: null,
   setSelectedObjectId: (selectedObjectId) =>
     set((state) => ({
       selectedObjectId,
@@ -255,7 +267,7 @@ export const useAppStore = create<AppStoreState>((set) => ({
           ? null
           : state.activeInspectorOwner,
     })),
-  activeInspectorOwner: 'layer_object',
+  activeInspectorOwner: null,
   claimInspector: (owner) =>
     set((state) => ({
       activeInspectorOwner: owner,

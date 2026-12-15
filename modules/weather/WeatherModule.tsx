@@ -76,9 +76,9 @@ export interface MapOverlaySlotContext {
   map: maplibregl.Map | null;
   mapLoaded: boolean;
   basemapMode: 'osm' | 'dark';
-  isOffgrid: boolean;
-  suppressInteractions: boolean;
-  topRightControlHost: HTMLElement | null;
+  isOffgrid?: boolean;
+  suppressInteractions?: boolean;
+  topRightControlHost?: HTMLElement | null;
   onRegisterContextProvider?: (provider: MapContextOverlayProvider | null) => void;
 }
 
@@ -111,9 +111,9 @@ export function WeatherModule({
   map,
   mapLoaded,
   basemapMode,
-  isOffgrid,
-  suppressInteractions,
-  topRightControlHost,
+  isOffgrid = false,
+  suppressInteractions = false,
+  topRightControlHost = null,
   onRegisterContextProvider,
 }: MapOverlaySlotContext) {
   const { t, locale } = useI18n();
@@ -256,6 +256,13 @@ export function WeatherModule({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      fetchAbortRef.current?.abort();
+      map?.dragPan.enable();
+    };
+  }, [map]);
 
   useEffect(() => {
     if (!cacheHydratedRef.current) return;
@@ -509,6 +516,8 @@ export function WeatherModule({
     let lastInspectAt = 0;
     const inspectAtLngLat = (lat: number, lon: number, force = false) => {
       if (
+        !globalWeatherActiveRef.current ||
+        areasRef.current.length === 0 ||
         drawModeRef.current !== 'idle' ||
         draggingHandleRef.current ||
         suppressRef.current
@@ -1092,7 +1101,7 @@ export function WeatherModule({
   }, [activeArea, locale]);
 
   const triggerButtons = (
-    <div className="flex flex-col items-end gap-1">
+    <div className="pointer-events-auto flex flex-col items-end gap-1">
       <div className="flex md:hidden items-center gap-1">
         <button
           type="button"
@@ -1172,13 +1181,13 @@ export function WeatherModule({
   return (
     <div
       ref={stageOverlayRef}
-      className="absolute inset-0 pointer-events-none z-[5]"
+      className="absolute inset-0 pointer-events-none"
     >
       {topRightControlHost && createPortal(triggerButtons, topRightControlHost)}
 
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full pointer-events-none"
+        className="absolute inset-0 z-[5] w-full h-full pointer-events-none"
       />
 
       {drawMode !== 'idle' && drawMode !== 'drawing_preview' && (
@@ -1187,9 +1196,9 @@ export function WeatherModule({
             onPointerDown={handleDrawPointerDown}
             onPointerMove={handleDrawPointerMove}
             onPointerUp={handleDrawPointerUp}
-            className="absolute inset-0 z-10 pointer-events-auto cursor-crosshair touch-none"
+            className="absolute inset-0 z-[25] pointer-events-auto cursor-crosshair touch-none"
           />
-          <div className="absolute top-14 left-3 z-20 pointer-events-auto flex items-center gap-2 bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--shadow-popover)] max-w-[calc(100%-24px)]">
+          <div className="absolute top-14 left-3 z-[26] pointer-events-auto flex items-center gap-2 bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--shadow-popover)] max-w-[calc(100%-24px)]">
             <Square className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">
               {drawMode === 'drawing_second_point'
@@ -1252,7 +1261,7 @@ export function WeatherModule({
       )}
 
       {editingArea && drawMode === 'idle' && (
-        <div className="absolute top-14 left-3 z-20 pointer-events-auto flex flex-wrap items-center gap-2 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--shadow-popover)] max-w-[calc(100%-24px)]">
+        <div className="absolute top-14 left-3 z-[26] pointer-events-auto flex flex-wrap items-center gap-2 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-[6px] px-3 py-1.5 text-xs font-mono shadow-[var(--shadow-popover)] max-w-[calc(100%-24px)]">
           <Pencil className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
           <input
             type="text"
@@ -1316,7 +1325,7 @@ export function WeatherModule({
               width: `${Math.max(20, Math.abs(handlePixels.ne.x - handlePixels.nw.x))}px`,
               height: `${Math.max(20, Math.abs(handlePixels.se.y - handlePixels.ne.y))}px`,
             }}
-            className="absolute z-[12] pointer-events-auto cursor-move touch-none bg-transparent"
+            className="absolute z-[22] pointer-events-auto cursor-move touch-none bg-transparent"
             title={t('overlays.moveAreaAria')}
           />
         )}
@@ -1350,7 +1359,7 @@ export function WeatherModule({
               onPointerUp={handleResizePointerUp(hKey)}
               onPointerCancel={handleResizePointerUp(hKey)}
               style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 z-[14] w-11 h-11 md:w-7 md:h-7 flex items-center justify-center pointer-events-auto touch-none bg-transparent ${cursorClass} focus:outline-none`}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 z-[24] w-11 h-11 md:w-7 md:h-7 flex items-center justify-center pointer-events-auto touch-none bg-transparent ${cursorClass} focus:outline-none`}
             >
               {isCorner ? (
                 <span className="w-3.5 h-3.5 rounded-[2px] border-2 border-[var(--accent-cyan)] bg-[var(--surface-elevated)] shadow-sm block" />

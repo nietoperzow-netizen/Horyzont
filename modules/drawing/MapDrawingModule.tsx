@@ -49,6 +49,10 @@ import {
   MAP_INTERACTION_RULES,
   useEscapeAction,
 } from '@/lib/map/mapInteractions';
+import {
+  buildLinkedPoiByObjectId,
+  getVisibleScopedPois,
+} from '@/lib/poi/poiCatalog';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   findSymbolById,
@@ -62,7 +66,9 @@ import type {
   MapObject,
   VectorShapeType,
 } from '@/lib/types/domain';
+import { usePoiStore } from '@/modules/poi/usePoiStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
+import { PoiSymbolCrest } from '@/ui/PoiSymbolCrest';
 import { SymbolGlyph } from '@/ui/SymbolGlyph';
 import { DrawingFloatingDock } from './DrawingFloatingDock';
 import { FloatingTextToolbar } from './FloatingTextToolbar';
@@ -235,6 +241,77 @@ export function MapDrawingModule({
   const canUndo = useAppStore((s) => s.canUndo);
   const canRedo = useAppStore((s) => s.canRedo);
   const workspaceCommands = useAppStore((s) => s.workspaceCommands);
+  const poiCatalogs = useAppStore((s) => s.poiCatalogs);
+  const workspaceMode = useAppStore((s) => s.workspaceMode);
+  const operatorIdentity = useAppStore((s) => s.operatorIdentity);
+
+  const selectedPoiKey = usePoiStore((s) => s.selectedPoiKey);
+  const poiEditorDraft = usePoiStore((s) => s.editorDraft);
+  const poiFavorites = usePoiStore((s) => s.favorites);
+
+  const linkedPoiByObjectId = useMemo(() => {
+    const scoped = getVisibleScopedPois(
+      poiCatalogs,
+      workspaceMode,
+      operatorIdentity.opTeamId
+    );
+    const byObject = buildLinkedPoiByObjectId(scoped);
+    if (poiEditorDraft?.linkMode === 'object' && poiEditorDraft.linkedObjectId) {
+      const existing = byObject.get(poiEditorDraft.linkedObjectId);
+      byObject.set(poiEditorDraft.linkedObjectId, {
+        id: poiEditorDraft.id ?? existing?.id ?? '__draft_linked_poi__',
+        scope: poiEditorDraft.scope,
+        opTeamId: poiEditorDraft.opTeamId,
+        title:
+          poiEditorDraft.title.trim() ||
+          poiEditorDraft.fallbackName ||
+          existing?.title ||
+          '',
+        role: poiEditorDraft.role,
+        priority: poiEditorDraft.priority,
+        notesMd: poiEditorDraft.notesMd,
+        linkMode: 'object',
+        linkedObjectId: poiEditorDraft.linkedObjectId,
+        linkedLayerId: poiEditorDraft.linkedLayerId,
+        lat: poiEditorDraft.lat,
+        lon: poiEditorDraft.lon,
+        createdAt: existing?.createdAt ?? '',
+        updatedAt: existing?.updatedAt ?? '',
+        authorUid: existing?.authorUid ?? operatorIdentity.uid,
+        authorName:
+          existing?.authorName ??
+          (operatorIdentity.displayName || operatorIdentity.uid),
+      });
+    }
+    return byObject;
+  }, [
+    operatorIdentity.displayName,
+    operatorIdentity.opTeamId,
+    operatorIdentity.uid,
+    poiCatalogs,
+    poiEditorDraft,
+    workspaceMode,
+  ]);
+
+  const favoritedObjectIds = useMemo(
+    () =>
+      new Set(
+        poiFavorites
+          .filter((f) => f.targetType === 'object')
+          .map((f) => f.targetId)
+      ),
+    [poiFavorites]
+  );
+
+  const favoritedPoiIds = useMemo(
+    () =>
+      new Set(
+        poiFavorites
+          .filter((f) => f.targetType === 'poi')
+          .map((f) => f.targetId)
+      ),
+    [poiFavorites]
+  );
 
   const objects = useMemo(() => {
     const visibleLayerIds = new Set(
@@ -2315,13 +2392,38 @@ export function MapDrawingModule({
                 customSymbolPacks
               );
               const size = Math.round((obj.horizonStyle?.sizePx ?? 28) * scaleMult);
+              const linkedPoi = linkedPoiByObjectId.get(obj.id) ?? null;
+              const isDraftLinkedPoi = Boolean(
+                poiEditorDraft?.linkMode === 'object' &&
+                  poiEditorDraft.linkedObjectId === obj.id
+              );
+              const isPoiSelected = Boolean(
+                linkedPoi && selectedPoiKey === `poi:${linkedPoi.id}`
+              );
+              const isFavLinked = Boolean(
+                linkedPoi &&
+                  (favoritedObjectIds.has(obj.id) ||
+                    favoritedPoiIds.has(linkedPoi.id) ||
+                    (isDraftLinkedPoi &&
+                      !poiEditorDraft?.id &&
+                      poiEditorDraft?.isFavorite))
+              );
+              const displayLabel = linkedPoi
+                ? linkedPoi.title || obj.name
+                : obj.name;
+
               return (
                 <div
                   key={obj.id}
                   style={{
                     left: `${x}px`,
                     top: `${y}px`,
-                    zIndex: isSelected ? zIndex + 500 : zIndex,
+                    zIndex:
+                      isSelected || isPoiSelected || isDraftLinkedPoi
+                        ? zIndex + 500
+                        : linkedPoi
+                          ? zIndex + 100
+                          : zIndex,
                     opacity: isInactive ? 0.35 : 1,
                   }}
                   onContextMenu={(ev) => {
@@ -2361,6 +2463,12 @@ export function MapDrawingModule({
                     )
                       return;
                     ev.stopPropagation();
+                    if (!isEditable && linkedPoi && !isDraftLinkedPoi) {
+                      usePoiStore
+                        .getState()
+                        .setSelectedPoiKey(`poi:${linkedPoi.id}`);
+                      return;
+                    }
                     workspaceCommands.focusObject(obj);
                     if (!canEditOrDragMapObject({ obj, editingLayerId }) || !map) return;
                     const rect = containerRef.current?.getBoundingClientRect();
@@ -2415,7 +2523,11 @@ export function MapDrawingModule({
                       ev.stopPropagation();
                     }
                   }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center ${
+                  className={`absolute -translate-x-1/2 ${
+                    linkedPoi
+                      ? '-translate-y-full min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 justify-end'
+                      : '-translate-y-1/2'
+                  } flex flex-col items-center ${
                     activeTool === 'select' && !suppressInteractions
                       ? isEditable
                         ? 'pointer-events-auto cursor-grab'
@@ -2423,19 +2535,48 @@ export function MapDrawingModule({
                       : 'pointer-events-none'
                   }`}
                 >
-                  <div
-                    className={`rounded-[6px] p-0.5 transition-shadow ${
-                      isSelected
-                        ? 'ring-2 ring-[var(--accent-cyan)] bg-[var(--surface-elevated)]/75'
-                        : ''
-                    }`}
-                  >
-                    <SymbolGlyph symbol={sym} size={size} color={color} />
-                  </div>
-                  {obj.name && (isSelected || size >= 24) && (
-                    <span className="mt-0.5 px-1 rounded-[4px] bg-[var(--surface-elevated)]/85 text-[10px] font-mono text-[var(--text-primary)] whitespace-nowrap shadow-xs">
-                      {obj.name}
-                    </span>
+                  {linkedPoi ? (
+                    <>
+                      <PoiSymbolCrest
+                        symbol={sym}
+                        color={color}
+                        sizePx={size}
+                        isSelected={isSelected || isPoiSelected}
+                        isHighPriority={linkedPoi.priority === 'high'}
+                        isFavorite={isFavLinked}
+                        isDraft={isDraftLinkedPoi}
+                      />
+                      {displayLabel && (
+                        <span
+                          className={`absolute top-full left-1/2 -translate-x-1/2 mt-1 px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] leading-tight font-medium whitespace-nowrap shadow-[var(--ring-card)] pointer-events-none ${
+                            isSelected || isPoiSelected
+                              ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--accent-primary)]'
+                              : isDraftLinkedPoi
+                                ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--accent-cyan)]'
+                                : 'bg-[var(--surface-elevated)]/95 text-[var(--text-primary)] border border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          {displayLabel}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div
+                        className={`rounded-[6px] p-0.5 transition-shadow ${
+                          isSelected
+                            ? 'ring-2 ring-[var(--accent-cyan)] bg-[var(--surface-elevated)]/75'
+                            : ''
+                        }`}
+                      >
+                        <SymbolGlyph symbol={sym} size={size} color={color} />
+                      </div>
+                      {obj.name && (isSelected || size >= 24) && (
+                        <span className="mt-0.5 px-1 rounded-[4px] bg-[var(--surface-elevated)]/85 text-[10px] font-mono text-[var(--text-primary)] whitespace-nowrap shadow-xs">
+                          {obj.name}
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               );
