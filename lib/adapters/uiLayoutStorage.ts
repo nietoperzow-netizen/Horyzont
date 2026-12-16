@@ -13,6 +13,8 @@ export interface BasemapOverrideState {
   mode: 'osm' | 'dark';
 }
 
+export type ShellModePreference = 'auto' | 'desktop' | 'mobile';
+
 export interface UiLayoutPreferences {
   activeTab: SidebarPanelId;
   drawerOpen: boolean;
@@ -23,6 +25,7 @@ export interface UiLayoutPreferences {
   showMapCoordsBar: boolean;
   showSecondaryWgs84: boolean;
   showMapAttribution: boolean;
+  shellMode: ShellModePreference;
   basemapOverride: BasemapOverrideState | null;
   mapCamera: SavedMapCamera | null;
 }
@@ -39,6 +42,7 @@ export const DEFAULT_UI_LAYOUT: UiLayoutPreferences = {
   showMapCoordsBar: true,
   showSecondaryWgs84: true,
   showMapAttribution: true,
+  shellMode: 'auto',
   basemapOverride: null,
   mapCamera: null,
 };
@@ -61,6 +65,10 @@ function isValidThemeMode(val: unknown): val is ThemeMode {
 
 function isValidBasemapMode(val: unknown): val is 'osm' | 'dark' {
   return val === 'osm' || val === 'dark';
+}
+
+function isValidShellMode(val: unknown): val is ShellModePreference {
+  return val === 'auto' || val === 'desktop' || val === 'mobile';
 }
 
 function sanitizePreferences(raw: unknown): UiLayoutPreferences {
@@ -114,6 +122,10 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
       ? obj.showMapAttribution
       : DEFAULT_UI_LAYOUT.showMapAttribution;
 
+  const shellMode: ShellModePreference = isValidShellMode(obj.shellMode)
+    ? obj.shellMode
+    : DEFAULT_UI_LAYOUT.shellMode;
+
   let basemapOverride: BasemapOverrideState | null = null;
   if (obj.basemapOverride && typeof obj.basemapOverride === 'object') {
     const bo = obj.basemapOverride as Record<string, unknown>;
@@ -157,6 +169,7 @@ function sanitizePreferences(raw: unknown): UiLayoutPreferences {
     showMapCoordsBar,
     showSecondaryWgs84,
     showMapAttribution,
+    shellMode,
     basemapOverride,
     mapCamera,
   };

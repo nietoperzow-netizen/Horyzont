@@ -21,8 +21,10 @@ import { useAppStore } from '@/lib/store/appStore';
 import { StatusNotice } from '@/ui/StatusNotice';
 import {
   MAX_MOCK_GPS_TRACKERS,
+  type RadialNodeShape,
   useDevToolsStore,
 } from './devToolsStore';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 
 interface DevToolsFloatingPanelProps {
   portalHost?: HTMLElement | null;
@@ -44,6 +46,12 @@ export function DevToolsFloatingPanel({
   const setMockGpsCoords = useDevToolsStore((s) => s.setMockGpsCoords);
   const focusMockDevice = useDevToolsStore((s) => s.focusMockDevice);
   const stepMockGpsHeading = useDevToolsStore((s) => s.stepMockGpsHeading);
+  const showMobileSlotIndices = useDevToolsStore((s) => s.showMobileSlotIndices);
+  const setShowMobileSlotIndices = useDevToolsStore(
+    (s) => s.setShowMobileSlotIndices
+  );
+  const radialMenuShape = useDevToolsStore((s) => s.radialMenuShape);
+  const setRadialMenuShape = useDevToolsStore((s) => s.setRadialMenuShape);
   const weatherModuleEnabled = useAppStore(
     (s) => !s.disabledModules.includes('weather')
   );
@@ -303,6 +311,47 @@ export function DevToolsFloatingPanel({
           />
           <div className="w-9 h-5 bg-[var(--border-strong)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-primary)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-1/2 after:-translate-y-1/2 after:left-[6px] after:bg-[var(--surface-primary)] after:border after:border-[var(--border-subtle)] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent-primary)]" />
         </label>
+      </div>
+
+      <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs font-mono font-medium text-[var(--text-primary)] truncate">
+              {t('devTools.mobileSlotIndicesLabel')}
+            </div>
+            <div className="text-[10px] text-[var(--text-muted)] leading-snug mt-0.5">
+              {t('devTools.mobileSlotIndicesHint')}
+            </div>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer min-h-[44px] sm:min-h-[36px] px-1 shrink-0">
+            <input
+              type="checkbox"
+              checked={showMobileSlotIndices}
+              onChange={(e) => setShowMobileSlotIndices(e.target.checked)}
+              aria-label={t('devTools.mobileSlotIndicesLabel')}
+              className="sr-only peer"
+            />
+            <div className="w-9 h-5 bg-[var(--border-strong)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-primary)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-1/2 after:-translate-y-1/2 after:left-[6px] after:bg-[var(--surface-primary)] after:border after:border-[var(--border-subtle)] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent-primary)]" />
+          </label>
+        </div>
+
+        <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+          <div className="text-[11px] font-mono text-[var(--text-secondary)]">
+            {t('devTools.radialShapeLabel')}
+          </div>
+          <SegmentedControl
+            size="sm"
+            ariaLabel={t('devTools.radialShapeLabel')}
+            value={radialMenuShape}
+            onChange={(val) => setRadialMenuShape(val as RadialNodeShape)}
+            className="w-full grid grid-cols-3"
+            options={[
+              { value: 'circle', label: t('devTools.radialShapeCircle') },
+              { value: 'hexagon', label: t('devTools.radialShapeHexagon') },
+              { value: 'sector', label: t('devTools.radialShapeSector') },
+            ]}
+          />
+        </div>
       </div>
 
       <div className="p-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center justify-between gap-2">

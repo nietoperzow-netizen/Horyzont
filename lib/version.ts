@@ -5,9 +5,33 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.42.11';
+export const APP_VERSION = '0.43.2';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.43.2',
+    date: '2026-12-15',
+    summaryPl:
+      'Dodano samodzielny, jednoplikowy lookbook interfejsu w formacie HTML (public/horyzont-lookbook.html) prezentujący tokeny kolorów Light/Dark, promienie narożników, typografię, kanoniczne ikony lucide-react, klikalne okna modalne oraz interaktywny symulator powłoki Desktop, Mobile Landscape i dwupierścieniowego menu kołowego.',
+    summaryEn:
+      'Added a standalone, single-file interactive HTML UI Lookbook (public/horyzont-lookbook.html) showcasing Light/Dark tokens, corner radii, typography presets, canonical lucide-react icons, clickable modal windows, and an interactive Desktop, Mobile Landscape, and 2-ring radial context menu simulator.',
+  },
+  {
+    version: '0.43.1',
+    date: '2026-12-15',
+    summaryPl:
+      'Usunięto synchroniczne wywołania setState wewnątrz useEffect w komponentach WorkspaceShell oraz MobileRadialContextMenu (pochodny stan efektów i kluczowana podstruktura menu pierścieniowego), usuwając błędy ESLint (react-hooks/set-state-in-effect) i przywracając poprawne działanie serwera deweloperskiego.',
+    summaryEn:
+      'Removed synchronous setState-in-effect calls in WorkspaceShell and MobileRadialContextMenu (derived state and keyed radial menu inner subtree), resolving ESLint react-hooks/set-state-in-effect errors and restoring clean dev server startup.',
+  },
+  {
+    version: '0.43.0',
+    date: '2026-12-15',
+    summaryPl:
+      'Wdrożono izolowaną, poziomą powłokę mobilną UI/UX (components/mobile/) z automatyczną detekcją smartfonów w pionie i poziomie (Moto G24/G54, Tab A9 w trybie PWA/fullscreen) oraz ręcznym przełącznikiem Auto / Desktop / Mobile w Opcjach → Interfejs. Usunięto górny pasek w trybie mobilnym na rzecz lewego paska z literą „H”, konfigurowalnych slotów S01..S10, przycisku Menu Systemowego nad zębatką, wolnej prawej krawędzi z szewronem i gestem wysuwania jednej szuflady naraz (zamykanej wyłącznie świadomym przesunięciem), priorytetowego centrowania i przycisków +/- w prawym rogu oraz animowanego, dwupierścieniowego mockupu cyrkularnego menu kontekstowego (koła/heksagon/wycinki, kodowanie kolorami, poświata ścieżki, podpowiedź u góry mapy oraz indeksy deweloperskie W1/W2).',
+    summaryEn:
+      'Implemented an isolated, landscape-first Mobile UI/UX Shell (components/mobile/) with automatic portrait and landscape smartphone detection (Moto G24/G54, Tab A9 under PWA/fullscreen) alongside a manual Auto / Desktop / Mobile switcher under Options → Interface. Removed TopHeader in Mobile mode in favor of a left navigation rail anchored by "H", configurable S01..S10 slots, a consolidated System Menu button directly above Options, an unobstructed right map edge with chevron/swipe right-drawer trigger under a strict single-drawer swipe-to-close policy, glove-friendly priority Center and +/- corner controls, and an animated 2-ring radial context menu mockup (circles/hexagon/sectors, color-coded categories, progressive path glow, top-of-map hint bar, and Developer Mode W1/W2 indices).',
+  },
   {
     version: '0.42.11',
     date: '2026-12-15',

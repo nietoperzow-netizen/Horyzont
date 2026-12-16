@@ -14,7 +14,10 @@ import { useAppStore } from '@/lib/store/appStore';
 import { ModalDialog } from '@/ui/ModalDialog';
 import { AppColophonFooter } from './AppColophonFooter';
 
-type OptionsTabId = 'plugins' | 'map';
+import type { ShellModePreference } from '@/lib/adapters/uiLayoutStorage';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+
+type OptionsTabId = 'plugins' | 'map' | 'interface';
 
 interface OptionsTabDef {
   id: OptionsTabId;
@@ -24,6 +27,7 @@ interface OptionsTabDef {
 const OPTIONS_TABS: OptionsTabDef[] = [
   { id: 'plugins', labelKey: 'options.tabs.plugins' },
   { id: 'map', labelKey: 'options.tabs.map' },
+  { id: 'interface', labelKey: 'options.tabs.interface' },
 ];
 
 interface OptionsModalProps {
@@ -244,6 +248,47 @@ export function OptionsModal({ open, onClose }: OptionsModalProps) {
               </span>
             </button>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'interface' && (
+        <div
+          role="tabpanel"
+          className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-3 space-y-2.5"
+        >
+          <div className="space-y-1">
+            <div className="text-xs font-medium text-[var(--text-primary)]">
+              {t('options.interface.shellModeLabel')}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {t('options.interface.shellModeHint')}
+            </div>
+          </div>
+          <SegmentedControl
+            size="sm"
+            ariaLabel={t('options.interface.shellModeLabel')}
+            value={uiLayout.shellMode}
+            onChange={(val) =>
+              updateUiLayoutPreferences({
+                shellMode: val as ShellModePreference,
+              })
+            }
+            className="w-full grid grid-cols-3"
+            options={[
+              {
+                value: 'auto',
+                label: t('options.interface.shellModeAuto'),
+              },
+              {
+                value: 'desktop',
+                label: t('options.interface.shellModeDesktop'),
+              },
+              {
+                value: 'mobile',
+                label: t('options.interface.shellModeMobile'),
+              },
+            ]}
+          />
         </div>
       )}
 

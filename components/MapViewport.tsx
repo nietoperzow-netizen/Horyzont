@@ -72,6 +72,7 @@ interface MapViewportProps {
   onOpenContextMenu?: (target: MapContextMenuTarget) => void;
   flyToTarget: { lat: number; lon: number; ts: number } | null;
   drawingActive?: boolean;
+  mobileMode?: boolean;
   renderOverlaySlot?: (ctx: MapViewportOverlayContext) => React.ReactNode;
   contextMenuSlot?: React.ReactNode;
 }
@@ -126,6 +127,7 @@ export function MapViewport({
   onOpenContextMenu,
   flyToTarget,
   drawingActive = false,
+  mobileMode = false,
   renderOverlaySlot,
   contextMenuSlot,
 }: MapViewportProps) {
@@ -629,89 +631,180 @@ export function MapViewport({
       )}
 
       {/* Top-Right Basemap Switcher, Zoom & Center Controls */}
-      <div className="absolute top-3 right-3 z-[28] flex flex-col items-end gap-1 pointer-events-none">
-        <div className="flex items-center gap-1.5 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() =>
-              onChangeBasemapMode(basemapMode === 'dark' ? 'osm' : 'dark')
-            }
-            aria-pressed={basemapMode === 'dark'}
-            title={
-              basemapMode === 'dark'
-                ? t('map.basemapSwitchToLight')
-                : t('map.basemapSwitchToDark')
-            }
-            aria-label={
-              basemapMode === 'dark'
-                ? t('map.basemapSwitchToLight')
-                : t('map.basemapSwitchToDark')
-            }
-            className={`relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
-              basemapMode === 'dark'
-                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] hover:opacity-90'
-                : 'bg-[var(--surface-elevated)]/95 border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
-            }`}
-          >
-            <MapIcon className="w-4 h-4 shrink-0" />
-            <span
-              aria-hidden="true"
-              className={`absolute bottom-1 right-1 w-3 h-3 rounded-full flex items-center justify-center ${
+      {mobileMode ? (
+        <div className="absolute top-2.5 right-2.5 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] z-[28] flex flex-col items-end gap-1.5 pointer-events-none">
+          {/* Priority Glove-Friendly Center + Zoom Cluster */}
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => {
+                mapRef.current?.flyTo({
+                  center: [DEFAULT_MAP_VIEW.lon, DEFAULT_MAP_VIEW.lat],
+                  zoom: DEFAULT_MAP_VIEW.zoom,
+                  duration: 500,
+                });
+              }}
+              title={t('map.centerOnDefault')}
+              aria-label={t('map.centerOnDefault')}
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] border border-[var(--border-strong)] hover:opacity-90 active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--shadow-popover)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)]"
+            >
+              <LocateFixed className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomIn()}
+              title={t('map.zoomIn')}
+              aria-label={t('map.zoomIn')}
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--ring-card)] shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() =>
+                onChangeBasemapMode(basemapMode === 'dark' ? 'osm' : 'dark')
+              }
+              aria-pressed={basemapMode === 'dark'}
+              title={
                 basemapMode === 'dark'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                  : 'bg-[var(--surface-elevated)] text-[var(--text-primary)]'
+                  ? t('map.basemapSwitchToLight')
+                  : t('map.basemapSwitchToDark')
+              }
+              aria-label={
+                basemapMode === 'dark'
+                  ? t('map.basemapSwitchToLight')
+                  : t('map.basemapSwitchToDark')
+              }
+              className={`relative min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
+                basemapMode === 'dark'
+                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] hover:opacity-90'
+                  : 'bg-[var(--surface-elevated)]/95 border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
               }`}
             >
-              {basemapMode === 'dark' ? (
-                <Moon className="w-2.5 h-2.5" />
-              ) : (
-                <Sun className="w-2.5 h-2.5" />
-              )}
-            </span>
+              <MapIcon className="w-4 h-4 shrink-0" />
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-1 right-1 w-3 h-3 rounded-full flex items-center justify-center ${
+                  basemapMode === 'dark'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                    : 'bg-[var(--surface-elevated)] text-[var(--text-primary)]'
+                }`}
+              >
+                {basemapMode === 'dark' ? (
+                  <Moon className="w-2.5 h-2.5" />
+                ) : (
+                  <Sun className="w-2.5 h-2.5" />
+                )}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomOut()}
+              title={t('map.zoomOut')}
+              aria-label={t('map.zoomOut')}
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--ring-card)] shrink-0"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+          </div>
+          <div
+            ref={setTopRightControlHost}
+            className="pointer-events-auto flex flex-col items-end gap-1"
+          />
+        </div>
+      ) : (
+        <div className="absolute top-3 right-3 z-[28] flex flex-col items-end gap-1 pointer-events-none">
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() =>
+                onChangeBasemapMode(basemapMode === 'dark' ? 'osm' : 'dark')
+              }
+              aria-pressed={basemapMode === 'dark'}
+              title={
+                basemapMode === 'dark'
+                  ? t('map.basemapSwitchToLight')
+                  : t('map.basemapSwitchToDark')
+              }
+              aria-label={
+                basemapMode === 'dark'
+                  ? t('map.basemapSwitchToLight')
+                  : t('map.basemapSwitchToDark')
+              }
+              className={`relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
+                basemapMode === 'dark'
+                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] hover:opacity-90'
+                  : 'bg-[var(--surface-elevated)]/95 border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+              }`}
+            >
+              <MapIcon className="w-4 h-4 shrink-0" />
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-1 right-1 w-3 h-3 rounded-full flex items-center justify-center ${
+                  basemapMode === 'dark'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
+                    : 'bg-[var(--surface-elevated)] text-[var(--text-primary)]'
+                }`}
+              >
+                {basemapMode === 'dark' ? (
+                  <Moon className="w-2.5 h-2.5" />
+                ) : (
+                  <Sun className="w-2.5 h-2.5" />
+                )}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomIn()}
+              title={t('map.zoomIn')}
+              aria-label={t('map.zoomIn')}
+              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomOut()}
+            title={t('map.zoomOut')}
+            aria-label={t('map.zoomOut')}
+            className="pointer-events-auto min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
+          >
+            <Minus className="w-4 h-4" />
           </button>
           <button
             type="button"
-            onClick={() => mapRef.current?.zoomIn()}
-            title={t('map.zoomIn')}
-            aria-label={t('map.zoomIn')}
-            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0"
+            onClick={() => {
+              mapRef.current?.flyTo({
+                center: [DEFAULT_MAP_VIEW.lon, DEFAULT_MAP_VIEW.lat],
+                zoom: DEFAULT_MAP_VIEW.zoom,
+                duration: 500,
+              });
+            }}
+            title={t('map.centerOnDefault')}
+            aria-label={t('map.centerOnDefault')}
+            className="pointer-events-auto min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
           >
-            <Plus className="w-4 h-4" />
+            <LocateFixed className="w-4 h-4" />
           </button>
+          <div
+            ref={setTopRightControlHost}
+            className="pointer-events-auto flex flex-col items-end gap-1"
+          />
         </div>
-        <button
-          type="button"
-          onClick={() => mapRef.current?.zoomOut()}
-          title={t('map.zoomOut')}
-          aria-label={t('map.zoomOut')}
-          className="pointer-events-auto min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            mapRef.current?.flyTo({
-              center: [DEFAULT_MAP_VIEW.lon, DEFAULT_MAP_VIEW.lat],
-              zoom: DEFAULT_MAP_VIEW.zoom,
-              duration: 500,
-            });
-          }}
-          title={t('map.centerOnDefault')}
-          aria-label={t('map.centerOnDefault')}
-          className="pointer-events-auto min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)]"
-        >
-          <LocateFixed className="w-4 h-4" />
-        </button>
-        <div
-          ref={setTopRightControlHost}
-          className="pointer-events-auto flex flex-col items-end gap-1"
-        />
-      </div>
+      )}
 
       {/* Bottom-Left Coordinate & Elevation Readout */}
       {uiLayout.showMapCoordsBar && (
-        <div className="absolute bottom-3 left-3 z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] max-w-[calc(100%-24px)] shadow-[var(--ring-card)]">
+        <div
+          className={`absolute z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] max-w-[calc(100%-24px)] shadow-[var(--ring-card)] ${
+            mobileMode
+              ? 'bottom-2.5 left-2.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]'
+              : 'bottom-3 left-3'
+          }`}
+        >
           {uiLayout.showSecondaryWgs84 && (
             <>
               <span className="font-mono tabular-nums text-[var(--text-primary)]">

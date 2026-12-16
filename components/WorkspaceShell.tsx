@@ -127,6 +127,19 @@ import {
   getPanelsForSlot,
   type SidebarPanelId,
 } from './panels/panelRegistry';
+import { useShellMode } from '@/hooks/use-mobile';
+import { useDevToolsStore } from '@/modules/devTools/devToolsStore';
+import {
+  MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
+  MobileLeftRail,
+  MobileRadialContextMenu,
+  MobileRightEdgeTrigger,
+  MobileSideDrawerHost,
+  MobileSystemActionsPanel,
+  type MobileDrawerPanelId,
+  type MobileDrawerSide,
+  type MobileRailSlotDefinition,
+} from './mobile';
 
 const LEFT_RAIL_PANELS = getPanelsForSlot('left_rail');
 
@@ -268,8 +281,41 @@ export function WorkspaceShell() {
     layerManagerOpen,
     poiPanelOpen,
     gridPanelOpen,
+    shellMode,
     basemapOverride,
   } = uiLayout;
+  const activeShellMode = useShellMode(shellMode);
+  const isMobileShell = activeShellMode === 'mobile';
+  const showMobileSlotIndices = useDevToolsStore(
+    (s) => s.showMobileSlotIndices
+  );
+  const radialMenuShape = useDevToolsStore((s) => s.radialMenuShape);
+  const setRadialMenuShape = useDevToolsStore((s) => s.setRadialMenuShape);
+  const showMobileDevIndices =
+    !disabledModules.includes('devTools') &&
+    (devToolsOpen || showMobileSlotIndices);
+
+  const [mobileDrawer, setMobileDrawer] = useState<{
+    side: MobileDrawerSide;
+    panelId: MobileDrawerPanelId;
+  } | null>(null);
+  const [mobileRadialTarget, setMobileRadialTarget] =
+    useState<MapContextMenuTarget | null>(null);
+  const [mobileRadialToast, setMobileRadialToast] = useState<string | null>(
+    null
+  );
+
+  const effectiveMobileRadialTarget = isMobileShell
+    ? mobileRadialTarget
+    : null;
+
+  useEffect(() => {
+    if (!mobileRadialToast) return;
+    const timer = window.setTimeout(() => {
+      setMobileRadialToast(null);
+    }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [mobileRadialToast]);
   const [pickMode, setPickMode] = useState<MapPickMode>('idle');
   const pickModeRef = useRef<MapPickMode>('idle');
   const [pluginPickMeta, setPluginPickMeta] = useState<{
@@ -348,6 +394,18 @@ export function WorkspaceShell() {
       ...(closeDrawer ? { drawerOpen: false } : {}),
     }));
   }, [disabledModules, drawerOpen, activeTab, poiPanelOpen, losTrayOpen]);
+
+  const effectiveMobileDrawer = useMemo(() => {
+    if (!mobileDrawer) return null;
+    const pid = mobileDrawer.panelId;
+    const isDisabled =
+      (pid === 'chat' && disabledModules.includes('chat')) ||
+      (pid === 'gpsServer' && disabledModules.includes('gpsServer')) ||
+      (pid === 'visibility' &&
+        disabledModules.includes('visibility') &&
+        disabledModules.includes('los'));
+    return isDisabled ? null : mobileDrawer;
+  }, [disabledModules, mobileDrawer]);
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -2574,88 +2632,225 @@ export function WorkspaceShell() {
     : undefined;
   const LosTrayComp = losTrayPlugin?.BottomTrayComponent;
 
+  const resolvedOpTeamId = resolveOperatorOpTeam(
+    bundle.operationManifest,
+    bundle.operatorIdentity.opTeamId,
+    bundle.workspaceMode ?? 'hq_create'
+  ).id;
+
+  const isDriveConnectedNotice =
+    browserOnline &&
+    (bundle.syncConfig ?? syncConfig).backend === 'google_drive' &&
+    (bundle.syncConfig ?? syncConfig).googleDriveConnected;
+
+  const rightAvailablePanels = useMemo<SidebarPanelId[]>(() => {
+    const candidates: SidebarPanelId[] = [
+      'symbols',
+      'workspace',
+      'visibility',
+      'chat',
+      'gpsServer',
+    ];
+    return candidates.filter((id) => {
+      if (id === 'chat') return !disabledModules.includes('chat');
+      if (id === 'gpsServer') return !disabledModules.includes('gpsServer');
+      if (id === 'visibility') {
+        return (
+          !disabledModules.includes('visibility') ||
+          !disabledModules.includes('los')
+        );
+      }
+      return true;
+    });
+  }, [disabledModules]);
+
+  const handleTriggerMobileSlot = useCallback(
+    (slot: MobileRailSlotDefinition) => {
+      switch (slot.action.type) {
+        case 'drawer': {
+          const { side, panelId } = slot.action;
+          setMobileDrawer((prev) =>
+            prev && prev.side === side && prev.panelId === panelId
+              ? null
+              : { side, panelId }
+          );
+          break;
+        }
+        case 'toggle_layers':
+          updateUiLayoutPreferences((prev) => ({
+            ...prev,
+            layerManagerOpen: !prev.layerManagerOpen,
+          }));
+          break;
+        case 'toggle_poi':
+          updateUiLayoutPreferences((prev) => ({
+            ...prev,
+            poiPanelOpen: !prev.poiPanelOpen,
+          }));
+          break;
+        case 'toggle_drawing':
+          toggleDrawingBar();
+          break;
+        case 'toggle_grid':
+          updateUiLayoutPreferences((prev) => ({
+            ...prev,
+            gridPanelOpen: !prev.gridPanelOpen,
+          }));
+          break;
+        case 'toggle_los':
+          updateUiLayoutPreferences((prev) => ({
+            ...prev,
+            losTrayOpen: !prev.losTrayOpen,
+          }));
+          break;
+        case 'center_map':
+          setFlyToTarget({
+            lat: 49.4235,
+            lon: 20.9035,
+            ts: Date.now(),
+          });
+          break;
+      }
+    },
+    [toggleDrawingBar]
+  );
+
+  const renderMobileDrawerBody = () => {
+    if (!effectiveMobileDrawer) return null;
+    if (effectiveMobileDrawer.panelId === 'systemActions') {
+      return (
+        <MobileSystemActionsPanel
+          workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+          operationName={bundle.operationName}
+          operatorDisplayName={bundle.operatorIdentity.displayName}
+          opTeamId={resolvedOpTeamId}
+          syncConfig={bundle.syncConfig ?? syncConfig}
+          isOffline={!browserOnline}
+          devToolsOpen={devToolsOpen}
+          onExportJson={handleExportJson}
+          onOpenChangelog={() => setChangelogOpen(true)}
+          onOpenModeModal={() => setModeModalOpen(true)}
+          onOpenSyncModal={() => setSyncModalOpen(true)}
+          onOpenIdentityModal={() => setIdentityModalOpen((prev) => !prev)}
+          onToggleDevTools={
+            disabledModules.includes('devTools')
+              ? undefined
+              : handleToggleDevTools
+          }
+          onCloseDrawer={() => setMobileDrawer(null)}
+        />
+      );
+    }
+    return renderSidebarPanel(effectiveMobileDrawer.panelId);
+  };
+
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[var(--canvas-bg)] text-[var(--text-primary)] flex flex-col">
-      <TopHeader
-        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-        operationName={bundle.operationName}
-        operatorDisplayName={bundle.operatorIdentity.displayName}
-        opTeamId={
-          resolveOperatorOpTeam(
-            bundle.operationManifest,
-            bundle.operatorIdentity.opTeamId,
-            bundle.workspaceMode ?? 'hq_create'
-          ).id
-        }
-        syncConfig={bundle.syncConfig ?? syncConfig}
-        isOffline={!browserOnline}
-        modeModalOpen={modeModalOpen}
-        syncModalOpen={syncModalOpen}
-        identityModalOpen={identityModalOpen}
-        devToolsOpen={devToolsOpen}
-        onExportJson={handleExportJson}
-        onOpenChangelog={() => setChangelogOpen(true)}
-        onOpenModeModal={() => setModeModalOpen(true)}
-        onOpenSyncModal={() => setSyncModalOpen(true)}
-        onOpenIdentityModal={() => setIdentityModalOpen((prev) => !prev)}
-        onToggleDevTools={
-          disabledModules.includes('devTools')
-            ? undefined
-            : handleToggleDevTools
-        }
-      />
+    <div className="h-[100dvh] w-screen overflow-hidden bg-[var(--canvas-bg)] text-[var(--text-primary)] flex flex-col">
+      {!isMobileShell && (
+        <TopHeader
+          workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+          operationName={bundle.operationName}
+          operatorDisplayName={bundle.operatorIdentity.displayName}
+          opTeamId={resolvedOpTeamId}
+          syncConfig={bundle.syncConfig ?? syncConfig}
+          isOffline={!browserOnline}
+          modeModalOpen={modeModalOpen}
+          syncModalOpen={syncModalOpen}
+          identityModalOpen={identityModalOpen}
+          devToolsOpen={devToolsOpen}
+          onExportJson={handleExportJson}
+          onOpenChangelog={() => setChangelogOpen(true)}
+          onOpenModeModal={() => setModeModalOpen(true)}
+          onOpenSyncModal={() => setSyncModalOpen(true)}
+          onOpenIdentityModal={() => setIdentityModalOpen((prev) => !prev)}
+          onToggleDevTools={
+            disabledModules.includes('devTools')
+              ? undefined
+              : handleToggleDevTools
+          }
+        />
+      )}
 
       <main className="flex-1 min-h-0 flex flex-row">
-        {/* Leftmost Narrow Vertical Activity Icon Rail */}
-        <ActivityRail
-          panels={LEFT_RAIL_PANELS}
-          activePanel={activeTab}
-          drawerOpen={drawerOpen}
-          layerManagerOpen={layerManagerOpen}
-          onToggleLayerManager={() =>
-            updateUiLayoutPreferences((prev) => ({
-              ...prev,
-              layerManagerOpen: !prev.layerManagerOpen,
-            }))
-          }
-          poiPanelOpen={poiPanelOpen}
-          onTogglePoiPanel={() =>
-            updateUiLayoutPreferences((prev) => ({
-              ...prev,
-              poiPanelOpen: !prev.poiPanelOpen,
-            }))
-          }
-          drawingBarOpen={drawingBarOpen}
-          onToggleDrawingBar={toggleDrawingBar}
-          onSelectPanel={handleSelectPanelFromRail}
-          onCenterArea={() => {
-            setFlyToTarget({
-              lat: 49.4235,
-              lon: 20.9035,
-              ts: Date.now(),
-            });
-          }}
-          losTrayOpen={losTrayOpen}
-          onToggleLosTray={() =>
-            updateUiLayoutPreferences((prev) => ({
-              ...prev,
-              losTrayOpen: !prev.losTrayOpen,
-            }))
-          }
-          gridPanelOpen={gridPanelOpen}
-          onToggleGridPanel={() =>
-            updateUiLayoutPreferences((prev) => ({
-              ...prev,
-              gridPanelOpen: !prev.gridPanelOpen,
-            }))
-          }
-          optionsOpen={optionsModalOpen}
-          onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
-        />
+        {/* Leftmost Vertical Navigation Rail (Desktop vs Mobile) */}
+        {isMobileShell ? (
+          <MobileLeftRail
+            activeDrawerSide={effectiveMobileDrawer?.side ?? null}
+            activeDrawerPanel={effectiveMobileDrawer?.panelId ?? null}
+            layerManagerOpen={layerManagerOpen}
+            poiPanelOpen={poiPanelOpen}
+            drawingBarOpen={drawingBarOpen}
+            gridPanelOpen={gridPanelOpen}
+            losTrayOpen={losTrayOpen}
+            optionsOpen={optionsModalOpen}
+            showSlotIndices={showMobileDevIndices}
+            hasSyncNotice={isDriveConnectedNotice}
+            onTriggerBrand={() =>
+              setMobileDrawer((prev) =>
+                prev ? null : { side: 'left', panelId: 'systemActions' }
+              )
+            }
+            onTriggerSlot={handleTriggerMobileSlot}
+            onToggleSystemMenu={() =>
+              setMobileDrawer((prev) =>
+                prev?.side === 'left' && prev.panelId === 'systemActions'
+                  ? null
+                  : { side: 'left', panelId: 'systemActions' }
+              )
+            }
+            onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
+          />
+        ) : (
+          <ActivityRail
+            panels={LEFT_RAIL_PANELS}
+            activePanel={activeTab}
+            drawerOpen={drawerOpen}
+            layerManagerOpen={layerManagerOpen}
+            onToggleLayerManager={() =>
+              updateUiLayoutPreferences((prev) => ({
+                ...prev,
+                layerManagerOpen: !prev.layerManagerOpen,
+              }))
+            }
+            poiPanelOpen={poiPanelOpen}
+            onTogglePoiPanel={() =>
+              updateUiLayoutPreferences((prev) => ({
+                ...prev,
+                poiPanelOpen: !prev.poiPanelOpen,
+              }))
+            }
+            drawingBarOpen={drawingBarOpen}
+            onToggleDrawingBar={toggleDrawingBar}
+            onSelectPanel={handleSelectPanelFromRail}
+            onCenterArea={() => {
+              setFlyToTarget({
+                lat: 49.4235,
+                lon: 20.9035,
+                ts: Date.now(),
+              });
+            }}
+            losTrayOpen={losTrayOpen}
+            onToggleLosTray={() =>
+              updateUiLayoutPreferences((prev) => ({
+                ...prev,
+                losTrayOpen: !prev.losTrayOpen,
+              }))
+            }
+            gridPanelOpen={gridPanelOpen}
+            onToggleGridPanel={() =>
+              updateUiLayoutPreferences((prev) => ({
+                ...prev,
+                gridPanelOpen: !prev.gridPanelOpen,
+              }))
+            }
+            optionsOpen={optionsModalOpen}
+            onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
+          />
+        )}
 
-        {/* Workspace Content Area: Optional Side Panel Drawer + Map Stage */}
+        {/* Workspace Content Area: Optional Desktop Side Drawer + Shared Map Stage */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col lg:flex-row">
-          {drawerOpen && activeSidebarPanel && (
+          {!isMobileShell && drawerOpen && activeSidebarPanel && (
             <aside
               data-slot-id="left_rail"
               className={`w-full ${
@@ -2707,8 +2902,32 @@ export function WorkspaceShell() {
                 onSelectObject={(obj) => handleFocusObject(obj)}
                 onEmptyMapClick={handleEmptyMapClick}
                 onChangeMapCamera={handleChangeMapCamera}
+                onOpenContextMenu={
+                  isMobileShell
+                    ? (target) => setMobileRadialTarget(target)
+                    : undefined
+                }
                 flyToTarget={flyToTarget}
                 drawingActive={activeDrawingTool !== 'select'}
+                mobileMode={isMobileShell}
+                contextMenuSlot={
+                  isMobileShell ? (
+                    <MobileRadialContextMenu
+                      target={effectiveMobileRadialTarget}
+                      shape={radialMenuShape}
+                      showDevIndices={showMobileDevIndices}
+                      onSelectShape={setRadialMenuShape}
+                      onSelectMockOption={({ option }) => {
+                        setMobileRadialToast(
+                          t('mobileShell.radialMockupTriggered')
+                            .replace('{code}', option.code)
+                            .replace('{label}', t(option.labelKey))
+                        );
+                      }}
+                      onClose={() => setMobileRadialTarget(null)}
+                    />
+                  ) : undefined
+                }
                 renderOverlaySlot={(slotCtx) => (
                   <>
                     <ErrorBoundary moduleId="grid" compact>
@@ -2766,10 +2985,59 @@ export function WorkspaceShell() {
               {poiPanelOpen && !disabledModules.includes('poi') && (
                 <ErrorBoundary moduleId="poi">
                   <PoiFloatingPanel
-                    drawerOpen={drawerOpen}
+                    drawerOpen={
+                      isMobileShell
+                        ? effectiveMobileDrawer?.side === 'left'
+                        : drawerOpen
+                    }
                     layerManagerOpen={layerManagerOpen}
                   />
                 </ErrorBoundary>
+              )}
+
+              {/* Mobile Shell Overlay Drawers, Right Edge Trigger & Mockup Feedback */}
+              {isMobileShell && (
+                <>
+                  <MobileRightEdgeTrigger
+                    visible={!effectiveMobileDrawer}
+                    onOpenRightDrawer={() =>
+                      setMobileDrawer({
+                        side: 'right',
+                        panelId:
+                          rightAvailablePanels[0] ??
+                          MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
+                      })
+                    }
+                  />
+                  <MobileSideDrawerHost
+                    side={effectiveMobileDrawer?.side ?? null}
+                    panelId={effectiveMobileDrawer?.panelId ?? null}
+                    rightAvailablePanels={rightAvailablePanels}
+                    onSwitchPanel={(nextPanelId) =>
+                      setMobileDrawer((prev) =>
+                        prev ? { ...prev, panelId: nextPanelId } : null
+                      )
+                    }
+                    onClose={() => setMobileDrawer(null)}
+                  >
+                    <ErrorBoundary
+                      key={effectiveMobileDrawer?.panelId ?? 'mobile-drawer'}
+                      moduleId={effectiveMobileDrawer?.panelId ?? 'workspace'}
+                    >
+                      {renderMobileDrawerBody()}
+                    </ErrorBoundary>
+                  </MobileSideDrawerHost>
+
+                  {mobileRadialToast && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-[48] px-3 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-mono text-xs shadow-[var(--shadow-popover)] whitespace-nowrap"
+                    >
+                      {mobileRadialToast}
+                    </div>
+                  )}
+                </>
               )}
 
               <div

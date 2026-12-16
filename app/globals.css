@@ -40,6 +40,12 @@
   --status-clear: #297a3a;
   --status-blocked: #dc2626;
   --status-warning: #b45309;
+  --radial-cat-1: #0e7490;
+  --radial-cat-2: #297a3a;
+  --radial-cat-3: #b45309;
+  --radial-cat-4: #dc2626;
+  --radial-cat-5: #4f46e5;
+  --radial-cat-6: #4d4d4d;
   --chart-grid: #ebebeb;
   --chart-axis: #8f8f8f;
   --chart-terrain-stroke: #171717;
@@ -75,6 +81,12 @@
   --status-clear: #3fb950;
   --status-blocked: #f87171;
   --status-warning: #fbbf24;
+  --radial-cat-1: #67b8cc;
+  --radial-cat-2: #3fb950;
+  --radial-cat-3: #fbbf24;
+  --radial-cat-4: #f87171;
+  --radial-cat-5: #a5b4fc;
+  --radial-cat-6: #b8b8b8;
   --chart-grid: #242424;
   --chart-axis: #737373;
   --chart-terrain-stroke: #e5e5e5;

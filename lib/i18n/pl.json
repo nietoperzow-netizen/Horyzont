@@ -794,18 +794,32 @@
     "disableModuleBtn": "Ukryj Opcje deweloperskie",
     "disableModuleHint": "Wyłącza moduł i przycisk DEV. Przywrócenie tymczasowym skrótem Ctrl+Shift+D.",
     "disableModuleAction": "Wyłącz",
-    "localOnlyNotice": "Funkcje w tej palecie działają wyłącznie lokalnie w pamięci przeglądarki i nie wpływają na produkcyjne warstwy ani webhook Traccara."
+    "localOnlyNotice": "Funkcje w tej palecie działają wyłącznie lokalnie w pamięci przeglądarki i nie wpływają na produkcyjne warstwy ani webhook Traccara.",
+    "mobileSlotIndicesLabel": "Numery slotów i pierścieni (Mobile)",
+    "mobileSlotIndicesHint": "Pokazuje robocze indeksy S01..SNN oraz W1/W2 przy elementach mobilnego UI",
+    "radialShapeLabel": "Kształt menu pierścieniowego",
+    "radialShapeCircle": "Koła",
+    "radialShapeHexagon": "Heksagon",
+    "radialShapeSector": "Wycinki"
   },
   "options": {
     "title": "Opcje",
     "tabs": {
       "plugins": "Wtyczki",
-      "map": "Mapa"
+      "map": "Mapa",
+      "interface": "Interfejs"
     },
     "map": {
       "showCoordsBar": "Pasek współrzędnych na mapie",
       "showDecimalWgs84": "Uproszczone współrzędne WGS84",
       "showAttribution": "Informacja o źródłach mapy"
+    },
+    "interface": {
+      "shellModeLabel": "Tryb powłoki interfejsu",
+      "shellModeHint": "Auto uruchamia układ mobilny w pionie oraz na poziomych smartfonach (np. Moto G24) i kompaktowych tabletach w trybie pełnoekranowym / PWA.",
+      "shellModeAuto": "Auto",
+      "shellModeDesktop": "Desktop",
+      "shellModeMobile": "Mobile"
     }
   },
   "grid": {
@@ -907,6 +921,46 @@
     "deletePackAria": "Usuń paczkę PMTiles z pamięci",
     "roiDrawHint": "Przeciągnij na mapie lub dotknij pierwszego narożnika wycinka",
     "roiTapSecondCorner": "Dotknij przeciwległego narożnika wycinka"
+  },
+  "mobileShell": {
+    "systemMenuTitle": "Menu systemowe",
+    "openRightDrawer": "Wysuń prawą szufladę",
+    "closeDrawerSwipeHint": "Przesuń palcem ku krawędzi lub dotknij, aby zamknąć",
+    "swipeToCloseHint": "Przesuń ku krawędzi, aby schować",
+    "radialMockupTriggered": "Wybrano pozycję testową {code} · {label}",
+    "radial": {
+      "idleHint": "Dotknij kategorii lub przeciągnij na zewnątrz",
+      "cat1": "Kategoria 1",
+      "cat2": "Kategoria 2",
+      "cat3": "Kategoria 3",
+      "cat4": "Kategoria 4",
+      "cat5": "Kategoria 5",
+      "cat6": "Kategoria 6",
+      "opt1_1": "Opcja 1.1",
+      "opt1_2": "Opcja 1.2",
+      "opt1_3": "Opcja 1.3",
+      "opt1_4": "Opcja 1.4",
+      "opt2_1": "Opcja 2.1",
+      "opt2_2": "Opcja 2.2",
+      "opt2_3": "Opcja 2.3",
+      "opt2_4": "Opcja 2.4",
+      "opt3_1": "Opcja 3.1",
+      "opt3_2": "Opcja 3.2",
+      "opt3_3": "Opcja 3.3",
+      "opt3_4": "Opcja 3.4",
+      "opt4_1": "Opcja 4.1",
+      "opt4_2": "Opcja 4.2",
+      "opt4_3": "Opcja 4.3",
+      "opt4_4": "Opcja 4.4",
+      "opt5_1": "Opcja 5.1",
+      "opt5_2": "Opcja 5.2",
+      "opt5_3": "Opcja 5.3",
+      "opt5_4": "Opcja 5.4",
+      "opt6_1": "Opcja 6.1",
+      "opt6_2": "Opcja 6.2",
+      "opt6_3": "Opcja 6.3",
+      "opt6_4": "Opcja 6.4"
+    }
   }
 }
 

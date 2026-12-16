@@ -5,6 +5,8 @@ import type { GpsDevicePosition } from '@/lib/types/domain';
 export const DEV_MOCK_GPS_ID = 'dev_mock_gps_tracker_1';
 export const MAX_MOCK_GPS_TRACKERS = 4;
 
+export type RadialNodeShape = 'circle' | 'hexagon' | 'sector';
+
 interface MockGpsPreset {
   slotIndex: number;
   name: string;
@@ -118,6 +120,10 @@ export interface DevToolsState {
     targetId?: string
   ) => void;
   stepMockGpsHeading: (targetId?: string) => void;
+  showMobileSlotIndices: boolean;
+  setShowMobileSlotIndices: (show: boolean) => void;
+  radialMenuShape: RadialNodeShape;
+  setRadialMenuShape: (shape: RadialNodeShape) => void;
   resetEphemeral: () => void;
 }
 
@@ -249,6 +255,11 @@ export const useDevToolsStore = create<DevToolsState>((set, get) => ({
         }),
       };
     }),
+
+  showMobileSlotIndices: false,
+  setShowMobileSlotIndices: (showMobileSlotIndices) => set({ showMobileSlotIndices }),
+  radialMenuShape: 'circle',
+  setRadialMenuShape: (radialMenuShape) => set({ radialMenuShape }),
 
   resetEphemeral: () =>
     set({
