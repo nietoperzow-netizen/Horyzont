@@ -36,6 +36,7 @@ import type { MapObject } from '@/lib/types/domain';
 export type MapPickMode =
   | 'idle'
   | 'pick_observer'
+  | 'pick_virtual_observer'
   | 'pick_target'
   | 'move_object'
   | 'pick_poi'
@@ -484,6 +485,13 @@ export function MapViewport({
           })
         );
         callbacksRef.current.onChangePickMode('idle');
+      } else if (mode === 'pick_virtual_observer') {
+        window.dispatchEvent(
+          new CustomEvent('horizon:set-virtual-observer', {
+            detail: { lat, lon: lng, elevM: sample.elevationM, openPanel: true },
+          })
+        );
+        callbacksRef.current.onChangePickMode('idle');
       } else if (mode === 'pick_target') {
         window.dispatchEvent(
           new CustomEvent('horizon:check-los', {
@@ -584,13 +592,15 @@ export function MapViewport({
             <span className="truncate">
               {pickMode === 'pick_observer'
                 ? t('map.pickingObserverHint')
-                : pickMode === 'pick_target'
-                  ? t('map.pickingTargetHint')
-                  : pickMode === 'pick_poi'
-                    ? t('map.pickingPoiHint')
-                    : pickMode === 'pick_plugin_coords'
-                      ? pluginPickHint || t('map.pickingPoiHint')
-                      : t('map.pickingMoveObjectHint')}
+                : pickMode === 'pick_virtual_observer'
+                  ? t('map.pickingVirtualObserverHint')
+                  : pickMode === 'pick_target'
+                    ? t('map.pickingTargetHint')
+                    : pickMode === 'pick_poi'
+                      ? t('map.pickingPoiHint')
+                      : pickMode === 'pick_plugin_coords'
+                        ? pluginPickHint || t('map.pickingPoiHint')
+                        : t('map.pickingMoveObjectHint')}
             </span>
             <button
               type="button"

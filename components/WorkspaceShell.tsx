@@ -86,6 +86,7 @@ import { usePoiStore } from '@/modules/poi';
 import { GridModule } from '@/modules/grid';
 import '@/modules/devTools';
 import '@/modules/pmtiles';
+import '@/modules/deviceLocation';
 
 const ObservationToolsPanel = dynamic(
   () =>

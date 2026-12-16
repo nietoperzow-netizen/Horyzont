@@ -10,7 +10,9 @@ import { useAppStore } from '@/lib/store/appStore';
 import { useTheme } from '@/lib/theme';
 import type { Locale, SyncConfigState, WorkspaceMode } from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
+import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import { useGridStore } from '@/modules/grid/gridStore';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 
 interface TopHeaderProps {
@@ -55,6 +57,11 @@ export function TopHeader({
   const showObserverPosition = useGridStore((s) => s.showObserverPosition);
   const gridSystem = useGridStore((s) => s.system);
   const observer = useAppStore((s) => s.mapContext.observer);
+  const disabledModules = useAppStore((s) => s.disabledModules);
+  const headerPluginControls = pluginRegistry
+    .getAll()
+    .filter((p) => p.HeaderControlComponent && !disabledModules.includes(p.id))
+    .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 
   const observerCoordText =
     gridSystem === 'utm'
@@ -163,6 +170,19 @@ export function TopHeader({
 
       {/* Zone 2 & 3: Compact Icon Actions, Theme/Language Switchers, Primary Export */}
       <div className="relative z-20 flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {headerPluginControls.length > 0 && (
+          <div className="flex items-center gap-1.5 pr-2.5 mr-0.5 border-r border-[var(--border-subtle)] shrink-0">
+            {headerPluginControls.map((plugin) => {
+              const Control = plugin.HeaderControlComponent!;
+              return (
+                <ErrorBoundary key={plugin.id} moduleId={plugin.id} compact>
+                  <Control variant="header" />
+                </ErrorBoundary>
+              );
+            })}
+          </div>
+        )}
+
         {/* Operation Mode / HQ Switcher */}
         <button
           type="button"

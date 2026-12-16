@@ -18,20 +18,22 @@ import './globals.css';
 
 const defaultBrand = APP_BRAND.names.pl;
 
+const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var k='${APP_BRAND.technicalId}_theme';var t=localStorage.getItem(k)==='dark'?'dark':'light';var c=t==='dark'?'#0a0a0a':'#fafafa';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;var m=document.querySelector('meta[name="theme-color"]');if(m){m.removeAttribute('media');m.setAttribute('content',c);}var cs=document.querySelector('meta[name="color-scheme"]');if(cs){cs.setAttribute('content',t);}}catch(e){}})();`;
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fafafa' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
+  themeColor: '#fafafa',
 };
 
 export const metadata: Metadata = {
   title: defaultBrand.full,
   description: defaultBrand.tagline,
   applicationName: defaultBrand.short,
+  other: {
+    'color-scheme': 'light',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
@@ -70,6 +72,9 @@ export default function RootLayout({
       data-font-preset={DEFAULT_FONT_PRESET}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+      </head>
       <body
         suppressHydrationWarning
         className="font-sans bg-[var(--canvas-bg)] text-[var(--text-primary)] antialiased selection:bg-[var(--accent-primary)]/15 selection:text-[var(--text-primary)]"

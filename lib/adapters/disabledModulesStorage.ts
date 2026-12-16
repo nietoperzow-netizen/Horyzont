@@ -12,6 +12,7 @@ const VALID_TOGGLEABLE_PLUGIN_IDS = new Set<AppModuleId>([
   'gpsServer',
   'devTools',
   'pmtiles',
+  'deviceLocation',
 ]);
 
 export function sanitizeDisabledModules(raw: unknown): AppModuleId[] {

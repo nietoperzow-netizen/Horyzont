@@ -2,6 +2,22 @@ import type { VersionEntry } from "./version";
 
 export const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: '0.45.1',
+    date: '2026-12-16',
+    summaryPl:
+      'Zsynchronizowano kolor paska stanu urządzenia i tryb kolorów przeglądarki (meta theme-color oraz color-scheme) bezpośrednio z przełącznikiem motywu jasnego/ciemnego aplikacji PWA, usuwając blokujące reguły prefers-color-scheme oraz dodając wczesny skrypt inicjujący motyw przed hydratacją.',
+    summaryEn:
+      'Synchronized the device PWA status bar color and browser color scheme (meta theme-color and color-scheme) directly with the in-app light/dark theme toggle, removing static prefers-color-scheme overrides and adding a pre-hydration theme bootstrap script.',
+  },
+  {
+    version: '0.45.0',
+    date: '2026-12-16',
+    summaryPl:
+      'Dodano samodzielny moduł lokalizacji urządzenia (modules/deviceLocation/) z przyciskiem statusowym GPS na górnym pasku i w mobilnym menu systemowym SYS (zielony przy dokładnym sygnale, pomarańczowy przy słabym i czerwony przy błędzie), stałym przypisaniem rzeczywistego kursora Obserwatora do pozycji GPS urządzenia oraz niezależnym trybem Wirtualnego Obserwatora dla symulacji Viewshed i Line of Sight w innym punkcie mapy, wraz z opisem w dokumentacji.',
+    summaryEn:
+      'Added a self-contained device GPS location plugin (modules/deviceLocation/) with a status-colored GPS toggle in the desktop TopHeader and mobile SYS menu (green for good fix, amber for weak signal, red on error), continuous synchronization of the real Observer cursor to device GPS when active, and an independent Virtual Observer mode for Viewshed and Line of Sight simulations away from the operator position, plus dedicated module documentation.',
+  },
+  {
     version: '0.44.0',
     date: '2026-12-16',
     summaryPl:

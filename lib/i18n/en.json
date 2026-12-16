@@ -73,6 +73,7 @@
     "addObjectOnMapBtn": "Place object on map",
     "cancelPickBtn": "Cancel selection",
     "pickingObserverHint": "Click on the map to set the observation point",
+    "pickingVirtualObserverHint": "Click on the map to place the virtual simulation observer",
     "pickingTargetHint": "Click anywhere on the map to compute LoS line and terrain profile",
     "pickingObjectHint": "Click on the map to place the new object",
     "pickingPoiHint": "Click on the map to pick coordinates for this POI",
@@ -88,6 +89,14 @@
     "observerSource": "Observation point",
     "customPoint": "Custom map point",
     "observerCoords": "Observer coordinates",
+    "analysisOriginLabel": "Analysis origin",
+    "originObserverShort": "Observer (GPS)",
+    "originVirtualShort": "Virtual",
+    "pickVirtualBtn": "Pick virtual",
+    "gpsDeviceSourceOption": "Live device GPS position",
+    "virtualModeNotice": "Simulating from a virtual point — device GPS observer tracking stays active.",
+    "observerLockedToGpsNotice": "Observer locked to device GPS. Switch to «Virtual» to test another location.",
+    "virtualObserverCoords": "Virtual observer",
     "humanHeight": "Observer height (m)",
     "postureOffset": "Stance / mast offset (m)",
     "postureLying": "Prone (-1.4 m)",
@@ -549,8 +558,10 @@
     "mapSectionTitle": "Map actions",
     "addObjectHere": "Add object at this point",
     "setObserverHere": "Set observer here",
+    "setVirtualObserverHere": "Set virtual observer here",
     "checkLosHere": "Check LoS line here",
     "useObjectAsObserver": "Analyze visibility from here",
+    "useObjectAsVirtualObserver": "Simulate visibility from here (virtual)",
     "checkLosToObject": "Check LoS to object",
     "editObjectInPanel": "Show / edit in panel",
     "inspectObjectInPanel": "Show info",
@@ -978,6 +989,19 @@
     "browserStep2": "Select «Install app» or «Add to Home screen».",
     "browserIframeHint": "Browser install prompts may be disabled inside an embedded preview frame — open the app directly in a new tab if needed.",
     "confirmCloseBtn": "Got it"
+  },
+  "deviceLocation": {
+    "pluginTitle": "Device Location (GPS)",
+    "buttonLabel": "GPS",
+    "statusOff": "Disabled",
+    "statusConnecting": "Acquiring GPS...",
+    "statusGoodWithAccuracy": "Good fix · ±{accuracy} m",
+    "statusWeakWithAccuracy": "Weak signal · ±{accuracy} m",
+    "errorPermission": "Location permission denied",
+    "errorUnsupported": "Geolocation unavailable",
+    "errorTimeout": "GPS fix timed out",
+    "errorUnavailable": "Location unavailable",
+    "centerOnDeviceAction": "Center on GPS position"
   }
 }
 

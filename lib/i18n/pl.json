@@ -73,6 +73,7 @@
     "addObjectOnMapBtn": "Dodaj obiekt na mapie",
     "cancelPickBtn": "Anuluj wskazywanie",
     "pickingObserverHint": "Kliknij na mapie, aby ustawić punkt obserwacyjny",
+    "pickingVirtualObserverHint": "Kliknij na mapie, aby ustawić wirtualnego obserwatora do symulacji",
     "pickingTargetHint": "Kliknij dowolny punkt na mapie, aby wyliczyć linię LoS i profil",
     "pickingObjectHint": "Kliknij na mapie, aby umieścić nowy obiekt",
     "pickingPoiHint": "Kliknij na mapie, aby wskazać współrzędne dla punktu POI",
@@ -88,6 +89,14 @@
     "observerSource": "Punkt obserwacyjny",
     "customPoint": "Własny punkt na mapie",
     "observerCoords": "Współrzędne obserwatora",
+    "analysisOriginLabel": "Źródło analizy",
+    "originObserverShort": "Obserwator (GPS)",
+    "originVirtualShort": "Wirtualny",
+    "pickVirtualBtn": "Wskaż wirtualny",
+    "gpsDeviceSourceOption": "Pozycja GPS urządzenia",
+    "virtualModeNotice": "Symulacja z wirtualnego punktu — pozycja z GPS urządzenia działa niezależnie.",
+    "observerLockedToGpsNotice": "Obserwator przypięty do GPS urządzenia. Przełącz na «Wirtualny», aby sprawdzić inny punkt.",
+    "virtualObserverCoords": "Wirtualny obserwator",
     "humanHeight": "Wzrost obserwatora (m)",
     "postureOffset": "Korekta pozycji / maszt (m)",
     "postureLying": "Leżąca (-1.4 m)",
@@ -549,8 +558,10 @@
     "mapSectionTitle": "Akcje mapy",
     "addObjectHere": "Dodaj obiekt w tym punkcie",
     "setObserverHere": "Ustaw obserwatora tutaj",
+    "setVirtualObserverHere": "Ustaw wirtualnego obserwatora tutaj",
     "checkLosHere": "Sprawdź linię LoS tutaj",
     "useObjectAsObserver": "Analizuj widoczność stąd",
+    "useObjectAsVirtualObserver": "Symuluj widoczność stąd (wirtualny)",
     "checkLosToObject": "Sprawdź LoS do obiektu",
     "editObjectInPanel": "Pokaż / edytuj w panelu",
     "inspectObjectInPanel": "Pokaż informacje",
@@ -978,6 +989,19 @@
     "browserStep2": "Wybierz «Zainstaluj aplikację» lub «Dodaj do ekranu głównego».",
     "browserIframeHint": "W osadzonym oknie podglądu monit przeglądarki może być wyłączony — w takim przypadku otwórz aplikację bezpośrednio w nowej karcie.",
     "confirmCloseBtn": "Rozumiem"
+  },
+  "deviceLocation": {
+    "pluginTitle": "Lokalizacja urządzenia (GPS)",
+    "buttonLabel": "GPS",
+    "statusOff": "Wyłączony",
+    "statusConnecting": "Łączenie z GPS...",
+    "statusGoodWithAccuracy": "Dobry sygnał · ±{accuracy} m",
+    "statusWeakWithAccuracy": "Słaby sygnał · ±{accuracy} m",
+    "errorPermission": "Brak zgody na lokalizację",
+    "errorUnsupported": "Brak obsługi GPS w przeglądarce",
+    "errorTimeout": "Przekroczono czas odczytu GPS",
+    "errorUnavailable": "Brak sygnału lokalizacji",
+    "centerOnDeviceAction": "Wycentruj na pozycji GPS"
   }
 }
 

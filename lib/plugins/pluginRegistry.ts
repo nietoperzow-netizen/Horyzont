@@ -23,6 +23,10 @@ export interface HorizonPlugin {
     floatingPanelHost?: HTMLElement | null;
   }>;
   BottomTrayComponent?: ComponentType;
+  HeaderControlComponent?: ComponentType<{
+    variant: 'header' | 'mobileMenu';
+    onAction?: () => void;
+  }>;
   init?: () => void;
   destroy?: () => void;
 }

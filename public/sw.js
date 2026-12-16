@@ -1,6 +1,6 @@
 // Lightweight manual Service Worker for Horyzont PWA
 // Versioned cache tied to app release to guarantee clean shell updates.
-const CACHE_NAME = 'horyzont-shell-v0.44.0';
+const CACHE_NAME = 'horyzont-shell-v0.45.1';
 
 const PRECACHE_URLS = [
   '/',
