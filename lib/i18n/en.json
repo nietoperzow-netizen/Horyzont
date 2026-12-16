@@ -961,6 +961,23 @@
       "opt6_3": "Option 6.3",
       "opt6_4": "Option 6.4"
     }
+  },
+  "pwa": {
+    "installTitle": "App Installation (PWA)",
+    "installHint": "Install to your home screen or desktop as a standalone window with fast offline startup.",
+    "installButton": "Install app",
+    "installButtonIos": "Add to Home Screen (iOS)",
+    "installMenuSubtitle": "Standalone window & fast offline startup",
+    "guideModalTitle": "Install PWA",
+    "guideModalSubtitleIos": "Safari on iPhone / iPad",
+    "guideModalSubtitleBrowser": "Install via browser menu",
+    "iosStep1": "Tap the Share button on Safari's toolbar.",
+    "iosStep2": "Scroll down and choose «Add to Home Screen».",
+    "iosStep3": "Confirm the name and tap «Add» in the top-right corner.",
+    "browserStep1": "Open the browser menu or click the install icon on the right side of the address bar.",
+    "browserStep2": "Select «Install app» or «Add to Home screen».",
+    "browserIframeHint": "Browser install prompts may be disabled inside an embedded preview frame — open the app directly in a new tab if needed.",
+    "confirmCloseBtn": "Got it"
   }
 }
 

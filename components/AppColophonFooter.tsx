@@ -7,7 +7,7 @@ import {
   getBrandShortName,
 } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
-import { APP_VERSION, VERSION_HISTORY } from '@/lib/version';
+import { APP_RELEASE_DATE, APP_VERSION } from '@/lib/version';
 
 interface AppColophonFooterProps {
   unbordered?: boolean;
@@ -21,7 +21,7 @@ export function AppColophonFooter({
   const { locale } = useI18n();
 
   const releaseMonthYear = useMemo(() => {
-    const rawDate = VERSION_HISTORY[0]?.date ?? '2026-12-15';
+    const rawDate = APP_RELEASE_DATE;
     const [yearPart, monthPart] = rawDate.split('-');
     const yearNum = Number(yearPart);
     const monthNum = Number(monthPart);

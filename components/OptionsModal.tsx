@@ -16,6 +16,7 @@ import { AppColophonFooter } from './AppColophonFooter';
 
 import type { ShellModePreference } from '@/lib/adapters/uiLayoutStorage';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { PWAInstallButton } from './pwa/PWAInstallButton';
 
 type OptionsTabId = 'plugins' | 'map' | 'interface';
 
@@ -252,43 +253,44 @@ export function OptionsModal({ open, onClose }: OptionsModalProps) {
       )}
 
       {activeTab === 'interface' && (
-        <div
-          role="tabpanel"
-          className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-3 space-y-2.5"
-        >
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-[var(--text-primary)]">
-              {t('options.interface.shellModeLabel')}
+        <div role="tabpanel" className="space-y-3">
+          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-3 space-y-2.5">
+            <div className="space-y-1">
+              <div className="text-xs font-medium text-[var(--text-primary)]">
+                {t('options.interface.shellModeLabel')}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+                {t('options.interface.shellModeHint')}
+              </div>
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] leading-snug">
-              {t('options.interface.shellModeHint')}
-            </div>
+            <SegmentedControl
+              size="sm"
+              ariaLabel={t('options.interface.shellModeLabel')}
+              value={uiLayout.shellMode}
+              onChange={(val) =>
+                updateUiLayoutPreferences({
+                  shellMode: val as ShellModePreference,
+                })
+              }
+              className="w-full grid grid-cols-3"
+              options={[
+                {
+                  value: 'auto',
+                  label: t('options.interface.shellModeAuto'),
+                },
+                {
+                  value: 'desktop',
+                  label: t('options.interface.shellModeDesktop'),
+                },
+                {
+                  value: 'mobile',
+                  label: t('options.interface.shellModeMobile'),
+                },
+              ]}
+            />
           </div>
-          <SegmentedControl
-            size="sm"
-            ariaLabel={t('options.interface.shellModeLabel')}
-            value={uiLayout.shellMode}
-            onChange={(val) =>
-              updateUiLayoutPreferences({
-                shellMode: val as ShellModePreference,
-              })
-            }
-            className="w-full grid grid-cols-3"
-            options={[
-              {
-                value: 'auto',
-                label: t('options.interface.shellModeAuto'),
-              },
-              {
-                value: 'desktop',
-                label: t('options.interface.shellModeDesktop'),
-              },
-              {
-                value: 'mobile',
-                label: t('options.interface.shellModeMobile'),
-              },
-            ]}
-          />
+
+          <PWAInstallButton variant="card" />
         </div>
       )}
 

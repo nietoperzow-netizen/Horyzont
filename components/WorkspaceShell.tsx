@@ -8,6 +8,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import dynamic from 'next/dynamic';
 import { motion } from 'motion/react';
 import { APP_BRAND } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
@@ -74,33 +75,81 @@ import type {
 import { TopHeader } from './TopHeader';
 import { ActivityRail } from './ActivityRail';
 import { MapViewport, type MapPickMode } from './MapViewport';
-import { ObservationToolsPanel } from './panels/ObservationToolsPanel';
-import { WorkspaceTreePanel } from './WorkspaceTreePanel';
-import { OperationManifestModal } from './OperationManifestModal';
-import { OperationModeModal } from './OperationModeModal';
-import { OperatorIdentityModal } from './OperatorIdentityModal';
-import { ChangelogModal } from './ChangelogModal';
-import { SyncConfigModal } from './SyncConfigModal';
-import { OptionsModal } from './OptionsModal';
 import '@/modules/weather';
 import '@/modules/visibility';
 import '@/modules/los';
-import {
-  MapDrawingModule,
-  SymbolLibraryPanel,
-  useDrawingStore,
-} from '@/modules/drawing';
-import {
-  LayerManagerModule,
-  TargetLayerPickerModal,
-} from '@/modules/layers';
+import { MapDrawingModule, useDrawingStore } from '@/modules/drawing';
 import '@/modules/chat';
 import '@/modules/gpsServer';
 import '@/modules/poi';
-import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
+import { usePoiStore } from '@/modules/poi';
 import { GridModule } from '@/modules/grid';
 import '@/modules/devTools';
 import '@/modules/pmtiles';
+
+const ObservationToolsPanel = dynamic(
+  () =>
+    import('./panels/ObservationToolsPanel').then(
+      (m) => m.ObservationToolsPanel
+    ),
+  { ssr: false }
+);
+const WorkspaceTreePanel = dynamic(
+  () => import('./WorkspaceTreePanel').then((m) => m.WorkspaceTreePanel),
+  { ssr: false }
+);
+const SymbolLibraryPanel = dynamic(
+  () =>
+    import('@/modules/drawing/SymbolLibraryPanel').then(
+      (m) => m.SymbolLibraryPanel
+    ),
+  { ssr: false }
+);
+const LayerManagerModule = dynamic(
+  () =>
+    import('@/modules/layers/LayerManagerModule').then(
+      (m) => m.LayerManagerModule
+    ),
+  { ssr: false }
+);
+const TargetLayerPickerModal = dynamic(
+  () =>
+    import('@/modules/layers/TargetLayerPickerModal').then(
+      (m) => m.TargetLayerPickerModal
+    ),
+  { ssr: false }
+);
+const PoiFloatingPanel = dynamic(
+  () =>
+    import('@/modules/poi/PoiFloatingPanel').then((m) => m.PoiFloatingPanel),
+  { ssr: false }
+);
+const OperationManifestModal = dynamic(
+  () =>
+    import('./OperationManifestModal').then((m) => m.OperationManifestModal),
+  { ssr: false }
+);
+const OperationModeModal = dynamic(
+  () => import('./OperationModeModal').then((m) => m.OperationModeModal),
+  { ssr: false }
+);
+const OperatorIdentityModal = dynamic(
+  () =>
+    import('./OperatorIdentityModal').then((m) => m.OperatorIdentityModal),
+  { ssr: false }
+);
+const ChangelogModal = dynamic(
+  () => import('./ChangelogModal').then((m) => m.ChangelogModal),
+  { ssr: false }
+);
+const SyncConfigModal = dynamic(
+  () => import('./SyncConfigModal').then((m) => m.SyncConfigModal),
+  { ssr: false }
+);
+const OptionsModal = dynamic(
+  () => import('./OptionsModal').then((m) => m.OptionsModal),
+  { ssr: false }
+);
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import {
   useAppStore,
@@ -132,14 +181,27 @@ import { useDevToolsStore } from '@/modules/devTools/devToolsStore';
 import {
   MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
   MobileLeftRail,
-  MobileRadialContextMenu,
   MobileRightEdgeTrigger,
   MobileSideDrawerHost,
-  MobileSystemActionsPanel,
   type MobileDrawerPanelId,
   type MobileDrawerSide,
   type MobileRailSlotDefinition,
 } from './mobile';
+
+const MobileRadialContextMenu = dynamic(
+  () =>
+    import('./mobile/MobileRadialContextMenu').then(
+      (m) => m.MobileRadialContextMenu
+    ),
+  { ssr: false }
+);
+const MobileSystemActionsPanel = dynamic(
+  () =>
+    import('./mobile/MobileSystemActionsPanel').then(
+      (m) => m.MobileSystemActionsPanel
+    ),
+  { ssr: false }
+);
 
 const LEFT_RAIL_PANELS = getPanelsForSlot('left_rail');
 
@@ -3060,54 +3122,66 @@ export function WorkspaceShell() {
         </div>
       </main>
 
-      <OperationManifestModal
-        open={hqModalOpen}
-        manifest={bundle.operationManifest}
-        roster={bundle.operationRoster}
-        onClose={() => setHqModalOpen(false)}
-        onSaveManifest={handleUpdateOperationManifest}
-      />
-      <OperationModeModal
-        open={modeModalOpen}
-        currentMode={bundle.workspaceMode ?? 'hq_create'}
-        currentOperationName={bundle.operationName}
-        currentUserId={bundle.operatorIdentity.uid}
-        currentCallsign={bundle.operatorIdentity.displayName}
-        syncConfig={bundle.syncConfig ?? syncConfig}
-        onClose={() => {
-          setModeModalOpen(false);
-          if (!bundle.modeSelected) {
-            setBundle((prev) => ({ ...prev, modeSelected: true }));
-          }
-        }}
-        onCreateHqOperation={handleCreateHqOperation}
-        onJoinFieldOperation={handleJoinFieldOperation}
-      />
-      <OperatorIdentityModal
-        open={identityModalOpen}
-        onClose={() => setIdentityModalOpen(false)}
-        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-        identityLocked={Boolean(bundle.identityLocked)}
-        operatorIdentity={bundle.operatorIdentity}
-        operationManifest={bundle.operationManifest}
-        onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
-      />
-      <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
-      <OptionsModal
-        open={optionsModalOpen}
-        onClose={() => setOptionsModalOpen(false)}
-      />
-      <SyncConfigModal
-        open={syncModalOpen}
-        syncConfig={bundle.syncConfig ?? syncConfig}
-        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-        onClose={() => setSyncModalOpen(false)}
-        onSaveSyncConfig={(nextConfig) => {
-          setSyncConfig(nextConfig);
-          setBundle((prev) => ({ ...prev, syncConfig: nextConfig }));
-        }}
-        onSyncWorkspace={handleSyncWorkspaceToBackend}
-      />
+      {hqModalOpen && (
+        <OperationManifestModal
+          open={hqModalOpen}
+          manifest={bundle.operationManifest}
+          roster={bundle.operationRoster}
+          onClose={() => setHqModalOpen(false)}
+          onSaveManifest={handleUpdateOperationManifest}
+        />
+      )}
+      {modeModalOpen && (
+        <OperationModeModal
+          open={modeModalOpen}
+          currentMode={bundle.workspaceMode ?? 'hq_create'}
+          currentOperationName={bundle.operationName}
+          currentUserId={bundle.operatorIdentity.uid}
+          currentCallsign={bundle.operatorIdentity.displayName}
+          syncConfig={bundle.syncConfig ?? syncConfig}
+          onClose={() => {
+            setModeModalOpen(false);
+            if (!bundle.modeSelected) {
+              setBundle((prev) => ({ ...prev, modeSelected: true }));
+            }
+          }}
+          onCreateHqOperation={handleCreateHqOperation}
+          onJoinFieldOperation={handleJoinFieldOperation}
+        />
+      )}
+      {identityModalOpen && (
+        <OperatorIdentityModal
+          open={identityModalOpen}
+          onClose={() => setIdentityModalOpen(false)}
+          workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+          identityLocked={Boolean(bundle.identityLocked)}
+          operatorIdentity={bundle.operatorIdentity}
+          operationManifest={bundle.operationManifest}
+          onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
+        />
+      )}
+      {changelogOpen && (
+        <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+      )}
+      {optionsModalOpen && (
+        <OptionsModal
+          open={optionsModalOpen}
+          onClose={() => setOptionsModalOpen(false)}
+        />
+      )}
+      {syncModalOpen && (
+        <SyncConfigModal
+          open={syncModalOpen}
+          syncConfig={bundle.syncConfig ?? syncConfig}
+          workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+          onClose={() => setSyncModalOpen(false)}
+          onSaveSyncConfig={(nextConfig) => {
+            setSyncConfig(nextConfig);
+            setBundle((prev) => ({ ...prev, syncConfig: nextConfig }));
+          }}
+          onSyncWorkspace={handleSyncWorkspaceToBackend}
+        />
+      )}
       <ErrorBoundary moduleId="layers" compact>
         <TargetLayerPickerModal />
       </ErrorBoundary>

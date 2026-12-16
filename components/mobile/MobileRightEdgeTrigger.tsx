@@ -66,7 +66,7 @@ export function MobileRightEdgeTrigger({
         aria-label={t('mobileShell.openRightDrawer')}
         className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2 z-[26] min-w-[44px] min-h-[56px] flex items-center justify-end pr-[env(safe-area-inset-right)] cursor-pointer group focus-visible:outline-none"
       >
-        <span className="w-7 h-12 rounded-l-[6px] border border-r-0 border-[var(--border-strong)] bg-[var(--surface-elevated)]/95 backdrop-blur-md text-[var(--text-primary)] shadow-[var(--shadow-popover)] flex items-center justify-center group-hover:bg-[var(--surface-hover)] group-active:scale-95 transition-all">
+        <span className="w-7 h-12 rounded-l-[6px] border border-r-0 border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-popover)] flex items-center justify-center group-hover:bg-[var(--surface-hover)] group-active:scale-95 transition-all">
           <ChevronLeft className="w-4 h-4 shrink-0" />
         </span>
       </button>

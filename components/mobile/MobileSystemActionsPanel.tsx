@@ -20,6 +20,7 @@ import type { Locale, SyncConfigState, WorkspaceMode } from '@/lib/types/domain'
 import { APP_VERSION } from '@/lib/version';
 import { useGridStore } from '@/modules/grid/gridStore';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface MobileSystemActionsPanelProps {
   workspaceMode: WorkspaceMode;
@@ -262,6 +263,9 @@ export function MobileSystemActionsPanel({
           </span>
         </button>
       )}
+
+      {/* PWA Install Trigger (auto-hidden when already standalone) */}
+      <PWAInstallButton variant="menuRow" />
 
       {/* Save / Export Project State */}
       <button

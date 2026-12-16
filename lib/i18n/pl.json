@@ -961,6 +961,23 @@
       "opt6_3": "Opcja 6.3",
       "opt6_4": "Opcja 6.4"
     }
+  },
+  "pwa": {
+    "installTitle": "Instalacja aplikacji (PWA)",
+    "installHint": "Zainstaluj na ekranie głównym jako samodzielne okno gotowe do szybkiego startu offline.",
+    "installButton": "Zainstaluj aplikację",
+    "installButtonIos": "Dodaj do ekranu (iOS)",
+    "installMenuSubtitle": "Samodzielne okno i szybki start offline",
+    "guideModalTitle": "Instalacja PWA",
+    "guideModalSubtitleIos": "Safari na iPhone / iPad",
+    "guideModalSubtitleBrowser": "Instalacja przez menu przeglądarki",
+    "iosStep1": "Stuknij przycisk Udostępnij na pasku przeglądarki Safari.",
+    "iosStep2": "Przewiń listę w dół i wybierz «Do ekranu początkowego».",
+    "iosStep3": "Potwierdź nazwę «Horyzont» i stuknij «Dodaj» w prawym górnym rogu.",
+    "browserStep1": "Otwórz menu przeglądarki lub kliknij ikonę instalacji po prawej stronie paska adresu.",
+    "browserStep2": "Wybierz «Zainstaluj aplikację» lub «Dodaj do ekranu głównego».",
+    "browserIframeHint": "W osadzonym oknie podglądu monit przeglądarki może być wyłączony — w takim przypadku otwórz aplikację bezpośrednio w nowej karcie.",
+    "confirmCloseBtn": "Rozumiem"
   }
 }
 

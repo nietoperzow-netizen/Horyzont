@@ -655,7 +655,7 @@ export function MapViewport({
               onClick={() => mapRef.current?.zoomIn()}
               title={t('map.zoomIn')}
               aria-label={t('map.zoomIn')}
-              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--ring-card)] shrink-0"
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--ring-card)] shrink-0"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -677,10 +677,10 @@ export function MapViewport({
                   ? t('map.basemapSwitchToLight')
                   : t('map.basemapSwitchToDark')
               }
-              className={`relative min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
+              className={`relative min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] border flex items-center justify-center cursor-pointer transition-colors shadow-[var(--ring-card)] shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-strong)] ${
                 basemapMode === 'dark'
                   ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-fg)] hover:opacity-90'
-                  : 'bg-[var(--surface-elevated)]/95 border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+                  : 'bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)]'
               }`}
             >
               <MapIcon className="w-4 h-4 shrink-0" />
@@ -704,7 +704,7 @@ export function MapViewport({
               onClick={() => mapRef.current?.zoomOut()}
               title={t('map.zoomOut')}
               aria-label={t('map.zoomOut')}
-              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--ring-card)] shrink-0"
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-hover)] active:scale-95 flex items-center justify-center cursor-pointer transition-all shadow-[var(--ring-card)] shrink-0"
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -799,10 +799,10 @@ export function MapViewport({
       {/* Bottom-Left Coordinate & Elevation Readout */}
       {uiLayout.showMapCoordsBar && (
         <div
-          className={`absolute z-20 bg-[var(--surface-elevated)]/95 backdrop-blur-md border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] max-w-[calc(100%-24px)] shadow-[var(--ring-card)] ${
+          className={`absolute z-20 border border-[var(--border-subtle)] rounded-[6px] px-3 py-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] max-w-[calc(100%-24px)] shadow-[var(--ring-card)] ${
             mobileMode
-              ? 'bottom-2.5 left-2.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]'
-              : 'bottom-3 left-3'
+              ? 'bottom-2.5 left-2.5 bg-[var(--surface-elevated)] pb-[calc(0.375rem+env(safe-area-inset-bottom))]'
+              : 'bottom-3 left-3 bg-[var(--surface-elevated)]/95 backdrop-blur-md'
           }`}
         >
           {uiLayout.showSecondaryWgs84 && (
