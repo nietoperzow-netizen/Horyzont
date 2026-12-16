@@ -5,9 +5,17 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.43.2';
+export const APP_VERSION = '0.43.3';
 
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: '0.43.3',
+    date: '2026-12-16',
+    summaryPl:
+      'Naprawiono rysowanie wszystkich ścieżek pomiędzy poziomami mobilnego menu kołowego (usunięto filtr SVG feGaussianBlur oparty na objectBoundingBox, który ukrywał linie pionowe i poziome, zastępując go warstwowymi liniami SVG) oraz usunięto rozmycie mapy (backdrop-blur) pod otwartym menu w celu odciążenia CPU i pamięci RAM.',
+    summaryEn:
+      'Fixed missing vertical and horizontal radial menu ray paths in MobileRadialContextMenu (replaced the objectBoundingBox feGaussianBlur SVG filter with crisp layered SVG strokes) and removed backdrop blur behind the radial menu overlay to keep the map sharp and lower CPU/RAM overhead.',
+  },
   {
     version: '0.43.2',
     date: '2026-12-15',

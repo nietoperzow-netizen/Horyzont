@@ -482,12 +482,12 @@ function MobileRadialContextMenuInner({
             onClose();
           }
         }}
-        className="absolute inset-0 bg-[var(--canvas-bg)]/35 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-[var(--canvas-bg)]/20"
       />
 
       {/* Top-of-Map Hover / Active Selection Path Hint Bar */}
       <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-[46] max-w-[calc(100%-96px)] flex flex-col items-center gap-1.5">
-        <div className="pointer-events-auto px-3 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-elevated)]/95 backdrop-blur-md shadow-[var(--shadow-popover)] flex items-center gap-2 text-xs">
+        <div className="pointer-events-auto px-3 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] flex items-center gap-2 text-xs">
           {selectedCat ? (
             <>
               <span
@@ -548,22 +548,11 @@ function MobileRadialContextMenuInner({
         )}
       </div>
 
-      {/* SVG Radial Rays, Sector Arcs & Glow Trail */}
+      {/* SVG Radial Rays, Sector Arcs & Layered Path Highlight */}
       <svg
-        width={layout.w}
-        height={layout.h}
-        className="pointer-events-none absolute inset-0 overflow-visible"
+        className="pointer-events-none absolute inset-0 w-full h-full overflow-visible z-[41]"
         aria-hidden="true"
       >
-        <defs>
-          <filter id="horizon-radial-glow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
 
         {/* Subtle Base Concentric Guides */}
         <circle
@@ -611,7 +600,6 @@ function MobileRadialContextMenuInner({
                 fillOpacity={active ? 0.24 : 0.85}
                 stroke={active ? cat.colorVar : 'var(--border-subtle)'}
                 strokeWidth={active ? 2 : 1}
-                filter={active ? 'url(#horizon-radial-glow)' : undefined}
               />
             );
           })}
@@ -639,7 +627,6 @@ function MobileRadialContextMenuInner({
                 fillOpacity={active ? 0.28 : 0.88}
                 stroke={active ? selectedCat.colorVar : 'var(--border-subtle)'}
                 strokeWidth={active ? 2 : 1}
-                filter={active ? 'url(#horizon-radial-glow)' : undefined}
               />
             );
           })}
@@ -650,17 +637,30 @@ function MobileRadialContextMenuInner({
           if (!pos) return null;
           const active = selectedCat?.id === cat.id;
           return (
-            <line
-              key={`ray1-${cat.id}`}
-              x1={cx}
-              y1={cy}
-              x2={pos.x}
-              y2={pos.y}
-              stroke={active ? cat.colorVar : 'var(--border-subtle)'}
-              strokeWidth={active ? 2.5 : 1}
-              strokeOpacity={active ? 0.95 : 0.65}
-              filter={active ? 'url(#horizon-radial-glow)' : undefined}
-            />
+            <React.Fragment key={`ray1-${cat.id}`}>
+              {active && (
+                <line
+                  x1={cx}
+                  y1={cy}
+                  x2={pos.x}
+                  y2={pos.y}
+                  stroke={cat.colorVar}
+                  strokeWidth={7}
+                  strokeOpacity={0.24}
+                  strokeLinecap="round"
+                />
+              )}
+              <line
+                x1={cx}
+                y1={cy}
+                x2={pos.x}
+                y2={pos.y}
+                stroke={active ? cat.colorVar : 'var(--border-hover)'}
+                strokeWidth={active ? 2.5 : 1.5}
+                strokeOpacity={active ? 1 : 0.82}
+                strokeLinecap="round"
+              />
+            </React.Fragment>
           );
         })}
 
@@ -672,17 +672,30 @@ function MobileRadialContextMenuInner({
             if (!pos2) return null;
             const active = activeOptId === opt.id;
             return (
-              <line
-                key={`ray2-${opt.id}`}
-                x1={activeRing1Pos.x}
-                y1={activeRing1Pos.y}
-                x2={pos2.x}
-                y2={pos2.y}
-                stroke={active ? selectedCat.colorVar : selectedCat.colorVar}
-                strokeWidth={active ? 2.5 : 1.2}
-                strokeOpacity={active ? 1 : 0.38}
-                filter={active ? 'url(#horizon-radial-glow)' : undefined}
-              />
+              <React.Fragment key={`ray2-${opt.id}`}>
+                {active && (
+                  <line
+                    x1={activeRing1Pos.x}
+                    y1={activeRing1Pos.y}
+                    x2={pos2.x}
+                    y2={pos2.y}
+                    stroke={selectedCat.colorVar}
+                    strokeWidth={7}
+                    strokeOpacity={0.26}
+                    strokeLinecap="round"
+                  />
+                )}
+                <line
+                  x1={activeRing1Pos.x}
+                  y1={activeRing1Pos.y}
+                  x2={pos2.x}
+                  y2={pos2.y}
+                  stroke={selectedCat.colorVar}
+                  strokeWidth={active ? 2.5 : 1.5}
+                  strokeOpacity={active ? 1 : 0.6}
+                  strokeLinecap="round"
+                />
+              </React.Fragment>
             );
           })}
 
@@ -694,9 +707,8 @@ function MobileRadialContextMenuInner({
             r={25}
             fill="none"
             stroke={selectedCat.colorVar}
-            strokeWidth={1.5}
-            strokeOpacity={0.6}
-            filter="url(#horizon-radial-glow)"
+            strokeWidth={2}
+            strokeOpacity={0.55}
           />
         )}
       </svg>
