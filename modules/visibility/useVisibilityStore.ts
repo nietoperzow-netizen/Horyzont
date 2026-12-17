@@ -1,9 +1,6 @@
 import { create } from 'zustand';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
-import {
-  getActiveAnalysisObserver,
-  useAppStore,
-} from '@/lib/store/appStore';
+import { useAppStore } from '@/lib/store/appStore';
 import type { ViewshedResult, VisibilityConfig } from '@/lib/types/domain';
 import { computeViewshed } from '@/lib/visibility/visibilityEngine';
 
@@ -41,13 +38,6 @@ function pushObserverToAppStore(
       targetHeightM: config.targetHeightM,
       earthCurvature: config.earthCurvature,
     },
-    virtualObserver: {
-      ...prev.virtualObserver,
-      humanHeightM: config.observerHumanHeightM,
-      postureOffsetM: config.postureOffsetM,
-      targetHeightM: config.targetHeightM,
-      earthCurvature: config.earthCurvature,
-    },
     ...(viewshedActive !== undefined
       ? { viewshedActive }
       : { viewshedActive: prev.viewshedActive }),
@@ -57,7 +47,6 @@ function pushObserverToAppStore(
 export interface VisibilityStoreState {
   config: VisibilityConfig;
   observerGroundElevationM: number;
-  hasCustomVirtualPoint: boolean;
   viewshedResult: ViewshedResult | null;
   isComputing: boolean;
   progressPercent: number;
@@ -69,16 +58,7 @@ export interface VisibilityStoreState {
     objectId?: string | null,
     postureOffsetM?: number
   ) => void;
-  setAnalysisOriginMode: (mode: 'observer' | 'virtual') => void;
-  setVirtualObserverPoint: (
-    lat: number,
-    lon: number,
-    elevM?: number,
-    objectId?: string | null,
-    postureOffsetM?: number
-  ) => void;
   refreshObserverElevation: (lat: number, lon: number) => void;
-  refreshVirtualObserverElevation: (lat: number, lon: number) => void;
   computeViewshed: () => Promise<void>;
   clearViewshed: () => void;
   resetEphemeral: () => void;
@@ -87,7 +67,6 @@ export interface VisibilityStoreState {
 export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
   config: { ...DEFAULT_VISIBILITY_CONFIG },
   observerGroundElevationM: 850,
-  hasCustomVirtualPoint: false,
   viewshedResult: null,
   isComputing: false,
   progressPercent: 0,
@@ -125,49 +104,6 @@ export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
     }
   },
 
-  setAnalysisOriginMode: (mode) => {
-    const prev = useAppStore.getState().mapContext;
-    if (mode === 'virtual' && !get().hasCustomVirtualPoint) {
-      useAppStore.getState().setMapContext({
-        analysisOriginMode: 'virtual',
-        virtualObserver: { ...prev.observer },
-      });
-      return;
-    }
-    useAppStore.getState().setMapContext({ analysisOriginMode: mode });
-  },
-
-  setVirtualObserverPoint: (lat, lon, elevM, objectId = null, postureOffsetM) => {
-    const cur = get().config;
-    const prevCtx = useAppStore.getState().mapContext;
-    const nextPosture = postureOffsetM ?? cur.postureOffsetM;
-    if (postureOffsetM !== undefined) {
-      set({
-        config: { ...cur, postureOffsetM: nextPosture },
-        hasCustomVirtualPoint: true,
-      });
-    } else {
-      set({ hasCustomVirtualPoint: true });
-    }
-    const nextElev = elevM ?? prevCtx.virtualObserver.groundElevationM;
-    useAppStore.getState().setMapContext({
-      analysisOriginMode: 'virtual',
-      virtualObserver: {
-        observerObjectId: objectId ?? null,
-        lat,
-        lon,
-        groundElevationM: nextElev,
-        humanHeightM: cur.observerHumanHeightM,
-        postureOffsetM: nextPosture,
-        targetHeightM: cur.targetHeightM,
-        earthCurvature: cur.earthCurvature,
-      },
-    });
-    if (elevM === undefined) {
-      get().refreshVirtualObserverElevation(lat, lon);
-    }
-  },
-
   refreshObserverElevation: (lat, lon) => {
     sharedElevationProvider.getElevation(lat, lon).then((sample) => {
       const current = get().config;
@@ -181,46 +117,16 @@ export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
     });
   },
 
-  refreshVirtualObserverElevation: (lat, lon) => {
-    sharedElevationProvider.getElevation(lat, lon).then((sample) => {
-      const currentCtx = useAppStore.getState().mapContext;
-      const vObs = currentCtx.virtualObserver;
-      if (Math.abs(vObs.lat - lat) < 1e-6 && Math.abs(vObs.lon - lon) < 1e-6) {
-        useAppStore.getState().setMapContext({
-          virtualObserver: {
-            ...vObs,
-            groundElevationM: sample.elevationM,
-          },
-        });
-      }
-    });
-  },
-
   computeViewshed: async () => {
     activeAbortController?.abort();
     const controller = new AbortController();
     activeAbortController = controller;
 
-    const baseConfig = get().config;
-    const activeOrigin = getActiveAnalysisObserver(
-      useAppStore.getState().mapContext
-    );
-    const effectiveConfig: VisibilityConfig = {
-      ...baseConfig,
-      observerObjectId: activeOrigin.observerObjectId,
-      observerLat: activeOrigin.lat,
-      observerLon: activeOrigin.lon,
-      observerHumanHeightM: activeOrigin.humanHeightM,
-      postureOffsetM: activeOrigin.postureOffsetM,
-      targetHeightM: activeOrigin.targetHeightM,
-      earthCurvature: activeOrigin.earthCurvature,
-    };
-
     set({ isComputing: true, progressPercent: 0 });
     try {
       const result = await computeViewshed(
         sharedElevationProvider,
-        effectiveConfig,
+        get().config,
         (pct) => set({ progressPercent: pct }),
         controller.signal
       );
@@ -249,23 +155,9 @@ export const useVisibilityStore = create<VisibilityStoreState>((set, get) => ({
     set({
       config: nextConfig,
       observerGroundElevationM: 850,
-      hasCustomVirtualPoint: false,
       viewshedResult: null,
       isComputing: false,
       progressPercent: 0,
-    });
-    useAppStore.getState().setMapContext({
-      analysisOriginMode: 'observer',
-      virtualObserver: {
-        observerObjectId: null,
-        lat: DEFAULT_VISIBILITY_CONFIG.observerLat,
-        lon: DEFAULT_VISIBILITY_CONFIG.observerLon,
-        groundElevationM: 850,
-        humanHeightM: DEFAULT_VISIBILITY_CONFIG.observerHumanHeightM,
-        postureOffsetM: DEFAULT_VISIBILITY_CONFIG.postureOffsetM,
-        targetHeightM: DEFAULT_VISIBILITY_CONFIG.targetHeightM,
-        earthCurvature: DEFAULT_VISIBILITY_CONFIG.earthCurvature,
-      },
     });
     pushObserverToAppStore(nextConfig, 850, false);
     get().refreshObserverElevation(nextConfig.observerLat, nextConfig.observerLon);

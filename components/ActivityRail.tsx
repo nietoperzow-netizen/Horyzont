@@ -16,11 +16,6 @@ import {
   Shapes,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { renderPluginIcon } from '@/lib/plugins/pluginIcons';
-import {
-  resolvePluginTitle,
-  type HorizonPlugin,
-} from '@/lib/plugins/pluginRegistry';
 import { useAppStore } from '@/lib/store/appStore';
 import type { PanelRegistryEntry, SidebarPanelId } from './panels/panelRegistry';
 
@@ -57,11 +52,6 @@ interface ActivityRailProps {
   onToggleGridPanel: () => void;
   optionsOpen: boolean;
   onOpenOptions: () => void;
-  externalPlugins?: HorizonPlugin[];
-  activeExternalLeftId?: string | null;
-  openExternalFloatingIds?: string[];
-  activeExternalBottomId?: string | null;
-  onToggleExternalPlugin?: (plugin: HorizonPlugin) => void;
 }
 
 export function ActivityRail({
@@ -82,13 +72,8 @@ export function ActivityRail({
   onToggleGridPanel,
   optionsOpen,
   onOpenOptions,
-  externalPlugins = [],
-  activeExternalLeftId = null,
-  openExternalFloatingIds = [],
-  activeExternalBottomId = null,
-  onToggleExternalPlugin,
 }: ActivityRailProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const disabledModules = useAppStore((s) => s.disabledModules);
   const visibilityToolsEnabled =
     !disabledModules.includes('visibility') || !disabledModules.includes('los');
@@ -228,37 +213,6 @@ export function ActivityRail({
           >
             <Mountain className="w-4 h-4" />
           </button>
-        )}
-
-        {/* Runtime External Plugins Section */}
-        {externalPlugins.length > 0 && onToggleExternalPlugin && (
-          <>
-            <div className="w-6 h-px bg-[var(--border-subtle)] my-1" aria-hidden="true" />
-            {externalPlugins.map((plugin) => {
-              const placement = plugin.placement?.desktop ?? 'left_drawer';
-              const isActive =
-                placement === 'floating'
-                  ? openExternalFloatingIds.includes(plugin.id)
-                  : placement === 'bottom_tray'
-                    ? activeExternalBottomId === plugin.id
-                    : activeExternalLeftId === plugin.id;
-              const label = resolvePluginTitle(plugin, locale, t);
-              return (
-                <button
-                  key={plugin.id}
-                  type="button"
-                  onClick={() => onToggleExternalPlugin(plugin)}
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={isActive}
-                  data-external-plugin-id={plugin.id}
-                  className={`${iconBtnBase} ${getBtnTone(isActive)}`}
-                >
-                  {renderPluginIcon(plugin.iconName, 'w-4 h-4')}
-                </button>
-              );
-            })}
-          </>
         )}
       </div>
 

@@ -1,12 +1,7 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
-
-const WeatherModule = dynamic(
-  () => import('./WeatherModule').then((m) => m.WeatherModule),
-  { ssr: false }
-);
+import { WeatherModule } from './WeatherModule';
 
 export { WeatherModule } from './WeatherModule';
 export {

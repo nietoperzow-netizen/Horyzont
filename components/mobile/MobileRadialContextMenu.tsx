@@ -183,17 +183,6 @@ function buildSectorPath(
   ].join(' ');
 }
 
-function buildHexagonPoints(cx: number, cy: number, radius: number): string {
-  const points: string[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 3) * i;
-    const x = cx + radius * Math.cos(angle);
-    const y = cy + radius * Math.sin(angle);
-    points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-  }
-  return points.join(' ');
-}
-
 interface PositionedNode {
   x: number;
   y: number;
@@ -453,29 +442,24 @@ function MobileRadialContextMenuInner({
     isActive: boolean,
     accentColor: string
   ): React.CSSProperties => {
-    // Sector wedges and hexagons are drawn and highlighted cleanly in the SVG layer
-    // so the interactive 44x44px hit-target buttons never show square box shadows or clipped borders.
-    if (nodeShape !== 'circle') {
-      return {};
-    }
-    return {
+    const base: React.CSSProperties = {
       borderColor: isActive ? accentColor : undefined,
       boxShadow: isActive
         ? `0 0 18px 2px ${accentColor}, 0 0 0 1.5px ${accentColor}`
         : undefined,
     };
+    if (nodeShape === 'hexagon') {
+      return {
+        ...base,
+        clipPath:
+          'polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%)',
+        borderRadius: 0,
+      };
+    }
+    return base;
   };
 
   const ring1StepAngle = (Math.PI * 2) / Math.max(1, categories.length);
-  const ring2OptionCount = selectedCat ? selectedCat.options.length : 0;
-  const ring2FanSpread = Math.min(
-    Math.PI * 0.72,
-    Math.max(0.7, ring2OptionCount * 0.36)
-  );
-  const ring2SectorHalfStep =
-    ring2OptionCount > 1
-      ? Math.min(0.24, (ring2FanSpread / (ring2OptionCount - 1)) * 0.43)
-      : 0.24;
   const activeRing1Pos = selectedCat ? ring1Positions.get(selectedCat.id) : null;
   const activeRing2Pos = activeOpt ? ring2Positions.get(activeOpt.id) : null;
 
@@ -570,31 +554,27 @@ function MobileRadialContextMenuInner({
         aria-hidden="true"
       >
 
-        {/* Subtle Base Concentric Guides (circle & hexagon modes only) */}
-        {shape !== 'sector' && (
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={ring1Radius}
-              fill="none"
-              stroke="var(--border-subtle)"
-              strokeDasharray="3 4"
-              strokeWidth={1}
-            />
-            {selectedCat && (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={ring2Radius}
-                fill="none"
-                stroke={selectedCat.colorVar}
-                strokeOpacity={0.32}
-                strokeDasharray="3 4"
-                strokeWidth={1}
-              />
-            )}
-          </>
+        {/* Subtle Base Concentric Guides */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r={ring1Radius}
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeDasharray="3 4"
+          strokeWidth={1}
+        />
+        {selectedCat && (
+          <circle
+            cx={cx}
+            cy={cy}
+            r={ring2Radius}
+            fill="none"
+            stroke={selectedCat.colorVar}
+            strokeOpacity={0.32}
+            strokeDasharray="3 4"
+            strokeWidth={1}
+          />
         )}
 
         {/* Sector Wedges when shape === 'sector' */}
@@ -603,43 +583,24 @@ function MobileRadialContextMenuInner({
             const pos = ring1Positions.get(cat.id);
             if (!pos) return null;
             const active = selectedCat?.id === cat.id;
-            const dimmed = Boolean(selectedCat && !active);
             const halfStep = ring1StepAngle * 0.44;
             const d = buildSectorPath(
               cx,
               cy,
-              ring1Radius - 21,
-              ring1Radius + 21,
+              ring1Radius - 20,
+              ring1Radius + 20,
               pos.angle - halfStep,
               pos.angle + halfStep
             );
             return (
-              <g key={`sec-${cat.id}`} opacity={dimmed ? 0.56 : 1}>
-                {active && (
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={cat.colorVar}
-                    strokeWidth={8}
-                    strokeOpacity={0.22}
-                    strokeLinejoin="round"
-                  />
-                )}
-                <path
-                  d={d}
-                  fill="var(--surface-elevated)"
-                  fillOpacity={0.94}
-                  stroke="none"
-                />
-                <path
-                  d={d}
-                  fill={active ? cat.colorVar : 'none'}
-                  fillOpacity={active ? 0.2 : 0}
-                  stroke={active ? cat.colorVar : 'var(--border-subtle)'}
-                  strokeWidth={active ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-              </g>
+              <path
+                key={`sec-${cat.id}`}
+                d={d}
+                fill={active ? cat.colorVar : 'var(--surface-elevated)'}
+                fillOpacity={active ? 0.24 : 0.85}
+                stroke={active ? cat.colorVar : 'var(--border-subtle)'}
+                strokeWidth={active ? 2 : 1}
+              />
             );
           })}
 
@@ -649,146 +610,62 @@ function MobileRadialContextMenuInner({
             const pos = ring2Positions.get(opt.id);
             if (!pos) return null;
             const active = activeOptId === opt.id;
-            const optAngle = Math.atan2(pos.y - cy, pos.x - cx);
-            const optDist = Math.hypot(pos.x - cx, pos.y - cy);
+            const halfStep = 0.16;
             const d = buildSectorPath(
               cx,
               cy,
-              Math.max(ring1Radius + 24, optDist - 21),
-              optDist + 21,
-              optAngle - ring2SectorHalfStep,
-              optAngle + ring2SectorHalfStep
+              ring2Radius - 20,
+              ring2Radius + 20,
+              pos.angle - halfStep,
+              pos.angle + halfStep
             );
             return (
-              <g key={`sec2-${opt.id}`}>
-                {active && (
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={selectedCat.colorVar}
-                    strokeWidth={8}
-                    strokeOpacity={0.24}
-                    strokeLinejoin="round"
-                  />
-                )}
-                <path
-                  d={d}
-                  fill="var(--surface-elevated)"
-                  fillOpacity={0.95}
-                  stroke="none"
-                />
-                <path
-                  d={d}
-                  fill={active ? selectedCat.colorVar : 'none'}
-                  fillOpacity={active ? 0.22 : 0}
-                  stroke={active ? selectedCat.colorVar : 'var(--border-subtle)'}
-                  strokeWidth={active ? 2 : 1.25}
-                  strokeLinejoin="round"
-                />
-              </g>
+              <path
+                key={`sec2-${opt.id}`}
+                d={d}
+                fill={active ? selectedCat.colorVar : 'var(--surface-elevated)'}
+                fillOpacity={active ? 0.28 : 0.88}
+                stroke={active ? selectedCat.colorVar : 'var(--border-subtle)'}
+                strokeWidth={active ? 2 : 1}
+              />
             );
           })}
 
-        {/* Hexagon Nodes when shape === 'hexagon' (SVG polygons avoid CSS clip-path border & shadow clipping) */}
-        {shape === 'hexagon' &&
-          categories.map((cat) => {
-            const pos = ring1Positions.get(cat.id);
-            if (!pos) return null;
-            const active = selectedCat?.id === cat.id;
-            const dimmed = Boolean(selectedCat && !active);
-            const points = buildHexagonPoints(pos.x, pos.y, active ? 25 : 23);
-            return (
-              <g key={`hex-${cat.id}`} opacity={dimmed ? 0.52 : 1}>
-                {active && (
-                  <polygon
-                    points={points}
-                    fill="none"
-                    stroke={cat.colorVar}
-                    strokeWidth={7}
-                    strokeOpacity={0.24}
-                    strokeLinejoin="round"
-                  />
-                )}
-                <polygon
-                  points={points}
-                  fill="var(--surface-elevated)"
-                  fillOpacity={0.96}
-                  stroke={active ? cat.colorVar : 'var(--border-subtle)'}
-                  strokeWidth={active ? 2 : 1.5}
-                  strokeLinejoin="round"
-                />
-              </g>
-            );
-          })}
-
-        {shape === 'hexagon' &&
-          selectedCat &&
-          selectedCat.options.map((opt) => {
-            const pos = ring2Positions.get(opt.id);
-            if (!pos) return null;
-            const active = activeOptId === opt.id;
-            const points = buildHexagonPoints(pos.x, pos.y, active ? 25 : 23);
-            return (
-              <g key={`hex2-${opt.id}`}>
-                {active && (
-                  <polygon
-                    points={points}
-                    fill="none"
-                    stroke={selectedCat.colorVar}
-                    strokeWidth={7}
-                    strokeOpacity={0.26}
-                    strokeLinejoin="round"
-                  />
-                )}
-                <polygon
-                  points={points}
-                  fill="var(--surface-elevated)"
-                  fillOpacity={0.96}
-                  stroke={active ? selectedCat.colorVar : 'var(--border-subtle)'}
-                  strokeWidth={active ? 2 : 1.5}
-                  strokeLinejoin="round"
-                />
-              </g>
-            );
-          })}
-
-        {/* Spokes from Center -> Ring 1 (circle & hexagon modes only) */}
-        {shape !== 'sector' &&
-          categories.map((cat) => {
-            const pos = ring1Positions.get(cat.id);
-            if (!pos) return null;
-            const active = selectedCat?.id === cat.id;
-            return (
-              <React.Fragment key={`ray1-${cat.id}`}>
-                {active && (
-                  <line
-                    x1={cx}
-                    y1={cy}
-                    x2={pos.x}
-                    y2={pos.y}
-                    stroke={cat.colorVar}
-                    strokeWidth={7}
-                    strokeOpacity={0.24}
-                    strokeLinecap="round"
-                  />
-                )}
+        {/* Spokes from Center -> Ring 1 */}
+        {categories.map((cat) => {
+          const pos = ring1Positions.get(cat.id);
+          if (!pos) return null;
+          const active = selectedCat?.id === cat.id;
+          return (
+            <React.Fragment key={`ray1-${cat.id}`}>
+              {active && (
                 <line
                   x1={cx}
                   y1={cy}
                   x2={pos.x}
                   y2={pos.y}
-                  stroke={active ? cat.colorVar : 'var(--border-hover)'}
-                  strokeWidth={active ? 2.5 : 1.5}
-                  strokeOpacity={active ? 1 : 0.82}
+                  stroke={cat.colorVar}
+                  strokeWidth={7}
+                  strokeOpacity={0.24}
                   strokeLinecap="round"
                 />
-              </React.Fragment>
-            );
-          })}
+              )}
+              <line
+                x1={cx}
+                y1={cy}
+                x2={pos.x}
+                y2={pos.y}
+                stroke={active ? cat.colorVar : 'var(--border-hover)'}
+                strokeWidth={active ? 2.5 : 1.5}
+                strokeOpacity={active ? 1 : 0.82}
+                strokeLinecap="round"
+              />
+            </React.Fragment>
+          );
+        })}
 
-        {/* Spokes from Active Ring 1 -> Ring 2 (circle & hexagon modes only) */}
-        {shape !== 'sector' &&
-          selectedCat &&
+        {/* Spokes from Active Ring 1 -> Ring 2 */}
+        {selectedCat &&
           activeRing1Pos &&
           selectedCat.options.map((opt) => {
             const pos2 = ring2Positions.get(opt.id);
@@ -822,8 +699,8 @@ function MobileRadialContextMenuInner({
             );
           })}
 
-        {/* Active Highlight Node Anchor Halo (circle mode only; sector/hexagon highlight in their own geometry) */}
-        {shape === 'circle' && activeRing2Pos && selectedCat && (
+        {/* Active Highlight Node Anchor Halo */}
+        {activeRing2Pos && selectedCat && (
           <circle
             cx={activeRing2Pos.x}
             cy={activeRing2Pos.y}
@@ -849,12 +726,12 @@ function MobileRadialContextMenuInner({
           top: `${cy}px`,
           boxShadow: selectedCat
             ? `0 0 14px 1px ${selectedCat.colorVar}`
-            : '0 0 0 3px var(--border-ring), var(--shadow-popover)',
+            : undefined,
           borderColor: selectedCat ? selectedCat.colorVar : undefined,
         }}
         title={t('app.closeLabel')}
         aria-label={t('app.closeLabel')}
-        className="absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--surface-elevated)] border-2 border-[var(--border-strong)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer shadow-[var(--shadow-popover)] z-[43] focus-visible:outline-none"
+        className="absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--surface-elevated)] border-2 border-[var(--border-strong)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer shadow-[var(--shadow-popover)] z-[43]"
       >
         <X className="w-4 h-4" />
       </motion.button>
@@ -878,8 +755,8 @@ function MobileRadialContextMenuInner({
               animate={{
                 x: 0,
                 y: 0,
-                scale: shape === 'circle' ? (isSelected ? 1.08 : 1) : 1,
-                opacity: shape === 'circle' ? (isDimmed ? 0.52 : 1) : isDimmed ? 0.58 : 1,
+                scale: isSelected ? 1.08 : 1,
+                opacity: isDimmed ? 0.52 : 1,
               }}
               exit={{ x: cx - pos.x, y: cy - pos.y, scale: 0.4, opacity: 0 }}
               transition={{
@@ -907,10 +784,10 @@ function MobileRadialContextMenuInner({
                 ...getNodeShapeStyle(shape, isSelected, cat.colorVar),
               }}
               className={`absolute -translate-x-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] w-11 h-11 ${
-                shape === 'circle'
-                  ? 'rounded-full bg-[var(--surface-elevated)] border-2 border-[var(--border-subtle)] shadow-[var(--shadow-popover)]'
-                  : 'bg-transparent border-0 shadow-none'
-              } flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus-visible:outline-none z-[44]`}
+                shape === 'sector'
+                  ? 'bg-transparent border-transparent'
+                  : 'rounded-full bg-[var(--surface-elevated)] border-2 border-[var(--border-subtle)] shadow-[var(--shadow-popover)]'
+              } flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors z-[44]`}
             >
               <span
                 className="flex items-center justify-center"
@@ -918,13 +795,7 @@ function MobileRadialContextMenuInner({
               >
                 {renderNodeIcon(cat.icon, 'w-4 h-4')}
               </span>
-              <span
-                className={`font-mono tabular-nums text-[9px] font-semibold leading-none ${
-                  isSelected
-                    ? 'text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
+              <span className="font-mono tabular-nums text-[9px] font-semibold leading-none text-[var(--text-muted)]">
                 {cat.code}
               </span>
 
@@ -965,7 +836,7 @@ function MobileRadialContextMenuInner({
                 animate={{
                   x: 0,
                   y: 0,
-                  scale: shape === 'circle' ? (isOptActive ? 1.1 : 1) : 1,
+                  scale: isOptActive ? 1.1 : 1,
                   opacity: 1,
                 }}
                 exit={{
@@ -992,10 +863,10 @@ function MobileRadialContextMenuInner({
                   ...getNodeShapeStyle(shape, isOptActive, selectedCat.colorVar),
                 }}
                 className={`absolute -translate-x-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] w-11 h-11 ${
-                  shape === 'circle'
-                    ? 'rounded-full bg-[var(--surface-elevated)] border-2 border-[var(--border-subtle)] shadow-[var(--shadow-popover)]'
-                    : 'bg-transparent border-0 shadow-none'
-                } flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus-visible:outline-none z-[45]`}
+                  shape === 'sector'
+                    ? 'bg-transparent border-transparent'
+                    : 'rounded-full bg-[var(--surface-elevated)] border-2 border-[var(--border-subtle)] shadow-[var(--shadow-popover)]'
+                } flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors z-[45]`}
               >
                 <span
                   className="flex items-center justify-center"

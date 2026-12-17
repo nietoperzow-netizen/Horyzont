@@ -4,11 +4,7 @@ import React, { useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import {
-  resolvePluginTitle,
-  useRegisteredPlugins,
-} from '@/lib/plugins/pluginRegistry';
-import { isExternalPluginId } from '@/lib/store/appStore';
+import type { SidebarPanelId } from '@/components/panels/panelRegistry';
 import {
   getMobileDrawerPanelTitleKey,
   type MobileDrawerPanelId,
@@ -18,7 +14,7 @@ import {
 interface MobileSideDrawerHostProps {
   side: MobileDrawerSide | null;
   panelId: MobileDrawerPanelId | null;
-  rightAvailablePanels: MobileDrawerPanelId[];
+  rightAvailablePanels: SidebarPanelId[];
   onSwitchPanel: (panelId: MobileDrawerPanelId) => void;
   onClose: () => void;
   children: React.ReactNode;
@@ -39,17 +35,7 @@ export function MobileSideDrawerHost({
   onClose,
   children,
 }: MobileSideDrawerHostProps) {
-  const { locale, t } = useI18n();
-  const registeredPlugins = useRegisteredPlugins();
-
-  const resolveDrawerTitle = (id: MobileDrawerPanelId): string => {
-    if (isExternalPluginId(id)) {
-      const plugin = registeredPlugins.find((p) => p.id === id);
-      if (plugin) return resolvePluginTitle(plugin, locale, t);
-      return id;
-    }
-    return t(getMobileDrawerPanelTitleKey(id));
-  };
+  const { t } = useI18n();
   const swipeOriginRef = useRef<{
     x: number;
     y: number;
@@ -101,7 +87,7 @@ export function MobileSideDrawerHost({
           data-slot-id={
             side === 'left' ? 'mobile_left_drawer' : 'mobile_right_drawer'
           }
-          aria-label={resolveDrawerTitle(panelId)}
+          aria-label={t(getMobileDrawerPanelTitleKey(panelId))}
           initial={{ x: side === 'left' ? -24 : 24, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: side === 'left' ? -24 : 24, opacity: 0 }}
@@ -132,7 +118,7 @@ export function MobileSideDrawerHost({
 
             <div className="min-w-0 flex-1">
               <div className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
-                {resolveDrawerTitle(panelId)}
+                {t(getMobileDrawerPanelTitleKey(panelId))}
               </div>
               <div className="text-[10px] font-mono text-[var(--text-muted)] truncate">
                 {t('mobileShell.swipeToCloseHint')}
@@ -168,7 +154,7 @@ export function MobileSideDrawerHost({
                         : 'bg-[var(--surface-primary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    {resolveDrawerTitle(id)}
+                    {t(getMobileDrawerPanelTitleKey(id))}
                   </button>
                 );
               })}

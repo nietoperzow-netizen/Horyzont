@@ -16,11 +16,6 @@ import {
   Shapes,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { renderPluginIcon } from '@/lib/plugins/pluginIcons';
-import {
-  resolvePluginTitle,
-  type HorizonPlugin,
-} from '@/lib/plugins/pluginRegistry';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   isMobileSlotVisible,
@@ -72,8 +67,6 @@ interface MobileLeftRailProps {
   onTriggerSlot: (slot: MobileRailSlotDefinition) => void;
   onToggleSystemMenu: () => void;
   onOpenOptions: () => void;
-  externalPlugins?: HorizonPlugin[];
-  onToggleExternalPlugin?: (plugin: HorizonPlugin) => void;
 }
 
 export function MobileLeftRail({
@@ -91,10 +84,8 @@ export function MobileLeftRail({
   onTriggerSlot,
   onToggleSystemMenu,
   onOpenOptions,
-  externalPlugins = [],
-  onToggleExternalPlugin,
 }: MobileLeftRailProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const disabledModules = useAppStore((s) => s.disabledModules);
 
   const visibleSlots = MOBILE_RAIL_SLOTS.filter((slot) =>
@@ -183,43 +174,6 @@ export function MobileLeftRail({
             </button>
           );
         })}
-
-        {externalPlugins.length > 0 && onToggleExternalPlugin && (
-          <>
-            <div className="w-6 h-px bg-[var(--border-subtle)] my-1 shrink-0" aria-hidden="true" />
-            {externalPlugins.map((plugin, idx) => {
-              const targetSide: MobileDrawerSide =
-                plugin.placement?.mobile === 'left_drawer' ? 'left' : 'right';
-              const active =
-                activeDrawerSide === targetSide && activeDrawerPanel === plugin.id;
-              const label = resolvePluginTitle(plugin, locale, t);
-              const slotCode = `E${String(idx + 1).padStart(2, '0')}`;
-              return (
-                <button
-                  key={plugin.id}
-                  type="button"
-                  onClick={() => onToggleExternalPlugin(plugin)}
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={active}
-                  data-mobile-slot={slotCode}
-                  data-external-plugin-id={plugin.id}
-                  className={`${btnBase} ${getBtnTone(active)}`}
-                >
-                  {renderPluginIcon(plugin.iconName, 'w-4 h-4 shrink-0')}
-                  {showSlotIndices && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute bottom-0.5 right-0.5 px-0.5 rounded-[3px] bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-[8px] leading-tight tabular-nums"
-                    >
-                      {slotCode}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </>
-        )}
       </div>
 
       {/* Bottom Fixed Group: Consolidated System Menu directly above Options Gear */}

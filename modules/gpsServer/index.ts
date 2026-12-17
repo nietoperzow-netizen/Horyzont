@@ -1,11 +1,6 @@
-import dynamic from 'next/dynamic';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import { GpsServerMapLayer } from './GpsServerMapLayer';
-
-const GpsServerPanel = dynamic(
-  () => import('./GpsServerPanel').then((m) => m.GpsServerPanel),
-  { ssr: false }
-);
+import { GpsServerPanel } from './GpsServerPanel';
 
 export const gpsServerPlugin = {
   id: 'gpsServer' as const,

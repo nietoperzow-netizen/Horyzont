@@ -75,47 +75,6 @@ function readFontSnapshot(): FontPresetId {
   return DEFAULT_FONT_PRESET;
 }
 
-const THEME_CHROME_COLOR: Record<ThemeMode, string> = {
-  light: '#fafafa',
-  dark: '#0a0a0a',
-};
-
-function syncBrowserChromeTheme(mode: ThemeMode): void {
-  if (typeof document === 'undefined') return;
-
-  const root = document.documentElement;
-  root.classList.toggle('dark', mode === 'dark');
-  root.style.colorScheme = mode;
-
-  const chromeColor = THEME_CHROME_COLOR[mode];
-  const head = document.head;
-  if (!head) return;
-
-  const existingThemeMetas = Array.from(
-    head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
-  );
-  const primaryThemeMeta = existingThemeMetas[0] ?? document.createElement('meta');
-  primaryThemeMeta.name = 'theme-color';
-  primaryThemeMeta.removeAttribute('media');
-  primaryThemeMeta.content = chromeColor;
-  if (!primaryThemeMeta.parentNode) {
-    head.appendChild(primaryThemeMeta);
-  }
-  for (let i = 1; i < existingThemeMetas.length; i += 1) {
-    existingThemeMetas[i].remove();
-  }
-
-  let colorSchemeMeta = head.querySelector<HTMLMetaElement>(
-    'meta[name="color-scheme"]'
-  );
-  if (!colorSchemeMeta) {
-    colorSchemeMeta = document.createElement('meta');
-    colorSchemeMeta.name = 'color-scheme';
-    head.appendChild(colorSchemeMeta);
-  }
-  colorSchemeMeta.content = mode;
-}
-
 export function ThemeProvider({
   children,
   initialTheme = 'light',
@@ -136,7 +95,12 @@ export function ThemeProvider({
   );
 
   useEffect(() => {
-    syncBrowserChromeTheme(theme);
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
   }, [theme]);
 
   useEffect(() => {

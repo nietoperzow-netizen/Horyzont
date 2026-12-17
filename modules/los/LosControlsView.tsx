@@ -5,25 +5,17 @@ import {
   AlertTriangle,
   CheckCircle2,
   Crosshair,
-  MapPin,
   Mountain,
   Trash2,
 } from 'lucide-react';
 import { updateUiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { useI18n } from '@/lib/i18n';
-import {
-  getActiveAnalysisObserver,
-  useAppStore,
-} from '@/lib/store/appStore';
-import { SegmentedControl } from '@/ui/SegmentedControl';
+import { useAppStore } from '@/lib/store/appStore';
 import { useLosStore } from './useLosStore';
 
 export function LosControlsView() {
   const { t } = useI18n();
-  const mapContext = useAppStore((s) => s.mapContext);
-  const setMapContext = useAppStore((s) => s.setMapContext);
-  const activeOrigin = getActiveAnalysisObserver(mapContext);
-  const analysisOriginMode = mapContext.analysisOriginMode;
+  const observer = useAppStore((s) => s.mapContext.observer);
   const losProfile = useLosStore((s) => s.losProfile);
   const isComputing = useLosStore((s) => s.isComputing);
   const clearLos = useLosStore((s) => s.clearLos);
@@ -38,66 +30,15 @@ export function LosControlsView() {
     }
   };
 
-  const handleRequestPickVirtualObserver = () => {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('horizon:request-pick-mode', {
-          detail: { mode: 'pick_virtual_observer' },
-        })
-      );
-    }
-  };
-
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
           {t('los.sectionTitle')}
         </span>
-        <span
-          className={`font-mono tabular-nums text-[11px] ${
-            analysisOriginMode === 'virtual'
-              ? 'text-[var(--status-warning)]'
-              : 'text-[var(--text-muted)]'
-          }`}
-        >
-          {activeOrigin.lat.toFixed(4)}, {activeOrigin.lon.toFixed(4)}
+        <span className="font-mono tabular-nums text-[11px] text-[var(--text-muted)]">
+          {observer.lat.toFixed(4)}, {observer.lon.toFixed(4)}
         </span>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t('visibility.analysisOriginLabel')}
-          value={analysisOriginMode}
-          onChange={(val) =>
-            setMapContext({
-              analysisOriginMode: val as 'observer' | 'virtual',
-            })
-          }
-          className="flex-1 grid grid-cols-2"
-          options={[
-            {
-              value: 'observer',
-              label: t('visibility.originObserverShort'),
-            },
-            {
-              value: 'virtual',
-              label: t('visibility.originVirtualShort'),
-            },
-          ]}
-        />
-        {analysisOriginMode === 'virtual' && (
-          <button
-            type="button"
-            onClick={handleRequestPickVirtualObserver}
-            title={t('visibility.pickVirtualBtn')}
-            aria-label={t('visibility.pickVirtualBtn')}
-            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[32px] px-2.5 rounded-[6px] border border-[var(--status-warning)]/60 bg-[var(--status-warning)]/10 text-[var(--status-warning)] hover:bg-[var(--status-warning)]/20 text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0"
-          >
-            <MapPin className="w-3.5 h-3.5 shrink-0" />
-          </button>
-        )}
       </div>
 
       <div className="flex items-center gap-2">

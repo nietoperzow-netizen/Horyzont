@@ -1,8 +1,5 @@
 import { APP_BRAND } from '@/lib/config/appBrand';
-import {
-  isExternalPluginId,
-  type AppModuleId,
-} from '@/lib/store/appStore';
+import type { AppModuleId } from '@/lib/store/appStore';
 
 export const DISABLED_MODULES_STORAGE_KEY = `${APP_BRAND.technicalId}_disabled_modules_v1`;
 
@@ -15,7 +12,6 @@ const VALID_TOGGLEABLE_PLUGIN_IDS = new Set<AppModuleId>([
   'gpsServer',
   'devTools',
   'pmtiles',
-  'deviceLocation',
 ]);
 
 export function sanitizeDisabledModules(raw: unknown): AppModuleId[] {
@@ -24,8 +20,7 @@ export function sanitizeDisabledModules(raw: unknown): AppModuleId[] {
   for (const item of raw) {
     if (
       typeof item === 'string' &&
-      (VALID_TOGGLEABLE_PLUGIN_IDS.has(item as AppModuleId) ||
-        isExternalPluginId(item))
+      VALID_TOGGLEABLE_PLUGIN_IDS.has(item as AppModuleId)
     ) {
       seen.add(item as AppModuleId);
     }
