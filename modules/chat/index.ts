@@ -1,10 +1,5 @@
-import dynamic from 'next/dynamic';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
-
-const ChatPanel = dynamic(
-  () => import('./ChatPanel').then((m) => m.ChatPanel),
-  { ssr: false }
-);
+import { ChatPanel } from './ChatPanel';
 
 export const chatPlugin = {
   id: 'chat' as const,

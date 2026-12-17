@@ -1,15 +1,7 @@
 'use client';
 
-import type { ComponentProps } from 'react';
-import dynamic from 'next/dynamic';
-import { pluginRegistry, type HorizonPlugin } from '@/lib/plugins/pluginRegistry';
-
-const DevToolsModule = dynamic<
-  ComponentProps<NonNullable<HorizonPlugin['MapOverlayComponent']>>
->(
-  () => import('./DevToolsModule').then((m) => m.DevToolsModule),
-  { ssr: false }
-);
+import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
+import { DevToolsModule } from './DevToolsModule';
 
 export { DevToolsFloatingPanel } from './DevToolsFloatingPanel';
 export { DevMockGpsMapLayer } from './DevMockGpsMapLayer';

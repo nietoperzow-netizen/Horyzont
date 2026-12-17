@@ -18,11 +18,8 @@ import { useAppStore } from '@/lib/store/appStore';
 import { useTheme } from '@/lib/theme';
 import type { Locale, SyncConfigState, WorkspaceMode } from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
-import { useRegisteredPlugins } from '@/lib/plugins/pluginRegistry';
 import { useGridStore } from '@/modules/grid/gridStore';
-import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface MobileSystemActionsPanelProps {
   workspaceMode: WorkspaceMode;
@@ -62,11 +59,6 @@ export function MobileSystemActionsPanel({
   const showObserverPosition = useGridStore((s) => s.showObserverPosition);
   const gridSystem = useGridStore((s) => s.system);
   const observer = useAppStore((s) => s.mapContext.observer);
-  const disabledModules = useAppStore((s) => s.disabledModules);
-  const registeredPlugins = useRegisteredPlugins();
-  const headerPluginControls = registeredPlugins
-    .filter((p) => p.HeaderControlComponent && !disabledModules.includes(p.id))
-    .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 
   const observerCoordText =
     gridSystem === 'utm'
@@ -141,16 +133,6 @@ export function MobileSystemActionsPanel({
           </span>
         </div>
       )}
-
-      {/* Header Plugin Controls (e.g. Device GPS) replacing TopHeader controls on mobile */}
-      {headerPluginControls.map((plugin) => {
-        const Control = plugin.HeaderControlComponent!;
-        return (
-          <ErrorBoundary key={plugin.id} moduleId={plugin.id} compact>
-            <Control variant="mobileMenu" />
-          </ErrorBoundary>
-        );
-      })}
 
       {/* Workspace Mode / Operation Switch */}
       <button
@@ -280,9 +262,6 @@ export function MobileSystemActionsPanel({
           </span>
         </button>
       )}
-
-      {/* PWA Install Trigger (auto-hidden when already standalone) */}
-      <PWAInstallButton variant="menuRow" />
 
       {/* Save / Export Project State */}
       <button

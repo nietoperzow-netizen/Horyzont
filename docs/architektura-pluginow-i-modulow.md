@@ -58,15 +58,7 @@ W systemie zarejestrowane są obecnie dwa w pełni odizolowane pluginy:
   - `GpsServerMapLayer.tsx` — Niezależna warstwa nakładki mapowej (`MapOverlayComponent`), renderująca pozycje obiektów GPS bezpośrednio na silniku MapLibre GL JS.
   - `index.ts` — Rejestracja w `pluginRegistry.register(gpsServerPlugin)`.
 
-### C. Plugin Lokalizacji Urządzenia (`modules/deviceLocation/`)
-- **Cel**: Pobieranie aktualnej pozycji GNSS/GPS urządzenia (w tym offline w telefonie / PWA) i stałe przypisywanie jej do rzeczywistego kursora Obserwatora przy zachowaniu niezależnego trybu Wirtualnego Obserwatora dla Viewshed/LoS.
-- **Architektura**:
-  - `deviceLocationStore.ts` — Stan sygnału (`off | connecting | good | weak | error`), dokładności oraz preferencji `enabled` w `localStorage`.
-  - `DeviceLocationControl.tsx` — Przycisk statusowy `GPS` wstrzykiwany przez gniazdo `HeaderControlComponent` w `TopHeader` (desktop) oraz `MobileSystemActionsPanel` (`SYS` na mobile).
-  - `DeviceLocationMapLayer.tsx` — Zarządza `navigator.geolocation.watchPosition`, renderuje okrąg dokładności na mapie i synchronizuje punkt Obserwatora.
-  - Pełny opis znajduje się w osobnym dokumencie: `docs/modul-lokalizacji-urzadzenia-gps.md`.
-
 ---
 
 ## 4. Podsumowanie
-Dzięki architekturze wtyczkowej `pluginRegistry` oraz izolacji w folderze `modules/`, aplikacja Horyzont / Horizon łączy stabilność rdzenia mapowo-geodezyjnego z pełną elastycznością dołączania zaawansowanych protokołów zewnętrznych (serwery GPS, lokalizacja urządzenia, czat, mosty radiowe) jako niezależnych paczek kodu.
+Dzięki architekturze wtyczkowej `pluginRegistry` oraz izolacji w folderze `modules/`, aplikacja Horyzont / Horizon łączy stabilność rdzenia mapowo-geodezyjnego z pełną elastycznością dołączania zaawansowanych protokołów zewnętrznych (serwery GPS, czat, mosty radiowe) jako niezależnych paczek kodu.

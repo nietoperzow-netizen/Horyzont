@@ -1,12 +1,7 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
-
-const PmtilesModule = dynamic(
-  () => import('./PmtilesModule').then((m) => m.PmtilesModule),
-  { ssr: false }
-);
+import { PmtilesModule } from './PmtilesModule';
 
 export { PmtilesModule } from './PmtilesModule';
 export { PmtilesMapLayer } from './PmtilesMapLayer';

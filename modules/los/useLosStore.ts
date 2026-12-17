@@ -1,10 +1,7 @@
 import { create } from 'zustand';
 import { updateUiLayoutPreferences } from '@/lib/adapters/uiLayoutStorage';
 import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
-import {
-  getActiveAnalysisObserver,
-  useAppStore,
-} from '@/lib/store/appStore';
+import { useAppStore } from '@/lib/store/appStore';
 import type { LosProfileResult } from '@/lib/types/domain';
 import { computeLineOfSightProfile } from '@/lib/visibility/visibilityEngine';
 
@@ -20,7 +17,7 @@ export const useLosStore = create<LosStoreState>((set) => ({
   isComputing: false,
 
   checkLosTo: async (toLat, toLon, openTray = true) => {
-    const obs = getActiveAnalysisObserver(useAppStore.getState().mapContext);
+    const obs = useAppStore.getState().mapContext.observer;
     set({ isComputing: true });
     try {
       const profile = await computeLineOfSightProfile(sharedElevationProvider, {
