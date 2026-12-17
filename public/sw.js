@@ -1,6 +1,9 @@
 // Lightweight manual Service Worker for Horyzont PWA
 // Versioned cache tied to app release to guarantee clean shell updates.
-const CACHE_NAME = 'horyzont-shell-v0.45.1';
+const CACHE_NAME = 'horyzont-shell-v0.45.5';
+const IS_DEV_MODE =
+  new URL(self.location.href).searchParams.get('env') === 'dev' ||
+  self.location.hostname.startsWith('ais-dev-');
 
 const PRECACHE_URLS = [
   '/',
@@ -11,15 +14,17 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await Promise.allSettled(
-        PRECACHE_URLS.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' }))
-        )
-      );
-    })
-  );
+  if (!IS_DEV_MODE) {
+    event.waitUntil(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        await Promise.allSettled(
+          PRECACHE_URLS.map((url) =>
+            cache.add(new Request(url, { cache: 'reload' }))
+          )
+        );
+      })
+    );
+  }
   self.skipWaiting();
 });
 
@@ -30,7 +35,11 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && key.startsWith('horyzont-'))
+            .filter((key) =>
+              IS_DEV_MODE
+                ? key.startsWith('horyzont-')
+                : key !== CACHE_NAME && key.startsWith('horyzont-')
+            )
             .map((key) => caches.delete(key))
         )
       )
@@ -44,9 +53,20 @@ self.addEventListener('message', (event) => {
   }
 });
 
-function isStaticAssetPath(pathname) {
+function isHashedProductionNextAsset(pathname) {
+  if (!pathname.startsWith('/_next/static/')) return false;
+  if (pathname.startsWith('/_next/static/media/')) return true;
+  if (pathname.startsWith('/_next/static/css/')) return true;
+  return /[.-][0-9a-f]{8,}\.(?:js|mjs|css|woff2?)$/i.test(pathname);
+}
+
+function isStaticAssetPath(url) {
+  const { pathname, searchParams } = url;
+  if (pathname.startsWith('/_next/')) {
+    if (searchParams.has('v')) return false;
+    return isHashedProductionNextAsset(pathname);
+  }
   return (
-    pathname.startsWith('/_next/static/') ||
     pathname.startsWith('/pwa-') ||
     pathname === '/apple-touch-icon.png' ||
     pathname === '/icon.svg' ||
@@ -57,6 +77,7 @@ function isStaticAssetPath(pathname) {
 }
 
 self.addEventListener('fetch', (event) => {
+  if (IS_DEV_MODE) return;
   const { request } = event;
   if (request.method !== 'GET') return;
 
@@ -70,10 +91,11 @@ self.addEventListener('fetch', (event) => {
   // Only handle http(s) same-origin requests; external tile/API/webhook traffic stays untouched.
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept or cache API routes, telemetry webhooks, or dev HMR streams.
+  // Never intercept or cache API routes, telemetry webhooks, or Next.js dev HMR/unhashed chunks.
   if (
     url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/_next/webpack-hmr')
+    url.pathname.startsWith('/_next/webpack-hmr') ||
+    (url.pathname.startsWith('/_next/') && !isStaticAssetPath(url))
   ) {
     return;
   }
@@ -100,7 +122,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Immutable Next static chunks, fonts, icons, and MapLibre worker: Cache-First with background fill.
-  if (isStaticAssetPath(url.pathname)) {
+  if (isStaticAssetPath(url)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

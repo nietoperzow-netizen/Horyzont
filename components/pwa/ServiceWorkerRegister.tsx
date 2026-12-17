@@ -16,7 +16,9 @@ export function ServiceWorkerRegister() {
 
     const register = async () => {
       try {
-        const reg = await navigator.serviceWorker.register('/sw.js', {
+        const swUrl =
+          process.env.NODE_ENV === 'production' ? '/sw.js' : '/sw.js?env=dev';
+        const reg = await navigator.serviceWorker.register(swUrl, {
           scope: '/',
           updateViaCache: 'none',
         });

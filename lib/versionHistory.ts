@@ -2,6 +2,54 @@ import type { VersionEntry } from "./version";
 
 export const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: '0.45.7',
+    date: '2026-12-16',
+    summaryPl:
+      'Uzupełniono dokumentację Powłoki Mobilnej (docs/mobilny-interfejs-i-slownik-ui.md) o zestawienie aktywnych trybów powłoki i progów rozdzielczości (telefon / mały tablet / desktop) oraz gwarancję nienaruszalności funkcji bazowej wersji desktopowej.',
+    summaryEn:
+      'Updated the Mobile Shell documentation (docs/mobilny-interfejs-i-slownik-ui.md) with the active shell modes and viewport thresholds (phone / compact tablet / desktop) and the desktop-baseline isolation guarantee.',
+  },
+  {
+    version: '0.45.6',
+    date: '2026-12-16',
+    summaryPl:
+      'Dodano dokumentację Powłoki Mobilnej i ujednolicony słownik nazewnictwa UI (docs/mobilny-interfejs-i-slownik-ui.md), opisujący izolację trybu mobilnego względem desktopu oraz trzy poziomy niezależnej modyfikacji sposobu wyświetlania paneli na urządzeniach mobilnych.',
+    summaryEn:
+      'Added Mobile Shell documentation and a unified UI terminology glossary (docs/mobilny-interfejs-i-slownik-ui.md) detailing mobile-vs-desktop isolation and the three levels for customizing panel presentation exclusively in mobile mode.',
+  },
+  {
+    version: '0.45.5',
+    date: '2026-12-16',
+    summaryPl:
+      'Usunięto wszystkie linie wiodące oraz przerywane okręgi pomocnicze z trybu wycinków koła (sector) w mobilnym menu pierścieniowym (MobileRadialContextMenu), pozostawiając czyste wycinki obu warstw wokół centralnego przycisku.',
+    summaryEn:
+      'Removed leading spoke lines and dashed concentric guide rings from sector mode in MobileRadialContextMenu, leaving clean arc wedges across both rings around the central button.',
+  },
+  {
+    version: '0.45.4',
+    date: '2026-12-16',
+    summaryPl:
+      'Naprawiono uruchamianie aplikacji po wcześniejszym błędzie ChunkLoadError: przełączono Service Worker (public/sw.js) w tryb pełnego pass-through bez buforowania w środowisku deweloperskim (env=dev / ais-dev-*), dodano wczesną aktualizację rejestracji Service Workera oraz jednorazowe samonaprawianie pamięci podręcznej w <head> przed hydratacją Reacta, zachowując pełną obsługę offline dla wersji produkcyjnej.',
+    summaryEn:
+      'Fixed app startup recovery after ChunkLoadError: switched the Service Worker (public/sw.js) to non-caching pass-through in development mode (env=dev / ais-dev-*) and added pre-hydration Service Worker updates plus guarded one-shot cache recovery in <head>, while preserving full offline shell caching for production builds.',
+  },
+  {
+    version: '0.45.3',
+    date: '2026-12-16',
+    summaryPl:
+      'Naprawiono błąd ChunkLoadError (app-pages-internals): zablokowano przechwytywanie i buforowanie niehashowanych paczek deweloperskich /_next/static/ przez Service Worker (public/sw.js), podniesiono wersję pamięci podręcznej w celu oczyszczenia starych wpisów oraz zrestartowano serwer aplikacji.',
+    summaryEn:
+      'Fixed ChunkLoadError (app-pages-internals): prevented the Service Worker (public/sw.js) from intercepting or caching unhashed Next.js development chunks under /_next/static/, bumped the cache namespace to purge stale entries, and restarted the dev server cleanly.',
+  },
+  {
+    version: '0.45.2',
+    date: '2026-12-16',
+    summaryPl:
+      'Poprawiono kształt i podświetlanie mobilnego menu pierścieniowego (MobileRadialContextMenu): w trybie wycinków koła (sector) usunięto kwadratowe cienie i ramki z przycisków oraz okrągłe halo w Ring 2, zastępując je dwuwarstwowym podświetleniem SVG dokładnie w kształcie wycinka łuku oraz centralnego kółka z dociętymi promieniami; naprawiono też obcinanie ramek i cieni w wariancie heksagonów poprzez zastąpienie CSS clip-path pełnymi wielokątami SVG.',
+    summaryEn:
+      'Fixed highlighting and geometry in the mobile radial context menu (MobileRadialContextMenu): in sector mode, removed square button box-shadows, borders, and circular Ring 2 halo artifacts in favor of true SVG arc-wedge highlights with trimmed spokes and central core glow; fixed hexagon border/shadow clipping by rendering crisp SVG polygons instead of CSS clip-path.',
+  },
+  {
     version: '0.45.1',
     date: '2026-12-16',
     summaryPl:
