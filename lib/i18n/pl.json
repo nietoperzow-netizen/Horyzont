@@ -820,6 +820,9 @@
       "map": "Mapa",
       "interface": "Interfejs"
     },
+    "plugins": {
+      "externalTag": "ZEW"
+    },
     "map": {
       "showCoordsBar": "Pasek współrzędnych na mapie",
       "showDecimalWgs84": "Uproszczone współrzędne WGS84",

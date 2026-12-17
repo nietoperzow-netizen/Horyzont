@@ -2,6 +2,22 @@ import type { VersionEntry } from "./version";
 
 export const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: '0.47.0',
+    date: '2026-12-16',
+    summaryPl:
+      'Wdrożono pełny system zewnętrznych wtyczek runtime (Runtime Plugin SDK v1.0.0) bez konieczności rekompilacji Horyzontu: reaktywny rejestr wtyczek, mostek hosta window.__HORYZONT_SDK__ ze współdzielonym Reactem, loader public/plugins/plugins.json z izolacją błędów, obsługę stref rozmieszczenia Desktop (lewy panel / okno pływające / dolna szuflada) i Mobile (lewa / prawa szuflada), przykładową wtyczkę runtime ext-field-telemetry.js oraz w pełni niezależną paczkę startową /sdk/ z emulatorem podglądu emulator.html.',
+    summaryEn:
+      'Implemented the full Runtime Plugin SDK v1.0.0 for zero-recompile external plugins: reactive plugin registry, window.__HORYZONT_SDK__ host bridge with shared React, public/plugins/plugins.json async loader with error isolation, Desktop (left drawer / floating window / bottom tray) and Mobile (left / right drawer) placement support, live demo plugin ext-field-telemetry.js, and a 100% standalone /sdk/ starter kit with browser emulator.html.',
+  },
+  {
+    version: '0.46.5',
+    date: '2026-12-16',
+    summaryPl:
+      'Przygotowano faktyczny, gotowy pakiet szablonu SDK w folderze /sdk/ zawierający package.json, tsconfig.json, bazowy kontrakt HorizonPlugin oraz szablon komponentu panelu w src/TemplatePanel.tsx, gotowy do wrzucenia do nowej sesji AI Studio.',
+    summaryEn:
+      'Created the actual ready-to-use SDK boilerplate package in /sdk/ containing package.json, tsconfig.json, the base HorizonPlugin contract, and a template panel component in src/TemplatePanel.tsx, ready to be dropped into a new AI Studio session.',
+  },
+  {
     version: '0.46.4',
     date: '2026-12-16',
     summaryPl:

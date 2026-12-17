@@ -71,7 +71,7 @@ interface MapViewportProps {
   onEmptyMapClick?: () => void;
   onChangeMapCamera?: (camera: SavedMapCamera) => void;
   onOpenContextMenu?: (target: MapContextMenuTarget) => void;
-  flyToTarget: { lat: number; lon: number; ts: number } | null;
+  flyToTarget: { lat: number; lon: number; zoom?: number; ts: number } | null;
   drawingActive?: boolean;
   mobileMode?: boolean;
   renderOverlaySlot?: (ctx: MapViewportOverlayContext) => React.ReactNode;
@@ -567,7 +567,10 @@ export function MapViewport({
     if (!map || !flyToTarget) return;
     map.flyTo({
       center: [flyToTarget.lon, flyToTarget.lat],
-      zoom: Math.max(map.getZoom(), 13),
+      zoom:
+        typeof flyToTarget.zoom === 'number'
+          ? flyToTarget.zoom
+          : Math.max(map.getZoom(), 13),
       duration: 550,
     });
   }, [flyToTarget]);

@@ -820,6 +820,9 @@
       "map": "Map",
       "interface": "Interface"
     },
+    "plugins": {
+      "externalTag": "EXT"
+    },
     "map": {
       "showCoordsBar": "Map coordinates readout bar",
       "showDecimalWgs84": "Simplified decimal WGS84 coordinates",

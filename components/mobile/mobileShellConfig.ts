@@ -1,11 +1,12 @@
-import type { AppModuleId } from '@/lib/store/appStore';
+import type { AppModuleId, ExternalPluginId } from '@/lib/store/appStore';
 import type { SidebarPanelId } from '@/components/panels/panelRegistry';
 
 export type MobileDrawerSide = 'left' | 'right';
 
 export type MobileDrawerPanelId =
   | SidebarPanelId
-  | 'systemActions';
+  | 'systemActions'
+  | ExternalPluginId;
 
 export type MobileSlotActionKind =
   | { type: 'drawer'; panelId: MobileDrawerPanelId; side: MobileDrawerSide }

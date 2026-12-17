@@ -1,6 +1,6 @@
 // Lightweight manual Service Worker for Horyzont PWA
 // Versioned cache tied to app release to guarantee clean shell updates.
-const CACHE_NAME = 'horyzont-shell-v0.46.4';
+const CACHE_NAME = 'horyzont-shell-v0.47.0';
 const IS_DEV_MODE =
   new URL(self.location.href).searchParams.get('env') === 'dev' ||
   self.location.hostname.startsWith('ais-dev-');
@@ -62,6 +62,7 @@ function isHashedProductionNextAsset(pathname) {
 
 function isStaticAssetPath(url) {
   const { pathname, searchParams } = url;
+  if (pathname.startsWith('/plugins/')) return false;
   if (pathname.startsWith('/_next/')) {
     if (searchParams.has('v')) return false;
     return isHashedProductionNextAsset(pathname);
@@ -97,6 +98,25 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/_next/webpack-hmr') ||
     (url.pathname.startsWith('/_next/') && !isStaticAssetPath(url))
   ) {
+    return;
+  }
+
+  // Runtime external plugins (/plugins/*): Network-First with offline cache fallback so newly dropped plugins take effect immediately.
+  if (url.pathname.startsWith('/plugins/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || Response.error();
+        })
+    );
     return;
   }
 

@@ -9,7 +9,10 @@ import {
   type ShellModePreference,
 } from '@/lib/adapters/uiLayoutStorage';
 import { useI18n } from '@/lib/i18n';
-import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
+import {
+  resolvePluginTitle,
+  useRegisteredPlugins,
+} from '@/lib/plugins/pluginRegistry';
 import { useAppStore } from '@/lib/store/appStore';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { PWAInstallButton } from './pwa/PWAInstallButton';
@@ -36,9 +39,10 @@ export function OptionsCategoryContent({
   activeTab,
   touchMode = false,
 }: OptionsCategoryContentProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const disabledModules = useAppStore((s) => s.disabledModules);
   const setModuleEnabled = useAppStore((s) => s.setModuleEnabled);
+  const registeredPlugins = useRegisteredPlugins();
   const uiLayout = useSyncExternalStore(
     subscribeUiLayout,
     getUiLayoutSnapshot,
@@ -47,10 +51,13 @@ export function OptionsCategoryContent({
 
   const plugins = useMemo(
     () =>
-      [...pluginRegistry.getAll()].sort(
-        (a, b) => (a.order ?? 99) - (b.order ?? 99)
-      ),
-    []
+      [...registeredPlugins].sort((a, b) => {
+        if (Boolean(a.isExternal) !== Boolean(b.isExternal)) {
+          return a.isExternal ? 1 : -1;
+        }
+        return (a.order ?? 99) - (b.order ?? 99);
+      }),
+    [registeredPlugins]
   );
 
   const switchButtonSizeClass = touchMode
@@ -70,15 +77,20 @@ export function OptionsCategoryContent({
       <div role="tabpanel" className={containerClass}>
         {plugins.map((plugin) => {
           const enabled = !disabledModules.includes(plugin.id);
-          const label = plugin.titleI18nKey
-            ? t(plugin.titleI18nKey)
-            : plugin.name;
+          const label = resolvePluginTitle(plugin, locale, t);
 
           return (
             <div key={plugin.id} className={rowClass}>
-              <span className="text-xs font-medium text-[var(--text-primary)] truncate">
-                {label}
-              </span>
+              <div className="min-w-0 flex items-baseline gap-1.5">
+                <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+                  {label}
+                </span>
+                {plugin.isExternal && (
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)] shrink-0">
+                    · {t('options.plugins.externalTag')} v{plugin.version}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 role="switch"

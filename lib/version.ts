@@ -5,5 +5,5 @@ export interface VersionEntry {
   summaryEn: string;
 }
 
-export const APP_VERSION = '0.46.4';
+export const APP_VERSION = '0.47.0';
 export const APP_RELEASE_DATE = '2026-12-16';

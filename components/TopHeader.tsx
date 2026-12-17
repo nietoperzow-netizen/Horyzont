@@ -10,7 +10,7 @@ import { useAppStore } from '@/lib/store/appStore';
 import { useTheme } from '@/lib/theme';
 import type { Locale, SyncConfigState, WorkspaceMode } from '@/lib/types/domain';
 import { APP_VERSION } from '@/lib/version';
-import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
+import { useRegisteredPlugins } from '@/lib/plugins/pluginRegistry';
 import { useGridStore } from '@/modules/grid/gridStore';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { SegmentedControl } from '@/ui/SegmentedControl';
@@ -58,8 +58,8 @@ export function TopHeader({
   const gridSystem = useGridStore((s) => s.system);
   const observer = useAppStore((s) => s.mapContext.observer);
   const disabledModules = useAppStore((s) => s.disabledModules);
-  const headerPluginControls = pluginRegistry
-    .getAll()
+  const registeredPlugins = useRegisteredPlugins();
+  const headerPluginControls = registeredPlugins
     .filter((p) => p.HeaderControlComponent && !disabledModules.includes(p.id))
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 

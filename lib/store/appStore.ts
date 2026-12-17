@@ -29,7 +29,7 @@ import {
   saveDisabledModules,
 } from '@/lib/adapters/disabledModulesStorage';
 
-export type AppModuleId =
+export type BuiltInAppModuleId =
   | 'core'
   | 'layers'
   | 'drawing'
@@ -45,6 +45,16 @@ export type AppModuleId =
   | 'grid'
   | 'pmtiles'
   | 'deviceLocation';
+
+export type ExternalPluginId = `ext-${string}`;
+
+export type AppModuleId = BuiltInAppModuleId | ExternalPluginId;
+
+const EXTERNAL_PLUGIN_ID_RE = /^ext-[a-z0-9][a-z0-9-_]{1,62}$/i;
+
+export function isExternalPluginId(id: string): id is ExternalPluginId {
+  return EXTERNAL_PLUGIN_ID_RE.test(id);
+}
 
 export interface ObserverContextSnapshot {
   observerObjectId: string | null;
