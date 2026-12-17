@@ -29,7 +29,7 @@ import {
   saveDisabledModules,
 } from '@/lib/adapters/disabledModulesStorage';
 
-export type AppModuleId =
+export type BuiltInAppModuleId =
   | 'core'
   | 'layers'
   | 'drawing'
@@ -43,7 +43,18 @@ export type AppModuleId =
   | 'poi'
   | 'devTools'
   | 'grid'
-  | 'pmtiles';
+  | 'pmtiles'
+  | 'deviceLocation';
+
+export type ExternalPluginId = `ext-${string}`;
+
+export type AppModuleId = BuiltInAppModuleId | ExternalPluginId;
+
+const EXTERNAL_PLUGIN_ID_RE = /^ext-[a-z0-9][a-z0-9-_]{1,62}$/i;
+
+export function isExternalPluginId(id: string): id is ExternalPluginId {
+  return EXTERNAL_PLUGIN_ID_RE.test(id);
+}
 
 export interface ObserverContextSnapshot {
   observerObjectId: string | null;
@@ -64,9 +75,19 @@ export interface MapContextSnapshot {
   basemapMode: 'osm' | 'dark';
   lastPointerTarget: MapContextMenuTarget | null;
   observer: ObserverContextSnapshot;
+  analysisOriginMode: 'observer' | 'virtual';
+  virtualObserver: ObserverContextSnapshot;
   viewshedActive: boolean;
   losStatus: 'clear' | 'blocked' | null;
   updatedAt: number;
+}
+
+export function getActiveAnalysisObserver(
+  mapContext: MapContextSnapshot
+): ObserverContextSnapshot {
+  return mapContext.analysisOriginMode === 'virtual'
+    ? mapContext.virtualObserver
+    : mapContext.observer;
 }
 
 export interface EditableDraftLayerContext {
@@ -248,6 +269,17 @@ const DEFAULT_MAP_CONTEXT: MapContextSnapshot = {
   basemapMode: 'osm',
   lastPointerTarget: null,
   observer: {
+    observerObjectId: null,
+    lat: 49.4235,
+    lon: 20.9035,
+    groundElevationM: 850,
+    humanHeightM: 1.75,
+    postureOffsetM: 0,
+    targetHeightM: 2.0,
+    earthCurvature: true,
+  },
+  analysisOriginMode: 'observer',
+  virtualObserver: {
     observerObjectId: null,
     lat: 49.4235,
     lon: 20.9035,

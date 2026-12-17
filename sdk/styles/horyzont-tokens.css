@@ -1,0 +1,54 @@
+/* Horyzont Standalone Design Tokens (Paper White & Monochromatic Charcoal) */
+:root {
+  color-scheme: light;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --canvas-bg: #fafafa;
+  --surface-primary: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-inset: #fafafa;
+  --surface-hover: #f2f2f2;
+  --border-subtle: #ebebeb;
+  --border-hover: #d4d4d4;
+  --border-ring: rgba(0, 0, 0, 0.08);
+  --border-strong: #171717;
+  --text-primary: #171717;
+  --text-secondary: #4d4d4d;
+  --text-muted: #666666;
+  --text-subtle: #8f8f8f;
+  --accent-primary: #171717;
+  --accent-primary-hover: #2e2e2e;
+  --accent-primary-fg: #ffffff;
+  --accent-cyan: #0e7490;
+  --status-clear: #297a3a;
+  --status-blocked: #dc2626;
+  --status-warning: #b45309;
+  --radius-control: 6px;
+  --shadow-popover: 0 8px 24px -8px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas-bg: #0a0a0a;
+  --surface-primary: #121212;
+  --surface-elevated: #181818;
+  --surface-inset: #0e0e0e;
+  --surface-hover: #1e1e1e;
+  --border-subtle: #242424;
+  --border-hover: #3a3a3a;
+  --border-ring: rgba(255, 255, 255, 0.09);
+  --border-strong: #ededed;
+  --text-primary: #f2f2f2;
+  --text-secondary: #b8b8b8;
+  --text-muted: #8a8a8a;
+  --text-subtle: #666666;
+  --accent-primary: #ededed;
+  --accent-primary-hover: #ffffff;
+  --accent-primary-fg: #0a0a0a;
+  --accent-cyan: #67b8cc;
+  --status-clear: #3fb950;
+  --status-blocked: #f87171;
+  --status-warning: #fbbf24;
+  --shadow-popover: 0 12px 32px -8px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}

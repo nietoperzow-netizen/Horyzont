@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Crosshair, Eye, Trash2 } from 'lucide-react';
+import { Crosshair, Eye, MapPin, Trash2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useAppStore } from '@/lib/store/appStore';
 import { computeEffectiveObserverHeightM } from '@/lib/visibility/visibilityEngine';
@@ -11,6 +11,10 @@ import { useVisibilityStore } from './useVisibilityStore';
 export function VisibilityModule() {
   const { t } = useI18n();
   const storeObjects = useAppStore((s) => s.objects);
+  const devicePosition = useAppStore((s) => s.devicePosition);
+  const analysisOriginMode = useAppStore((s) => s.mapContext.analysisOriginMode);
+  const virtualObserver = useAppStore((s) => s.mapContext.virtualObserver);
+
   const objects = useMemo(
     () => storeObjects.filter((o) => o.status !== 'inactive'),
     [storeObjects]
@@ -23,11 +27,24 @@ export function VisibilityModule() {
   const progressPercent = useVisibilityStore((s) => s.progressPercent);
   const updateConfig = useVisibilityStore((s) => s.updateConfig);
   const setObserverPoint = useVisibilityStore((s) => s.setObserverPoint);
+  const setAnalysisOriginMode = useVisibilityStore((s) => s.setAnalysisOriginMode);
+  const setVirtualObserverPoint = useVisibilityStore((s) => s.setVirtualObserverPoint);
   const computeViewshed = useVisibilityStore((s) => s.computeViewshed);
   const clearViewshed = useVisibilityStore((s) => s.clearViewshed);
 
+  const isVirtualMode = analysisOriginMode === 'virtual';
+  const isGpsLocked = devicePosition?.source === 'device_gps';
+  const activeLat = isVirtualMode ? virtualObserver.lat : config.observerLat;
+  const activeLon = isVirtualMode ? virtualObserver.lon : config.observerLon;
+  const activeElevM = isVirtualMode
+    ? virtualObserver.groundElevationM
+    : observerGroundElevationM;
+  const activeObjectId = isVirtualMode
+    ? virtualObserver.observerObjectId
+    : config.observerObjectId;
+
   const effectiveEyeM = computeEffectiveObserverHeightM(
-    observerGroundElevationM,
+    activeElevM,
     config.observerHumanHeightM,
     config.postureOffsetM
   );
@@ -37,6 +54,30 @@ export function VisibilityModule() {
   );
 
   const handleSelectObserverObject = (objectId: string) => {
+    if (isVirtualMode) {
+      if (!objectId) {
+        setVirtualObserverPoint(
+          virtualObserver.lat,
+          virtualObserver.lon,
+          virtualObserver.groundElevationM,
+          null
+        );
+        return;
+      }
+      const found = objects.find((o) => o.id === objectId);
+      if (found) {
+        setVirtualObserverPoint(
+          found.lat,
+          found.lon,
+          found.groundElevationM,
+          found.id,
+          found.heightOffsetM
+        );
+      }
+      return;
+    }
+
+    if (isGpsLocked) return;
     if (!objectId) {
       updateConfig({ observerObjectId: null });
       return;
@@ -57,7 +98,9 @@ export function VisibilityModule() {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('horizon:request-pick-mode', {
-          detail: { mode: 'pick_observer' },
+          detail: {
+            mode: isVirtualMode ? 'pick_virtual_observer' : 'pick_observer',
+          },
         })
       );
     }
@@ -65,33 +108,78 @@ export function VisibilityModule() {
 
   return (
     <div className="space-y-4">
-      {/* Header row with Pick Observer action */}
+      {/* Header row with Pick Observer / Virtual Observer action */}
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
           {t('visibility.viewshedGroupTitle')}
         </span>
-        <button
-          type="button"
-          onClick={handleRequestPickObserver}
-          className="min-h-[44px] md:min-h-0 flex items-center gap-1 font-mono text-[11px] text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Crosshair className="w-3.5 h-3.5" />
-          <span>{t('map.pickObserverBtn')}</span>
-        </button>
+        {isVirtualMode ? (
+          <button
+            type="button"
+            onClick={handleRequestPickObserver}
+            className="min-h-[44px] md:min-h-0 flex items-center gap-1 font-mono text-[11px] text-[var(--status-warning)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span>{t('visibility.pickVirtualBtn')}</span>
+          </button>
+        ) : isGpsLocked ? (
+          <span className="font-mono text-[11px] text-[var(--status-clear)] whitespace-nowrap shrink-0">
+            GPS · ±{Math.round(devicePosition.accuracyM ?? 0)} m
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleRequestPickObserver}
+            className="min-h-[44px] md:min-h-0 flex items-center gap-1 font-mono text-[11px] text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+            <span>{t('map.pickObserverBtn')}</span>
+          </button>
+        )}
       </div>
 
-      {/* Observer Source & Coordinates */}
+      {/* Analysis Origin Switch (Real Observer vs Virtual Observer) & Coordinates */}
       <div className="p-3.5 bg-[var(--canvas-bg)] border border-[var(--border-subtle)] rounded-[6px] space-y-2.5">
+        <div className="space-y-1.5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)] block">
+            {t('visibility.analysisOriginLabel')}
+          </span>
+          <SegmentedControl
+            size="sm"
+            ariaLabel={t('visibility.analysisOriginLabel')}
+            value={analysisOriginMode}
+            onChange={(val) =>
+              setAnalysisOriginMode(val as 'observer' | 'virtual')
+            }
+            className="w-full grid grid-cols-2"
+            options={[
+              {
+                value: 'observer',
+                label: t('visibility.originObserverShort'),
+              },
+              {
+                value: 'virtual',
+                label: t('visibility.originVirtualShort'),
+              },
+            ]}
+          />
+        </div>
+
         <label className="block space-y-1">
           <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
             {t('visibility.observerSource')}
           </span>
           <select
-            value={config.observerObjectId ?? ''}
+            value={activeObjectId ?? ''}
+            disabled={!isVirtualMode && isGpsLocked}
             onChange={(e) => handleSelectObserverObject(e.target.value)}
-            className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+            className="w-full min-h-[44px] md:min-h-[34px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)] disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <option value="">{t('visibility.customPoint')}</option>
+            <option value="">
+              {!isVirtualMode && isGpsLocked
+                ? t('visibility.gpsDeviceSourceOption')
+                : t('visibility.customPoint')}
+            </option>
             {objects.map((obj) => (
               <option key={obj.id} value={obj.id}>
                 {obj.name} ({obj.groundElevationM} m)
@@ -100,13 +188,25 @@ export function VisibilityModule() {
           </select>
         </label>
 
+        {isVirtualMode ? (
+          <p className="text-[11px] text-[var(--status-warning)] leading-snug">
+            {t('visibility.virtualModeNotice')}
+          </p>
+        ) : isGpsLocked ? (
+          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+            {t('visibility.observerLockedToGpsNotice')}
+          </p>
+        ) : null}
+
         <div className="flex items-center justify-between text-xs pt-2 border-t border-[var(--border-subtle)]">
           <span className="text-[var(--text-muted)]">
-            {t('visibility.observerCoords')}
+            {isVirtualMode
+              ? t('visibility.virtualObserverCoords')
+              : t('visibility.observerCoords')}
           </span>
           <span className="font-mono tabular-nums text-[var(--text-primary)]">
-            {config.observerLat.toFixed(5)}, {config.observerLon.toFixed(5)} ·{' '}
-            {observerGroundElevationM.toFixed(1)} m
+            {activeLat.toFixed(5)}, {activeLon.toFixed(5)} ·{' '}
+            {activeElevM.toFixed(1)} m
           </span>
         </div>
       </div>

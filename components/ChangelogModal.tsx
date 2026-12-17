@@ -3,7 +3,8 @@
 import React from 'react';
 import { getBrandShortName } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
-import { APP_VERSION, VERSION_HISTORY } from '@/lib/version';
+import { APP_VERSION } from '@/lib/version';
+import { VERSION_HISTORY } from '@/lib/versionHistory';
 import { ModalDialog } from '@/ui/ModalDialog';
 
 interface ChangelogModalProps {

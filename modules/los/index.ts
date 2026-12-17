@@ -1,8 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
 import { LosMapLayer } from './LosMapLayer';
-import { LosProfileTray } from './LosProfileTray';
+
+const LosProfileTray = dynamic(
+  () => import('./LosProfileTray').then((m) => m.LosProfileTray),
+  { ssr: false }
+);
 
 export { LosControlsView } from './LosControlsView';
 export { LosMapLayer, type CheckLosEventDetail } from './LosMapLayer';

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { useI18n } from '@/lib/i18n';
 import type { MapContextMenuSection } from '@/lib/map/contextMenuTypes';
+import { useAppStore } from '@/lib/store/appStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
 import { useLosStore } from './useLosStore';
 
@@ -80,6 +81,11 @@ export function LosMapLayer({ map, mapLoaded, basemapMode }: LosMapLayerProps) {
         window.dispatchEvent(
           new CustomEvent('horizon:request-pick-mode', {
             detail: { mode: 'idle', onlyIfMode: 'pick_target' },
+          })
+        );
+        window.dispatchEvent(
+          new CustomEvent('horizon:request-pick-mode', {
+            detail: { mode: 'idle', onlyIfMode: 'pick_virtual_observer' },
           })
         );
       }
@@ -191,16 +197,41 @@ export function LosMapLayer({ map, mapLoaded, basemapMode }: LosMapLayerProps) {
         .checkLosTo(detail.toLat, detail.toLon, detail.openTray ?? true);
     };
 
+    const handleSetVirtualObserver = (ev: Event) => {
+      const appState = useAppStore.getState();
+      if (!appState.disabledModules.includes('visibility')) return;
+      const detail = (
+        ev as CustomEvent<{ lat: number; lon: number; elevM?: number }>
+      ).detail;
+      if (!detail) return;
+      appState.setMapContext({
+        analysisOriginMode: 'virtual',
+        virtualObserver: {
+          ...appState.mapContext.virtualObserver,
+          observerObjectId: null,
+          lat: detail.lat,
+          lon: detail.lon,
+          groundElevationM:
+            detail.elevM ?? appState.mapContext.virtualObserver.groundElevationM,
+        },
+      });
+    };
+
     const handleClear = () => {
       useLosStore.getState().clearLos();
     };
 
     window.addEventListener('horizon:check-los', handleCheckLos);
+    window.addEventListener('horizon:set-virtual-observer', handleSetVirtualObserver);
     window.addEventListener('horizon:clear-analysis', handleClear);
     window.addEventListener('horizon:reset-ephemeral', handleClear);
 
     return () => {
       window.removeEventListener('horizon:check-los', handleCheckLos);
+      window.removeEventListener(
+        'horizon:set-virtual-observer',
+        handleSetVirtualObserver
+      );
       window.removeEventListener('horizon:clear-analysis', handleClear);
       window.removeEventListener('horizon:reset-ephemeral', handleClear);
     };
