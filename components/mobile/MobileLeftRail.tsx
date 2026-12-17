@@ -5,6 +5,7 @@ import {
   Eye,
   FolderTree,
   Grid3X3,
+  Map as MapIcon,
   MapPinned,
   Menu,
   MessageSquare,
@@ -24,6 +25,7 @@ import {
 import { useAppStore } from '@/lib/store/appStore';
 import {
   isMobileSlotVisible,
+  MOBILE_MAP_MENU_SLOT_CODE,
   MOBILE_OPTIONS_SLOT_CODE,
   MOBILE_RAIL_SLOTS,
   MOBILE_SYSTEM_MENU_SLOT_CODE,
@@ -66,12 +68,14 @@ interface MobileLeftRailProps {
   gridPanelOpen: boolean;
   losTrayOpen: boolean;
   optionsOpen: boolean;
+  mapMenuOpen: boolean;
   showSlotIndices: boolean;
   hasSyncNotice?: boolean;
   onTriggerBrand: () => void;
   onTriggerSlot: (slot: MobileRailSlotDefinition) => void;
   onToggleSystemMenu: () => void;
   onOpenOptions: () => void;
+  onToggleMapMenu: () => void;
   externalPlugins?: HorizonPlugin[];
   onToggleExternalPlugin?: (plugin: HorizonPlugin) => void;
 }
@@ -85,12 +89,14 @@ export function MobileLeftRail({
   gridPanelOpen,
   losTrayOpen,
   optionsOpen,
+  mapMenuOpen,
   showSlotIndices,
   hasSyncNotice = false,
   onTriggerBrand,
   onTriggerSlot,
   onToggleSystemMenu,
   onOpenOptions,
+  onToggleMapMenu,
   externalPlugins = [],
   onToggleExternalPlugin,
 }: MobileLeftRailProps) {
@@ -222,8 +228,28 @@ export function MobileLeftRail({
         )}
       </div>
 
-      {/* Bottom Fixed Group: Consolidated System Menu directly above Options Gear */}
+      {/* Bottom Fixed Group: Map Menu, System Menu and Options Gear */}
       <div className="mt-auto pt-1.5 pb-1.5 w-full border-t border-[var(--border-subtle)] flex flex-col items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={onToggleMapMenu}
+          title={t('mobileShell.mapMenuTitle')}
+          aria-label={t('mobileShell.mapMenuTitle')}
+          aria-pressed={mapMenuOpen}
+          data-mobile-slot={MOBILE_MAP_MENU_SLOT_CODE}
+          className={`${btnBase} ${getBtnTone(mapMenuOpen)}`}
+        >
+          <MapIcon className="w-4 h-4 shrink-0" />
+          {showSlotIndices && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0.5 right-0.5 px-0.5 rounded-[3px] bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-[8px] leading-tight"
+            >
+              {MOBILE_MAP_MENU_SLOT_CODE}
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onToggleSystemMenu}

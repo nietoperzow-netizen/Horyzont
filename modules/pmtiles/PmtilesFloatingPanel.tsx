@@ -38,6 +38,7 @@ interface PmtilesFloatingPanelProps {
   onClose: () => void;
   map: maplibregl.Map | null;
   portalHost?: HTMLElement | null;
+  embedded?: boolean;
 }
 
 function formatMb(bytes: number): string {
@@ -50,6 +51,7 @@ export function PmtilesFloatingPanel({
   onClose,
   map,
   portalHost = null,
+  embedded = false,
 }: PmtilesFloatingPanelProps) {
   const { t } = useI18n();
   const mode = usePmtilesStore((s) => s.mode);
@@ -232,10 +234,16 @@ export function PmtilesFloatingPanel({
   const isBusy = downloadProgress !== null;
 
   const panelNode = (
-    <div className="pointer-events-auto absolute bottom-3 left-3 right-3 sm:left-auto sm:right-[96px] sm:top-3 sm:bottom-auto sm:w-[344px] z-30 max-h-[68vh] sm:max-h-[calc(100%-24px)] flex flex-col">
+    <div
+      className={
+        embedded
+          ? 'relative h-full min-h-0 w-full flex flex-col'
+          : 'pointer-events-auto absolute bottom-3 left-3 right-3 sm:left-auto sm:right-[96px] sm:top-3 sm:bottom-auto sm:w-[344px] z-30 max-h-[68vh] sm:max-h-[calc(100%-24px)] flex flex-col'
+      }
+    >
       <PanelFrame
         panelId="pmtiles-offline"
-        variant="floating"
+        variant={embedded ? 'docked' : 'floating'}
         title={t('pmtiles.title')}
         subtitle={`${packs.length} ${t('pmtiles.packsUnit')}`}
         headerIcon={
@@ -245,7 +253,7 @@ export function PmtilesFloatingPanel({
             <Wifi className="w-3.5 h-3.5" />
           )
         }
-        onClose={onClose}
+        onClose={embedded ? undefined : onClose}
         closeLabel={t('app.closeLabel')}
         bodyClassName="p-3 space-y-3 overflow-y-auto"
       >

@@ -1,9 +1,24 @@
-{
-  "plugins": [
-    {
-      "id": "ext-field-telemetry",
-      "url": "/plugins/ext-field-telemetry.js",
-      "enabled": true
-    }
-  ]
+﻿{
+    "plugins":  [
+                    {
+                        "id":  "ext-field-telemetry",
+                        "url":  "/plugins/ext-field-telemetry.js",
+                        "enabled":  true
+                    },
+                    {
+                        "id":  "ext-weather",
+                        "url":  "/plugins/ext-weather.js",
+                        "enabled":  true
+                    },
+                    {
+                        "id":  "ext-visibility",
+                        "url":  "/plugins/ext-visibility.js",
+                        "enabled":  true
+                    },
+                    {
+                        "id":  "ext-chat",
+                        "url":  "/plugins/ext-chat.js",
+                        "enabled":  true
+                    }
+                ]
 }

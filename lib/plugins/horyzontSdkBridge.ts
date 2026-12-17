@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import {
   isExternalPluginId,
   useAppStore,
@@ -21,12 +22,29 @@ import {
   unregisterContextMenuActions,
   type ContextMenuActionsFactory,
 } from '@/ui/contextMenuRegistry';
-import type { Locale } from '@/lib/types/domain';
+import type { Locale, MapObject, OperatorIdentity } from '@/lib/types/domain';
+import { sharedElevationProvider } from '@/lib/elevation/elevationProvider';
 import { APP_VERSION } from '@/lib/version';
 
 export const HORYZONT_SDK_VERSION = '1.0.0';
 export const SDK_FLY_TO_EVENT = 'horizon:sdk-fly-to';
 export const SDK_NOTIFY_EVENT = 'horizon:sdk-notify';
+export const SDK_OPEN_PLUGIN_PANEL_EVENT = 'horizon:sdk-open-plugin-panel';
+
+function toMapObjectSnapshot(obj: MapObject): HoryzontMapObjectSnapshot {
+  return {
+    id: obj.id,
+    layerId: obj.layerId,
+    kind: obj.kind,
+    name: obj.name,
+    lat: obj.lat,
+    lon: obj.lon,
+    groundElevationM: obj.groundElevationM,
+    heightOffsetM: obj.heightOffsetM,
+    status: obj.status,
+    horizonFeatureType: obj.horizonFeatureType,
+  };
+}
 
 export type SdkThemeMode = 'light' | 'dark';
 export type SdkShellMode = 'desktop' | 'mobile';
@@ -73,6 +91,93 @@ export interface ExternalRuntimePluginDefinition {
   destroy?: () => void;
 }
 
+export interface HoryzontMapObjectSnapshot {
+  id: string;
+  layerId: string;
+  kind: string;
+  name: string;
+  lat: number;
+  lon: number;
+  groundElevationM: number;
+  heightOffsetM: number;
+  status: string;
+  horizonFeatureType?: string;
+}
+
+export interface HoryzontOperatorIdentitySnapshot {
+  uid: string;
+  displayName: string;
+}
+
+export interface HoryzontEmbeddedPanelState {
+  host: HTMLElement | null;
+  activePluginId: string | null;
+}
+
+let embeddedPanelState: HoryzontEmbeddedPanelState = {
+  host: null,
+  activePluginId: null,
+};
+const embeddedPanelStateListeners = new Set<
+  (state: HoryzontEmbeddedPanelState) => void
+>();
+
+export function setHoryzontEmbeddedPanelState(
+  host: HTMLElement | null,
+  activePluginId: string | null
+): void {
+  if (
+    embeddedPanelState.host === host &&
+    embeddedPanelState.activePluginId === activePluginId
+  ) {
+    return;
+  }
+  embeddedPanelState = { host, activePluginId };
+  for (const listener of embeddedPanelStateListeners) {
+    try {
+      listener(embeddedPanelState);
+    } catch {
+      // Isolate callback errors
+    }
+  }
+}
+
+export function getHoryzontEmbeddedPanelState(): HoryzontEmbeddedPanelState {
+  return embeddedPanelState;
+}
+
+export function subscribeHoryzontEmbeddedPanelState(
+  listener: (state: HoryzontEmbeddedPanelState) => void
+): () => void {
+  embeddedPanelStateListeners.add(listener);
+  return () => {
+    embeddedPanelStateListeners.delete(listener);
+  };
+}
+
+function toOperatorIdentitySnapshot(
+  identity: OperatorIdentity
+): HoryzontOperatorIdentitySnapshot {
+  return { uid: identity.uid, displayName: identity.displayName };
+}
+
+export type HoryzontMapContextPatch = Partial<
+  Pick<
+    MapContextSnapshot,
+    | 'observer'
+    | 'virtualObserver'
+    | 'analysisOriginMode'
+    | 'viewshedActive'
+    | 'losStatus'
+  >
+>;
+
+export type HoryzontMapPickMode =
+  | 'idle'
+  | 'pick_observer'
+  | 'pick_virtual_observer'
+  | 'pick_target';
+
 export interface HoryzontHostSdk {
   readonly sdkVersion: string;
   readonly React: typeof React;
@@ -81,11 +186,50 @@ export interface HoryzontHostSdk {
   unregisterPlugin: (pluginId: string) => void;
   getMapContext: () => MapContextSnapshot;
   subscribeMapContext: (cb: (ctx: MapContextSnapshot) => void) => () => void;
+  updateMapContext: (patch: HoryzontMapContextPatch) => void;
+  getObjects: () => HoryzontMapObjectSnapshot[];
+  subscribeObjects: (
+    cb: (objects: HoryzontMapObjectSnapshot[]) => void
+  ) => () => void;
+  readonly elevation: {
+    readonly id: string;
+    prefetchArea: (
+      lat: number,
+      lon: number,
+      radiusM: number
+    ) => Promise<'terrarium_live' | 'terrarium_cache' | 'synthetic_fallback'>;
+    getElevationSync: (
+      lat: number,
+      lon: number
+    ) => { elevationM: number; source: 'terrarium_live' | 'terrarium_cache' | 'synthetic_fallback' };
+    getElevation: (
+      lat: number,
+      lon: number
+    ) => Promise<{ elevationM: number; source: 'terrarium_live' | 'terrarium_cache' | 'synthetic_fallback' }>;
+  };
+  getOperatorIdentity: () => HoryzontOperatorIdentitySnapshot;
+  subscribeOperatorIdentity: (
+    cb: (identity: HoryzontOperatorIdentitySnapshot) => void
+  ) => () => void;
   getDevicePosition: () => DevicePositionSnapshot | null;
   subscribeDevicePosition: (
     cb: (pos: DevicePositionSnapshot | null) => void
   ) => () => void;
   flyTo: (lat: number, lon: number, zoom?: number) => void;
+  requestMapPick: (
+    mode: HoryzontMapPickMode,
+    options?: { onlyIfMode?: HoryzontMapPickMode }
+  ) => void;
+  openPluginPanel: (pluginId: string) => void;
+  subscribePanelOpenRequest: (
+    pluginId: string,
+    handler: () => void
+  ) => () => void;
+  getEmbeddedPanelState: () => HoryzontEmbeddedPanelState;
+  subscribeEmbeddedPanelState: (
+    cb: (state: HoryzontEmbeddedPanelState) => void
+  ) => () => void;
+  createPortal: typeof createPortal;
   getEnvironment: () => HoryzontSdkEnvironment;
   subscribeEnvironment: (cb: (env: HoryzontSdkEnvironment) => void) => () => void;
   registerContextMenuAction: (
@@ -366,6 +510,103 @@ function createHostSdk(): HoryzontHostSdk {
       });
     },
 
+    updateMapContext(patch: HoryzontMapContextPatch): void {
+      if (!patch || typeof patch !== 'object') return;
+      const safe: Partial<MapContextSnapshot> = {};
+      if (patch.observer) {
+        safe.observer = {
+          observerObjectId: patch.observer.observerObjectId ?? null,
+          lat: patch.observer.lat,
+          lon: patch.observer.lon,
+          groundElevationM: patch.observer.groundElevationM,
+          humanHeightM: patch.observer.humanHeightM,
+          postureOffsetM: patch.observer.postureOffsetM,
+          targetHeightM: patch.observer.targetHeightM,
+          earthCurvature: patch.observer.earthCurvature,
+        };
+      }
+      if (patch.virtualObserver) {
+        safe.virtualObserver = {
+          observerObjectId: patch.virtualObserver.observerObjectId ?? null,
+          lat: patch.virtualObserver.lat,
+          lon: patch.virtualObserver.lon,
+          groundElevationM: patch.virtualObserver.groundElevationM,
+          humanHeightM: patch.virtualObserver.humanHeightM,
+          postureOffsetM: patch.virtualObserver.postureOffsetM,
+          targetHeightM: patch.virtualObserver.targetHeightM,
+          earthCurvature: patch.virtualObserver.earthCurvature,
+        };
+      }
+      if (
+        patch.analysisOriginMode === 'observer' ||
+        patch.analysisOriginMode === 'virtual'
+      ) {
+        safe.analysisOriginMode = patch.analysisOriginMode;
+      }
+      if (typeof patch.viewshedActive === 'boolean') {
+        safe.viewshedActive = patch.viewshedActive;
+      }
+      if (
+        patch.losStatus === 'clear' ||
+        patch.losStatus === 'blocked' ||
+        patch.losStatus === null
+      ) {
+        safe.losStatus = patch.losStatus;
+      }
+      if (Object.keys(safe).length > 0) {
+        useAppStore.getState().setMapContext(safe);
+      }
+    },
+
+    getObjects(): HoryzontMapObjectSnapshot[] {
+      return useAppStore.getState().objects.map(toMapObjectSnapshot);
+    },
+
+    subscribeObjects(
+      cb: (objects: HoryzontMapObjectSnapshot[]) => void
+    ): () => void {
+      let last = useAppStore.getState().objects;
+      return useAppStore.subscribe((state) => {
+        if (state.objects !== last) {
+          last = state.objects;
+          try {
+            cb(last.map(toMapObjectSnapshot));
+          } catch {
+            // Isolate callback errors
+          }
+        }
+      });
+    },
+
+    elevation: {
+      id: sharedElevationProvider.id,
+      prefetchArea: (lat, lon, radiusM) =>
+        sharedElevationProvider.prefetchArea(lat, lon, radiusM),
+      getElevationSync: (lat, lon) =>
+        sharedElevationProvider.getElevationSync(lat, lon),
+      getElevation: (lat, lon) => sharedElevationProvider.getElevation(lat, lon),
+    },
+
+    getOperatorIdentity(): HoryzontOperatorIdentitySnapshot {
+      return toOperatorIdentitySnapshot(useAppStore.getState().operatorIdentity);
+    },
+
+    subscribeOperatorIdentity(
+      cb: (identity: HoryzontOperatorIdentitySnapshot) => void
+    ): () => void {
+      let last = useAppStore.getState().operatorIdentity;
+      return useAppStore.subscribe((state) => {
+        if (state.operatorIdentity !== last) {
+          last = state.operatorIdentity;
+          try {
+            cb(toOperatorIdentitySnapshot(last));
+          } catch {
+            // Isolate callback errors
+          }
+        }
+      });
+    },
+
     getDevicePosition(): DevicePositionSnapshot | null {
       return useAppStore.getState().devicePosition;
     },
@@ -403,6 +644,74 @@ function createHostSdk(): HoryzontHostSdk {
         useAppStore.getState().workspaceCommands.flyToCoords(lat, lon);
       }
     },
+
+    requestMapPick(
+      mode: HoryzontMapPickMode,
+      options?: { onlyIfMode?: HoryzontMapPickMode }
+    ): void {
+      if (typeof window === 'undefined') return;
+      const validModes: HoryzontMapPickMode[] = [
+        'idle',
+        'pick_observer',
+        'pick_virtual_observer',
+        'pick_target',
+      ];
+      if (!validModes.includes(mode)) return;
+      const detail: Record<string, unknown> = { mode };
+      if (options?.onlyIfMode && validModes.includes(options.onlyIfMode)) {
+        detail.onlyIfMode = options.onlyIfMode;
+      }
+      window.dispatchEvent(
+        new CustomEvent('horizon:request-pick-mode', { detail })
+      );
+    },
+
+    openPluginPanel(pluginId: string): void {
+      if (!isExternalPluginId(pluginId)) return;
+      if (typeof window === 'undefined') return;
+      window.dispatchEvent(
+        new CustomEvent(SDK_OPEN_PLUGIN_PANEL_EVENT, {
+          detail: { pluginId },
+        })
+      );
+    },
+
+    subscribePanelOpenRequest(
+      pluginId: string,
+      handler: () => void
+    ): () => void {
+      if (!isExternalPluginId(pluginId) || typeof handler !== 'function') {
+        return () => {};
+      }
+      if (typeof window === 'undefined') return () => {};
+      const listener = (ev: Event) => {
+        const detail = (ev as CustomEvent<{ pluginId?: string }>).detail;
+        if (detail?.pluginId !== pluginId) return;
+        try {
+          handler();
+        } catch {
+          // Isolate callback errors
+        }
+      };
+      window.addEventListener(SDK_OPEN_PLUGIN_PANEL_EVENT, listener);
+      return () =>
+        window.removeEventListener(SDK_OPEN_PLUGIN_PANEL_EVENT, listener);
+    },
+
+    getEmbeddedPanelState(): HoryzontEmbeddedPanelState {
+      return { ...embeddedPanelState };
+    },
+
+    subscribeEmbeddedPanelState(
+      cb: (state: HoryzontEmbeddedPanelState) => void
+    ): () => void {
+      embeddedPanelStateListeners.add(cb);
+      return () => {
+        embeddedPanelStateListeners.delete(cb);
+      };
+    },
+
+    createPortal,
 
     getEnvironment(): HoryzontSdkEnvironment {
       return { ...currentEnvironment };

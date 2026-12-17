@@ -86,7 +86,7 @@ import '@/modules/poi';
 import { usePoiStore } from '@/modules/poi';
 import { GridModule } from '@/modules/grid';
 import '@/modules/devTools';
-import '@/modules/pmtiles';
+import { PmtilesFloatingPanel } from '@/modules/pmtiles';
 import '@/modules/deviceLocation';
 
 const ObservationToolsPanel = dynamic(
@@ -162,6 +162,8 @@ import {
   initHoryzontSdkBridge,
   SDK_FLY_TO_EVENT,
   SDK_NOTIFY_EVENT,
+  SDK_OPEN_PLUGIN_PANEL_EVENT,
+  setHoryzontEmbeddedPanelState,
   updateHoryzontSdkEnvironment,
   type SdkFlyToEventDetail,
   type SdkNotifyEventDetail,
@@ -225,8 +227,23 @@ const MobileOptionsDrawer = dynamic(
     import('./mobile/MobileOptionsDrawer').then((m) => m.MobileOptionsDrawer),
   { ssr: false }
 );
+const MobileMapMenuDrawer = dynamic(
+  () =>
+    import('./mobile/MobileMapMenuDrawer').then(
+      (m) => m.MobileMapMenuDrawer
+    ),
+  { ssr: false }
+);
 
 const LEFT_RAIL_PANELS = getPanelsForSlot('left_rail');
+
+interface MobileMapMenuRecord {
+  id: string;
+  title: string;
+  iconName?: string;
+  badge?: string;
+  panelKind: 'direct' | 'portal';
+}
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -384,12 +401,15 @@ export function WorkspaceShell() {
     side: MobileDrawerSide;
     panelId: MobileDrawerPanelId;
   } | null>(null);
+  const [mobileMapMenuOpen, setMobileMapMenuOpen] = useState(false);
+  const [mobileMapActiveId, setMobileMapActiveId] = useState<string | null>(null);
+  const [mobileMapPanelHost, setMobileMapPanelHost] =
+    useState<HTMLDivElement | null>(null);
   const [mobileRadialTarget, setMobileRadialTarget] =
     useState<MapContextMenuTarget | null>(null);
   const [mobileRadialToast, setMobileRadialToast] = useState<string | null>(
     null
   );
-
   const effectiveMobileRadialTarget = isMobileShell
     ? mobileRadialTarget
     : null;
@@ -458,6 +478,12 @@ export function WorkspaceShell() {
   const [mainStageOverlayHost, setMainStageOverlayHost] = useState<HTMLElement | null>(null);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
   const [lastDiskSyncAt, setLastDiskSyncAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mobileDrawer || optionsModalOpen) {
+      setMobileMapMenuOpen(false);
+    }
+  }, [mobileDrawer, optionsModalOpen]);
 
   const diskHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
   const syncInFlightRef = useRef(false);
@@ -535,6 +561,39 @@ export function WorkspaceShell() {
     [registeredPlugins, disabledModules]
   );
 
+  useEffect(() => {
+    const handleSdkOpenPluginPanel = (ev: Event) => {
+      const pluginId = (ev as CustomEvent<{ pluginId?: string }>).detail?.pluginId;
+      if (!pluginId) return;
+      const plugin = enabledExternalPanelPlugins.find((p) => p.id === pluginId);
+      if (!plugin || !plugin.PanelComponent) return;
+      const extId = plugin.id as ExternalPluginId;
+      if (isMobileShell) {
+        const side = plugin.placement?.mobile === 'left_drawer' ? 'left' : 'right';
+        setMobileDrawer({ side, panelId: extId });
+        return;
+      }
+      const placement = plugin.placement?.desktop ?? 'left_drawer';
+      if (placement === 'floating') {
+        setOpenExternalFloatingIds((prev) =>
+          prev.includes(extId) ? prev : [...prev, extId]
+        );
+        return;
+      }
+      if (placement === 'bottom_tray') {
+        setActiveExternalBottomId(extId);
+        return;
+      }
+      setActiveExternalLeftId(extId);
+    };
+    window.addEventListener(SDK_OPEN_PLUGIN_PANEL_EVENT, handleSdkOpenPluginPanel);
+    return () =>
+      window.removeEventListener(
+        SDK_OPEN_PLUGIN_PANEL_EVENT,
+        handleSdkOpenPluginPanel
+      );
+  }, [enabledExternalPanelPlugins, isMobileShell]);
+
   const effectiveExternalLeftPlugin = useMemo(() => {
     if (!activeExternalLeftId) return null;
     return (
@@ -596,6 +655,97 @@ export function WorkspaceShell() {
         disabledModules.includes('los'));
     return isDisabled ? null : mobileDrawer;
   }, [disabledModules, mobileDrawer, enabledExternalPanelPlugins]);
+
+  const mobileRailExternalPlugins = useMemo(
+    () => enabledExternalPanelPlugins.filter((p) => !p.MapOverlayComponent),
+    [enabledExternalPanelPlugins]
+  );
+
+  const mobileMapMenuItems = useMemo<MobileMapMenuRecord[]>(() => {
+    const items: MobileMapMenuRecord[] = [];
+
+    const weatherPlugin = !disabledModules.includes('weather')
+      ? registeredPlugins.find((p) => p.id === 'weather')
+      : undefined;
+    if (weatherPlugin) {
+      items.push({
+        id: 'weather',
+        title: resolvePluginTitle(weatherPlugin, locale, t),
+        iconName: weatherPlugin.iconName ?? 'globe',
+        panelKind: 'portal',
+      });
+    }
+
+    const pmtilesPlugin = !disabledModules.includes('pmtiles')
+      ? registeredPlugins.find((p) => p.id === 'pmtiles')
+      : undefined;
+    if (pmtilesPlugin) {
+      items.push({
+        id: 'pmtiles',
+        title: resolvePluginTitle(pmtilesPlugin, locale, t),
+        iconName: pmtilesPlugin.iconName ?? 'database',
+        panelKind: 'direct',
+      });
+    }
+
+    const externalMapPlugins = registeredPlugins
+      .filter(
+        (p) =>
+          p.isExternal &&
+          Boolean(p.MapOverlayComponent) &&
+          !disabledModules.includes(p.id)
+      )
+      .sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+    for (const plugin of externalMapPlugins) {
+      items.push({
+        id: plugin.id,
+        title: resolvePluginTitle(plugin, locale, t),
+        iconName: plugin.iconName,
+        panelKind: plugin.PanelComponent ? 'direct' : 'portal',
+      });
+    }
+
+    return items;
+  }, [registeredPlugins, disabledModules, locale, t]);
+
+  const mobileMapActiveItem = useMemo(
+    () =>
+      mobileMapMenuItems.find((item) => item.id === mobileMapActiveId) ??
+      mobileMapMenuItems[0] ??
+      null,
+    [mobileMapMenuItems, mobileMapActiveId]
+  );
+
+  useEffect(() => {
+    if (!mobileMapMenuOpen) return;
+    if (
+      !mobileMapActiveId ||
+      !mobileMapMenuItems.some((item) => item.id === mobileMapActiveId)
+    ) {
+      setMobileMapActiveId(mobileMapMenuItems[0]?.id ?? null);
+    }
+  }, [mobileMapMenuOpen, mobileMapActiveId, mobileMapMenuItems]);
+
+  useEffect(() => {
+    if (
+      mobileMapMenuOpen &&
+      mobileMapActiveItem?.panelKind === 'portal' &&
+      mobileMapPanelHost
+    ) {
+      setHoryzontEmbeddedPanelState(
+        mobileMapPanelHost,
+        mobileMapActiveItem.id
+      );
+    } else {
+      setHoryzontEmbeddedPanelState(null, null);
+    }
+    return () => setHoryzontEmbeddedPanelState(null, null);
+  }, [
+    mobileMapMenuOpen,
+    mobileMapActiveItem?.id,
+    mobileMapActiveItem?.panelKind,
+    mobileMapPanelHost,
+  ]);
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -2884,31 +3034,6 @@ export function WorkspaceShell() {
     (bundle.syncConfig ?? syncConfig).backend === 'google_drive' &&
     (bundle.syncConfig ?? syncConfig).googleDriveConnected;
 
-  const rightAvailablePanels = useMemo<MobileDrawerPanelId[]>(() => {
-    const candidates: SidebarPanelId[] = [
-      'symbols',
-      'workspace',
-      'visibility',
-      'chat',
-      'gpsServer',
-    ];
-    const builtIn = candidates.filter((id) => {
-      if (id === 'chat') return !disabledModules.includes('chat');
-      if (id === 'gpsServer') return !disabledModules.includes('gpsServer');
-      if (id === 'visibility') {
-        return (
-          !disabledModules.includes('visibility') ||
-          !disabledModules.includes('los')
-        );
-      }
-      return true;
-    });
-    const externalRight = enabledExternalPanelPlugins
-      .filter((p) => p.placement?.mobile !== 'left_drawer' && isExternalPluginId(p.id))
-      .map((p) => p.id as ExternalPluginId);
-    return [...builtIn, ...externalRight];
-  }, [disabledModules, enabledExternalPanelPlugins]);
-
   const handleTriggerMobileSlot = useCallback(
     (slot: MobileRailSlotDefinition) => {
       switch (slot.action.type) {
@@ -2990,6 +3115,30 @@ export function WorkspaceShell() {
     return renderSidebarPanel(effectiveMobileDrawer.panelId);
   };
 
+  const renderMobileMapPanel = () => {
+    const active = mobileMapActiveItem;
+    if (!active || active.panelKind !== 'direct') return null;
+    if (active.id === 'pmtiles') {
+      return (
+        <PmtilesFloatingPanel
+          open
+          embedded
+          onClose={() => setMobileMapMenuOpen(false)}
+          map={null}
+          portalHost={null}
+        />
+      );
+    }
+    const plugin = registeredPlugins.find((p) => p.id === active.id);
+    const PanelComp = plugin?.PanelComponent;
+    if (!PanelComp) return null;
+    return (
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <PanelComp />
+      </div>
+    );
+  };
+
   return (
     <div className="h-[100dvh] w-screen overflow-hidden bg-[var(--canvas-bg)] text-[var(--text-primary)] flex flex-col">
       {!isMobileShell && (
@@ -3029,6 +3178,7 @@ export function WorkspaceShell() {
             gridPanelOpen={gridPanelOpen}
             losTrayOpen={losTrayOpen}
             optionsOpen={optionsModalOpen}
+            mapMenuOpen={mobileMapMenuOpen}
             showSlotIndices={showMobileDevIndices}
             hasSyncNotice={isDriveConnectedNotice}
             onTriggerBrand={() => {
@@ -3049,11 +3199,19 @@ export function WorkspaceShell() {
             onOpenOptions={() =>
               setOptionsModalOpen((prev) => {
                 const next = !prev;
-                if (next) setMobileDrawer(null);
+                if (next) {
+                  setMobileDrawer(null);
+                  setMobileMapMenuOpen(false);
+                }
                 return next;
               })
             }
-            externalPlugins={enabledExternalPanelPlugins}
+            onToggleMapMenu={() => {
+              setOptionsModalOpen(false);
+              setMobileDrawer(null);
+              setMobileMapMenuOpen((prev) => !prev);
+            }}
+            externalPlugins={mobileRailExternalPlugins}
             onToggleExternalPlugin={handleToggleMobileExternalPlugin}
           />
         ) : (
@@ -3305,21 +3463,13 @@ export function WorkspaceShell() {
                     onOpenRightDrawer={() =>
                       setMobileDrawer({
                         side: 'right',
-                        panelId:
-                          rightAvailablePanels[0] ??
-                          MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
+                        panelId: MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
                       })
                     }
                   />
                   <MobileSideDrawerHost
                     side={effectiveMobileDrawer?.side ?? null}
                     panelId={effectiveMobileDrawer?.panelId ?? null}
-                    rightAvailablePanels={rightAvailablePanels}
-                    onSwitchPanel={(nextPanelId) =>
-                      setMobileDrawer((prev) =>
-                        prev ? { ...prev, panelId: nextPanelId } : null
-                      )
-                    }
                     onClose={() => setMobileDrawer(null)}
                   >
                     <ErrorBoundary
@@ -3334,6 +3484,19 @@ export function WorkspaceShell() {
                       open={optionsModalOpen}
                       onClose={() => setOptionsModalOpen(false)}
                     />
+                  )}
+                  {mobileMapMenuOpen && (
+                    <MobileMapMenuDrawer
+                      open={mobileMapMenuOpen}
+                      entries={mobileMapMenuItems}
+                      activeId={mobileMapActiveItem?.id ?? null}
+                      onSelect={setMobileMapActiveId}
+                      portalMode={mobileMapActiveItem?.panelKind === 'portal'}
+                      panelHostRef={setMobileMapPanelHost}
+                      onClose={() => setMobileMapMenuOpen(false)}
+                    >
+                      {renderMobileMapPanel()}
+                    </MobileMapMenuDrawer>
                   )}
 
                   {mobileRadialToast && (

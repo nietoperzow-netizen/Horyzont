@@ -938,6 +938,9 @@
   },
   "mobileShell": {
     "systemMenuTitle": "System Menu",
+    "mapMenuTitle": "Map",
+    "mapMenuSubtitle": "Map plugins & layers",
+    "mapMenuEmpty": "No map plugins enabled",
     "openRightDrawer": "Slide out right drawer",
     "closeDrawerSwipeHint": "Swipe toward edge or tap to close",
     "swipeToCloseHint": "Swipe toward edge to close",

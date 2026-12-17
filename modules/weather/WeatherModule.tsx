@@ -4,6 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import type * as maplibregl from 'maplibre-gl';
 import {
+  getHoryzontEmbeddedPanelState,
+  subscribeHoryzontEmbeddedPanelState,
+} from '@/lib/plugins/horyzontSdkBridge';
+import {
   Check,
   ChevronLeft,
   ChevronRight,
@@ -119,6 +123,17 @@ export function WeatherModule({
   const { t, locale } = useI18n();
 
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [embeddedPanelState, setEmbeddedPanelState] = useState(() =>
+    getHoryzontEmbeddedPanelState()
+  );
+  useEffect(
+    () => subscribeHoryzontEmbeddedPanelState(setEmbeddedPanelState),
+    []
+  );
+  const embeddedHost =
+    embeddedPanelState.activePluginId === 'weather'
+      ? embeddedPanelState.host
+      : null;
   const [globalWeatherActive, setGlobalWeatherActive] = useState(true);
   const [drawMode, setDrawMode] = useState<DrawMode>('idle');
   const [areas, setAreas] = useState<WeatherAreaROI[]>([]);
@@ -319,6 +334,13 @@ export function WeatherModule({
     MAP_INTERACTION_RULES.escapePriority.gpsTrackerCards - 1,
     () => setPaletteOpen(false)
   );
+
+  useEffect(() => {
+    const handleOpenPalette = () => setPaletteOpen(true);
+    window.addEventListener('horizon:open-weather-palette', handleOpenPalette);
+    return () =>
+      window.removeEventListener('horizon:open-weather-palette', handleOpenPalette);
+  }, []);
 
   const activeArea = useMemo(() => {
     return areas.find((a) => a.id === activeAreaId) ?? areas[0] ?? null;
@@ -1412,10 +1434,12 @@ export function WeatherModule({
         </form>
       </ModalDialog>
 
-      {paletteOpen && (
+      {(() => {
+        if (!paletteOpen && !embeddedHost) return null;
+        const paletteNode = (
         <PanelFrame
           panelId="floating_weather_palette"
-          variant="floating"
+          variant={embeddedHost ? 'docked' : 'floating'}
           title={t('overlays.paletteTitle')}
           subtitle={
             <span className="font-mono flex flex-wrap items-center gap-1.5">
@@ -1459,11 +1483,15 @@ export function WeatherModule({
               </button>
             ) : undefined
           }
-          onClose={() => setPaletteOpen(false)}
+          onClose={embeddedHost ? undefined : () => setPaletteOpen(false)}
           closeLabel={t('app.closeLabel')}
           scrollable={true}
           bodyClassName="p-3.5 space-y-3.5"
-          className="pointer-events-auto absolute top-3 right-3 sm:right-[96px] z-30 w-[min(344px,calc(100%-24px))] sm:w-[344px] max-h-[calc(100%-24px)]"
+          className={
+            embeddedHost
+              ? 'pointer-events-auto h-full w-full'
+              : 'pointer-events-auto absolute top-3 right-3 sm:right-[96px] z-30 w-[min(344px,calc(100%-24px))] sm:w-[344px] max-h-[calc(100%-24px)]'
+          }
         >
           {isOffgrid && (
             <StatusNotice tone="warning" icon={<WifiOff className="w-3.5 h-3.5" />}>
@@ -1886,7 +1914,9 @@ export function WeatherModule({
               </div>
             )}
         </PanelFrame>
-      )}
+        );
+        return embeddedHost ? createPortal(paletteNode, embeddedHost) : paletteNode;
+      })()}
 
       <WindOptionsModal
         open={windOptionsModalOpen}
