@@ -18,8 +18,6 @@ import {
 interface MobileSideDrawerHostProps {
   side: MobileDrawerSide | null;
   panelId: MobileDrawerPanelId | null;
-  rightAvailablePanels: MobileDrawerPanelId[];
-  onSwitchPanel: (panelId: MobileDrawerPanelId) => void;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -34,8 +32,6 @@ const SWIPE_CLOSE_THRESHOLD_PX = 48;
 export function MobileSideDrawerHost({
   side,
   panelId,
-  rightAvailablePanels,
-  onSwitchPanel,
   onClose,
   children,
 }: MobileSideDrawerHostProps) {
@@ -152,30 +148,7 @@ export function MobileSideDrawerHost({
             )}
           </div>
 
-          {/* Quick Panel Switcher inside Right Drawer */}
-          {side === 'right' && rightAvailablePanels.length > 1 && (
-            <div className="shrink-0 px-2 py-1.5 border-b border-[var(--border-subtle)] bg-[var(--surface-inset)] flex items-center gap-1 overflow-x-auto">
-              {rightAvailablePanels.map((id) => {
-                const selected = panelId === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => onSwitchPanel(id)}
-                    className={`min-h-[36px] px-2.5 rounded-[6px] text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                      selected
-                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                        : 'bg-[var(--surface-primary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {resolveDrawerTitle(id)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Active Drawer Content */}
+          {/* Active Drawer Content: one panel/plugin per standalone drawer */}
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {children}
           </div>

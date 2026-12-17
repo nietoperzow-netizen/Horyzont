@@ -122,6 +122,7 @@ export const MOBILE_RAIL_SLOTS: MobileRailSlotDefinition[] = [
 
 export const MOBILE_SYSTEM_MENU_SLOT_CODE = 'SYS';
 export const MOBILE_OPTIONS_SLOT_CODE = 'OPT';
+export const MOBILE_MAP_MENU_SLOT_CODE = 'MAP';
 
 export const MOBILE_RIGHT_DRAWER_DEFAULT_PANEL: MobileDrawerPanelId = 'symbols';
 

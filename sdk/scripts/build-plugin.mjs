@@ -32,16 +32,31 @@ const horyzontSharedReactPlugin = {
         export default R;
         export const {
           Fragment,
+          Children,
+          StrictMode,
+          Suspense,
+          cloneElement,
+          createContext,
           createElement,
+          forwardRef,
+          isValidElement,
+          memo,
+          startTransition,
           useState,
           useEffect,
+          useLayoutEffect,
+          useInsertionEffect,
           useMemo,
           useCallback,
           useRef,
           useContext,
           useReducer,
           useId,
+          useImperativeHandle,
           useSyncExternalStore,
+          useTransition,
+          useDeferredValue,
+          useDebugValue,
         } = R;
       `,
       loader: 'js',
@@ -54,12 +69,25 @@ const horyzontSharedReactPlugin = {
           const R = window.__HORYZONT_SDK__ && window.__HORYZONT_SDK__.React;
           if (!R) throw new Error('[Horyzont Plugin] window.__HORYZONT_SDK__.React is unavailable.');
           export const Fragment = R.Fragment;
+          function withOptionalKey(props, key) {
+            return key !== undefined ? Object.assign({}, props, { key }) : props;
+          }
           export function jsx(type, props, key) {
-            const nextProps = key !== undefined ? Object.assign({}, props, { key }) : props;
+            return R.createElement(type, withOptionalKey(props, key));
+          }
+          export function jsxs(type, props, key) {
+            const nextProps = withOptionalKey(props, key);
+            const children = nextProps.children;
+            if (Array.isArray(children)) {
+              const rest = Object.assign({}, nextProps);
+              delete rest.children;
+              return R.createElement(type, rest, ...children);
+            }
             return R.createElement(type, nextProps);
           }
-          export const jsxs = jsx;
-          export const jsxDEV = jsx;
+          export function jsxDEV(type, props, key, isStaticChildren) {
+            return isStaticChildren ? jsxs(type, props, key) : jsx(type, props, key);
+          }
         `,
         loader: 'js',
       })
@@ -74,8 +102,9 @@ await build({
   format: 'iife',
   target: ['es2020'],
   jsx: 'automatic',
-  minify: true,
+  minify: process.env.HORYZONT_PLUGIN_MINIFY !== '0',
   sourcemap: false,
+  loader: { '.css': 'text' },
   plugins: [horyzontSharedReactPlugin],
 });
 

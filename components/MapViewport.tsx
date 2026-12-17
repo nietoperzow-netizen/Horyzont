@@ -722,10 +722,7 @@ export function MapViewport({
               <Minus className="w-4 h-4" />
             </button>
           </div>
-          <div
-            ref={setTopRightControlHost}
-            className="pointer-events-auto flex flex-col items-end gap-1"
-          />
+          {/* Map plugin triggers are grouped in the mobile left-rail Map menu. */}
         </div>
       ) : (
         <div className="absolute top-3 right-3 z-[28] flex flex-col items-end gap-1 pointer-events-none">

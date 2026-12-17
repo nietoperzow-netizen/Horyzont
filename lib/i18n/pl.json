@@ -938,6 +938,9 @@
   },
   "mobileShell": {
     "systemMenuTitle": "Menu systemowe",
+    "mapMenuTitle": "Mapa",
+    "mapMenuSubtitle": "Wtyczki i warstwy mapy",
+    "mapMenuEmpty": "Brak włączonych wtyczek mapowych",
     "openRightDrawer": "Wysuń prawą szufladę",
     "closeDrawerSwipeHint": "Przesuń palcem ku krawędzi lub dotknij, aby zamknąć",
     "swipeToCloseHint": "Przesuń ku krawędzi, aby schować",
