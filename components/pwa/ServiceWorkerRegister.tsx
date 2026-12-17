@@ -7,6 +7,14 @@ export function ServiceWorkerRegister() {
     if (typeof window === 'undefined') return;
     if (!('serviceWorker' in navigator)) return;
 
+    // In development mode, unregister any lingering service workers to prevent ChunkLoadError issues
+    if (process.env.NODE_ENV !== 'production') {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister().catch(() => undefined));
+      }).catch(() => undefined);
+      return;
+    }
+
     const isLocalhost =
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1';
@@ -16,9 +24,7 @@ export function ServiceWorkerRegister() {
 
     const register = async () => {
       try {
-        const swUrl =
-          process.env.NODE_ENV === 'production' ? '/sw.js' : '/sw.js?env=dev';
-        const reg = await navigator.serviceWorker.register(swUrl, {
+        const reg = await navigator.serviceWorker.register('/sw.js', {
           scope: '/',
           updateViaCache: 'none',
         });

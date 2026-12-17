@@ -203,6 +203,11 @@ const MobileSystemActionsPanel = dynamic(
     ),
   { ssr: false }
 );
+const MobileOptionsDrawer = dynamic(
+  () =>
+    import('./mobile/MobileOptionsDrawer').then((m) => m.MobileOptionsDrawer),
+  { ssr: false }
+);
 
 const LEFT_RAIL_PANELS = getPanelsForSlot('left_rail');
 
@@ -2732,6 +2737,7 @@ export function WorkspaceShell() {
       switch (slot.action.type) {
         case 'drawer': {
           const { side, panelId } = slot.action;
+          setOptionsModalOpen(false);
           setMobileDrawer((prev) =>
             prev && prev.side === side && prev.panelId === panelId
               ? null
@@ -2848,20 +2854,28 @@ export function WorkspaceShell() {
             optionsOpen={optionsModalOpen}
             showSlotIndices={showMobileDevIndices}
             hasSyncNotice={isDriveConnectedNotice}
-            onTriggerBrand={() =>
+            onTriggerBrand={() => {
+              setOptionsModalOpen(false);
               setMobileDrawer((prev) =>
                 prev ? null : { side: 'left', panelId: 'systemActions' }
-              )
-            }
+              );
+            }}
             onTriggerSlot={handleTriggerMobileSlot}
-            onToggleSystemMenu={() =>
+            onToggleSystemMenu={() => {
+              setOptionsModalOpen(false);
               setMobileDrawer((prev) =>
                 prev?.side === 'left' && prev.panelId === 'systemActions'
                   ? null
                   : { side: 'left', panelId: 'systemActions' }
-              )
+              );
+            }}
+            onOpenOptions={() =>
+              setOptionsModalOpen((prev) => {
+                const next = !prev;
+                if (next) setMobileDrawer(null);
+                return next;
+              })
             }
-            onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
           />
         ) : (
           <ActivityRail
@@ -3090,6 +3104,12 @@ export function WorkspaceShell() {
                       {renderMobileDrawerBody()}
                     </ErrorBoundary>
                   </MobileSideDrawerHost>
+                  {optionsModalOpen && (
+                    <MobileOptionsDrawer
+                      open={optionsModalOpen}
+                      onClose={() => setOptionsModalOpen(false)}
+                    />
+                  )}
 
                   {mobileRadialToast && (
                     <div
@@ -3164,7 +3184,7 @@ export function WorkspaceShell() {
       {changelogOpen && (
         <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       )}
-      {optionsModalOpen && (
+      {!isMobileShell && optionsModalOpen && (
         <OptionsModal
           open={optionsModalOpen}
           onClose={() => setOptionsModalOpen(false)}

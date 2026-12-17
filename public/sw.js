@@ -1,6 +1,6 @@
 // Lightweight manual Service Worker for Horyzont PWA
 // Versioned cache tied to app release to guarantee clean shell updates.
-const CACHE_NAME = 'horyzont-shell-v0.45.5';
+const CACHE_NAME = 'horyzont-shell-v0.46.4';
 const IS_DEV_MODE =
   new URL(self.location.href).searchParams.get('env') === 'dev' ||
   self.location.hostname.startsWith('ais-dev-');

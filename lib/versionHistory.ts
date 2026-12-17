@@ -2,6 +2,46 @@ import type { VersionEntry } from "./version";
 
 export const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: '0.46.4',
+    date: '2026-12-16',
+    summaryPl:
+      'Dodano kompletny przewodnik i dokumentację SDK wtyczek (docs/sdk-wtyczek-horyzont.md) wraz ze specyfikacją kontraktu HorizonPlugin, zasadami stylowania monidanych/tokenów oraz gotowym wzorcem promptu dla agentów programistycznych (AI coding agents).',
+    summaryEn:
+      'Added comprehensive Horyzont Plugin SDK documentation and guide (docs/sdk-wtyczek-horyzont.md) including the HorizonPlugin contract specification, design token guidelines, and ready-to-use coding agent prompt templates.',
+  },
+  {
+    version: '0.46.3',
+    date: '2026-12-16',
+    summaryPl:
+      'Całkowicie wyłączono rejestrację Service Workera w trybie deweloperskim (ServiceWorkerRegister) oraz dodano automatyczne usuwanie starych rejestracji, co całkowicie zapobiega błędom ChunkLoadError związanym z buforowaniem paczek Next.js podczas prac w środowisku deweloperskim.',
+    summaryEn:
+      'Completely disabled Service Worker registration in development mode and added automatic unregistration of stale registrations, preventing ChunkLoadError issues caused by Next.js chunk caching during development.',
+  },
+  {
+    version: '0.46.2',
+    date: '2026-12-16',
+    summaryPl:
+      'Dodano automatyczne odświeżanie strony (window.location.reload) w komponencie ErrorBoundary przy wystąpieniu błędu ChunkLoadError lub niedostępności fragmentu kodu (np. po aktualizacji aplikacji), co natychmiast przywraca działanie aplikacji.',
+    summaryEn:
+      'Added automatic page reload in ErrorBoundary upon encountering a ChunkLoadError or missing bundle chunk (e.g. after app updates), instantly restoring application execution.',
+  },
+  {
+    version: '0.46.1',
+    date: '2026-12-16',
+    summaryPl:
+      'Skompresowano przestrzeń w mobilnej szufladzie opcji (MobileOptionsDrawer / OptionsCategoryContent): usunięto zbędne ramki kart i wewnętrzne tła w prawej kolumnie, pozostawiając czystą, zwartą listę wierszy z przełącznikami oszczędzającą pionową przestrzeń na ekranie smartfona.',
+    summaryEn:
+      'Compressed vertical space in the mobile options drawer (MobileOptionsDrawer / OptionsCategoryContent): removed bulky outer card borders and background wrappers in the right column, leaving a clean, compact flat list of switch rows optimized for mobile screen height.',
+  },
+  {
+    version: '0.46.0',
+    date: '2026-12-16',
+    summaryPl:
+      'Zastąpiono modal opcji w Powłoce Mobilnej dedykowaną, wysuwaną z lewej strony dwukolumnową szufladą opcji (MobileOptionsDrawer) bez obciążającego GPU rozmycia backdrop-blur: lewa kolumna prezentuje pionowe kategorie (Wtyczki, Mapa, Interfejs) z polami aktywacji o wysokości min. 44 px i ikonami przed nazwą, a prawa wyświetla właściwe przełączniki i ustawienia. Desktopowy modal OptionsModal pozostał bez zmian.',
+    summaryEn:
+      'Replaced the Options modal in Mobile Shell with a dedicated left-sliding 2-column drawer (MobileOptionsDrawer) without backdrop-blur overhead: the left column displays vertical categories (Plugins, Map, Interface) with 44px touch targets and icons before labels, while the right column displays the corresponding switches and controls. Desktop OptionsModal remains unchanged.',
+  },
+  {
     version: '0.45.7',
     date: '2026-12-16',
     summaryPl:
