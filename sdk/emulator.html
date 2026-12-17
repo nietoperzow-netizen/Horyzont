@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Horyzont Runtime Plugin SDK Emulator</title>
+    <link rel="stylesheet" href="./styles/horyzont-tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--canvas-bg);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+      }
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--surface-primary);
+      }
+      .brand {
+        font-weight: 600;
+        font-size: 14px;
+        margin-right: 8px;
+      }
+      .sep {
+        color: var(--text-subtle);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .btn {
+        min-height: 36px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border-subtle);
+        background: var(--surface-primary);
+        color: var(--text-primary);
+        font-size: 12px;
+        font-family: var(--font-mono);
+        cursor: pointer;
+      }
+      .btn.active {
+        background: var(--accent-primary);
+        color: var(--accent-primary-fg);
+        border-color: var(--accent-primary);
+      }
+      .main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+      }
+      .controls {
+        border-right: 1px solid var(--border-subtle);
+        background: var(--surface-primary);
+        padding: 12px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .section-title {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+      }
+      .card {
+        border: 1px solid var(--border-subtle);
+        background: var(--surface-inset);
+        border-radius: 6px;
+        padding: 10px;
+      }
+      .stage-wrap {
+        position: relative;
+        background: var(--canvas-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        overflow: hidden;
+      }
+      .viewport-frame {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border: 1px solid var(--border-subtle);
+        border-radius: 6px;
+        background: var(--surface-inset);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .viewport-frame.mobile {
+        width: 390px;
+        height: min(760px, 100%);
+        max-width: 100%;
+        box-shadow: var(--shadow-popover);
+      }
+      .mock-map {
+        flex: 1;
+        position: relative;
+        background-image: linear-gradient(var(--border-subtle) 1px, transparent 1px),
+          linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
+        background-size: 32px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .mock-map-info {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+        background: var(--surface-elevated);
+        border: 1px solid var(--border-subtle);
+        border-radius: 6px;
+        padding: 6px 10px;
+      }
+      .slot-left {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(340px, 85%);
+        background: var(--surface-primary);
+        border-right: 1px solid var(--border-subtle);
+        display: flex;
+        flex-direction: column;
+        z-index: 10;
+      }
+      .slot-right {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        width: min(340px, 85%);
+        background: var(--surface-primary);
+        border-left: 1px solid var(--border-subtle);
+        display: flex;
+        flex-direction: column;
+        z-index: 10;
+      }
+      .slot-floating {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: min(330px, calc(100% - 24px));
+        max-height: calc(100% - 24px);
+        background: var(--surface-elevated);
+        border: 1px solid var(--border-subtle);
+        border-radius: 6px;
+        box-shadow: var(--shadow-popover);
+        display: flex;
+        flex-direction: column;
+        z-index: 10;
+      }
+      .slot-bottom {
+        height: 220px;
+        border-top: 1px solid var(--border-subtle);
+        background: var(--surface-primary);
+        display: flex;
+        flex-direction: column;
+        z-index: 10;
+      }
+      .slot-header {
+        height: 36px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--canvas-bg);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .slot-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .log {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-secondary);
+        max-height: 160px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .toast {
+        position: absolute;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 30;
+        background: var(--surface-elevated);
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        box-shadow: var(--shadow-popover);
+      }
+      label.field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--text-muted);
+        margin-bottom: 6px;
+      }
+      input[type='number'],
+      input[type='file'] {
+        width: 100%;
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--border-subtle);
+        background: var(--surface-primary);
+        color: var(--text-primary);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="toolbar">
+        <span class="brand">HORYZONT</span>
+        <span class="sep">/</span>
+        <span class="sep">SDK EMULATOR v1.0.0</span>
+        <button id="btn-theme" class="btn" type="button">Theme: LIGHT</button>
+        <button id="btn-locale" class="btn" type="button">Locale: PL</button>
+        <button id="btn-shell" class="btn" type="button">Shell: DESKTOP</button>
+        <button id="btn-slot" class="btn" type="button">Slot: AUTO</button>
+      </header>
+
+      <div class="main">
+        <aside class="controls">
+          <div class="card">
+            <div class="section-title">Load Compiled Plugin (.js)</div>
+            <input id="plugin-file" type="file" accept=".js,text/javascript" />
+            <div style="margin-top: 8px; font-size: 11px; color: var(--text-muted)">
+              Or open with <code>?plugin=/plugins/ext-field-telemetry.js</code>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title">Simulated Observer</div>
+            <label class="field">
+              Lat
+              <input id="obs-lat" type="number" step="0.001" value="49.4235" />
+            </label>
+            <label class="field">
+              Lon
+              <input id="obs-lon" type="number" step="0.001" value="20.9035" />
+            </label>
+            <button id="btn-apply-obs" class="btn" type="button" style="width: 100%">
+              Update Observer &amp; Map
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="section-title">Simulated Device GPS</div>
+            <button id="btn-toggle-gps" class="btn" type="button" style="width: 100%">
+              GPS: OFF
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="section-title">SDK Event Log</div>
+            <div id="event-log" class="log">Waiting for plugin registration...</div>
+          </div>
+        </aside>
+
+        <section class="stage-wrap">
+          <div id="viewport-frame" class="viewport-frame">
+            <div class="mock-map">
+              <div id="map-readout" class="mock-map-info">
+                MAP 49.42350, 20.90350 · Z12.2
+              </div>
+              <div id="plugin-stage-overlay"></div>
+              <div id="toast-box" class="toast" style="display: none"></div>
+            </div>
+            <div id="plugin-stage-bottom"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script type="module">
+      import React from 'https://esm.sh/react@19';
+      import { createRoot } from 'https://esm.sh/react-dom@19/client';
+
+      const state = {
+        env: { locale: 'pl', theme: 'light', shellMode: 'desktop', appVersion: '0.47.0-emu' },
+        slotOverride: 'auto',
+        mapCtx: {
+          lat: 49.4235,
+          lon: 20.9035,
+          elevM: 850,
+          zoom: 12.2,
+          basemapMode: 'osm',
+          observer: {
+            observerObjectId: 'emu-obs',
+            lat: 49.4235,
+            lon: 20.9035,
+            groundElevationM: 850,
+            humanHeightM: 1.7,
+            postureOffsetM: 0,
+            targetHeightM: 1.7,
+            earthCurvature: true,
+          },
+          analysisOriginMode: 'observer',
+          virtualObserver: {
+            observerObjectId: null,
+            lat: 49.431,
+            lon: 20.912,
+            groundElevationM: 910,
+            humanHeightM: 1.7,
+            postureOffsetM: 0,
+            targetHeightM: 1.7,
+            earthCurvature: true,
+          },
+          viewshedActive: false,
+          losStatus: null,
+          updatedAt: Date.now(),
+        },
+        gps: null,
+        plugin: null,
+      };
+
+      const mapListeners = new Set();
+      const gpsListeners = new Set();
+      const envListeners = new Set();
+      const logEl = document.getElementById('event-log');
+      const toastEl = document.getElementById('toast-box');
+      const mapReadoutEl = document.getElementById('map-readout');
+      const overlayHost = document.getElementById('plugin-stage-overlay');
+      const bottomHost = document.getElementById('plugin-stage-bottom');
+      const frameEl = document.getElementById('viewport-frame');
+
+      let activeRoot = null;
+      let toastTimer = null;
+
+      function appendLog(line) {
+        const ts = new Date().toTimeString().slice(0, 8);
+        logEl.textContent = `[${ts}] ${line}\n` + logEl.textContent;
+      }
+
+      function createStorage(pluginId) {
+        const prefix = `horyzont_emu_${pluginId}:`;
+        return {
+          get(k, fallback) {
+            try {
+              const raw = localStorage.getItem(prefix + k);
+              return raw === null ? fallback : JSON.parse(raw);
+            } catch {
+              return fallback;
+            }
+          },
+          set(k, v) {
+            try {
+              localStorage.setItem(prefix + k, JSON.stringify(v));
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          remove(k) {
+            localStorage.removeItem(prefix + k);
+          },
+          keys() {
+            return Object.keys(localStorage)
+              .filter((k) => k.startsWith(prefix))
+              .map((k) => k.slice(prefix.length));
+          },
+          clear() {
+            this.keys().forEach((k) => localStorage.removeItem(prefix + k));
+          },
+        };
+      }
+
+      function resolveSlot() {
+        const p = state.plugin?.placement || {};
+        if (state.env.shellMode === 'mobile') {
+          if (state.slotOverride === 'left_drawer' || state.slotOverride === 'right_drawer') {
+            return state.slotOverride;
+          }
+          return p.mobile === 'left_drawer' ? 'left_drawer' : 'right_drawer';
+        }
+        if (state.slotOverride !== 'auto') return state.slotOverride;
+        return p.desktop || 'left_drawer';
+      }
+
+      function renderPluginHost() {
+        if (activeRoot) {
+          activeRoot.unmount();
+          activeRoot = null;
+        }
+        overlayHost.innerHTML = '';
+        bottomHost.innerHTML = '';
+        frameEl.classList.toggle('mobile', state.env.shellMode === 'mobile');
+
+        if (!state.plugin || !state.plugin.PanelComponent) return;
+
+        const slot = resolveSlot();
+        const titleObj = state.plugin.title;
+        const title =
+          typeof titleObj === 'string'
+            ? titleObj
+            : titleObj
+              ? state.env.locale === 'en'
+                ? titleObj.en || titleObj.pl
+                : titleObj.pl || titleObj.en
+              : state.plugin.name;
+
+        const container = document.createElement('div');
+        container.className =
+          slot === 'floating'
+            ? 'slot-floating'
+            : slot === 'bottom_tray'
+              ? 'slot-bottom'
+              : slot === 'right_drawer'
+                ? 'slot-right'
+                : 'slot-left';
+
+        const header = document.createElement('div');
+        header.className = 'slot-header';
+        header.textContent = `${title} · ${slot.toUpperCase()}`;
+
+        const body = document.createElement('div');
+        body.className = 'slot-body';
+
+        container.appendChild(header);
+        container.appendChild(body);
+
+        if (slot === 'bottom_tray') {
+          bottomHost.appendChild(container);
+        } else {
+          overlayHost.appendChild(container);
+        }
+
+        activeRoot = createRoot(body);
+        activeRoot.render(
+          React.createElement(state.plugin.PanelComponent, { sdk: window.__HORYZONT_SDK__ })
+        );
+      }
+
+      const sdk = {
+        sdkVersion: '1.0.0',
+        React,
+        createElement: React.createElement,
+        registerPlugin(def) {
+          state.plugin = def;
+          appendLog(`registerPlugin("${def.id}" v${def.version})`);
+          if (typeof def.init === 'function') def.init(sdk);
+          renderPluginHost();
+          return true;
+        },
+        unregisterPlugin(id) {
+          if (state.plugin?.id === id) {
+            state.plugin = null;
+            renderPluginHost();
+            appendLog(`unregisterPlugin("${id}")`);
+          }
+        },
+        getMapContext: () => state.mapCtx,
+        subscribeMapContext(cb) {
+          mapListeners.add(cb);
+          return () => mapListeners.delete(cb);
+        },
+        getDevicePosition: () => state.gps,
+        subscribeDevicePosition(cb) {
+          gpsListeners.add(cb);
+          return () => gpsListeners.delete(cb);
+        },
+        flyTo(lat, lon, zoom) {
+          state.mapCtx = {
+            ...state.mapCtx,
+            lat,
+            lon,
+            zoom: typeof zoom === 'number' ? zoom : state.mapCtx.zoom,
+            updatedAt: Date.now(),
+          };
+          mapReadoutEl.textContent = `MAP ${lat.toFixed(5)}, ${lon.toFixed(5)} · Z${state.mapCtx.zoom.toFixed(1)}`;
+          mapListeners.forEach((cb) => cb(state.mapCtx));
+          appendLog(`flyTo(${lat.toFixed(5)}, ${lon.toFixed(5)}, z=${state.mapCtx.zoom})`);
+        },
+        getEnvironment: () => ({ ...state.env }),
+        subscribeEnvironment(cb) {
+          envListeners.add(cb);
+          return () => envListeners.delete(cb);
+        },
+        registerContextMenuAction(pluginId) {
+          appendLog(`registerContextMenuAction("${pluginId}")`);
+          return () => {};
+        },
+        createStorage,
+        notify(message, level = 'info') {
+          appendLog(`notify [${level}]: ${message}`);
+          toastEl.textContent = `[${level.toUpperCase()}] ${message}`;
+          toastEl.style.display = 'block';
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            toastEl.style.display = 'none';
+          }, 3500);
+        },
+      };
+
+      window.__HORYZONT_SDK__ = sdk;
+
+      function emitEnv() {
+        document.documentElement.classList.toggle('dark', state.env.theme === 'dark');
+        envListeners.forEach((cb) => cb({ ...state.env }));
+        renderPluginHost();
+      }
+
+      document.getElementById('btn-theme').addEventListener('click', (e) => {
+        state.env.theme = state.env.theme === 'light' ? 'dark' : 'light';
+        e.currentTarget.textContent = `Theme: ${state.env.theme.toUpperCase()}`;
+        emitEnv();
+      });
+
+      document.getElementById('btn-locale').addEventListener('click', (e) => {
+        state.env.locale = state.env.locale === 'pl' ? 'en' : 'pl';
+        e.currentTarget.textContent = `Locale: ${state.env.locale.toUpperCase()}`;
+        emitEnv();
+      });
+
+      document.getElementById('btn-shell').addEventListener('click', (e) => {
+        state.env.shellMode = state.env.shellMode === 'desktop' ? 'mobile' : 'desktop';
+        state.slotOverride = 'auto';
+        e.currentTarget.textContent = `Shell: ${state.env.shellMode.toUpperCase()}`;
+        document.getElementById('btn-slot').textContent = 'Slot: AUTO';
+        emitEnv();
+      });
+
+      document.getElementById('btn-slot').addEventListener('click', (e) => {
+        const order =
+          state.env.shellMode === 'mobile'
+            ? ['auto', 'left_drawer', 'right_drawer']
+            : ['auto', 'left_drawer', 'floating', 'bottom_tray'];
+        const idx = (order.indexOf(state.slotOverride) + 1) % order.length;
+        state.slotOverride = order[idx];
+        e.currentTarget.textContent = `Slot: ${state.slotOverride.toUpperCase()}`;
+        renderPluginHost();
+      });
+
+      document.getElementById('btn-apply-obs').addEventListener('click', () => {
+        const lat = parseFloat(document.getElementById('obs-lat').value);
+        const lon = parseFloat(document.getElementById('obs-lon').value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        state.mapCtx = {
+          ...state.mapCtx,
+          lat,
+          lon,
+          observer: { ...state.mapCtx.observer, lat, lon },
+          updatedAt: Date.now(),
+        };
+        mapReadoutEl.textContent = `MAP ${lat.toFixed(5)}, ${lon.toFixed(5)} · Z${state.mapCtx.zoom.toFixed(1)}`;
+        mapListeners.forEach((cb) => cb(state.mapCtx));
+        appendLog(`Observer updated -> ${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+      });
+
+      document.getElementById('btn-toggle-gps').addEventListener('click', (e) => {
+        state.gps = state.gps
+          ? null
+          : {
+              lat: 49.4262,
+              lon: 20.9081,
+              accuracyM: 6,
+              altitudeM: 862,
+              headingDeg: 45,
+              speedMps: 1.2,
+              timestamp: Date.now(),
+            };
+        e.currentTarget.textContent = state.gps ? 'GPS: ON (49.4262, 20.9081)' : 'GPS: OFF';
+        e.currentTarget.classList.toggle('active', Boolean(state.gps));
+        gpsListeners.forEach((cb) => cb(state.gps));
+        appendLog(state.gps ? 'Device GPS enabled' : 'Device GPS disabled');
+      });
+
+      function runPluginCode(code, sourceName) {
+        try {
+          const fn = new Function(code);
+          fn();
+          appendLog(`Executed ${sourceName}`);
+        } catch (err) {
+          appendLog(`ERROR in ${sourceName}: ${err.message}`);
+        }
+      }
+
+      document.getElementById('plugin-file').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const code = await file.text();
+        runPluginCode(code, file.name);
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const pluginUrl = params.get('plugin');
+      if (pluginUrl) {
+        fetch(pluginUrl, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+          .then((code) => runPluginCode(code, pluginUrl))
+          .catch((err) => appendLog(`Failed to fetch ${pluginUrl}: ${err.message}`));
+      }
+    </script>
+  </body>
+</html>

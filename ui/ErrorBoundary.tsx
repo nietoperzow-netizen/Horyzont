@@ -119,21 +119,39 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error(`[ErrorBoundary:${this.props.moduleId}]`, error, info.componentStack);
+    const msg = error?.message || '';
+    if (/ChunkLoadError|Loading chunk/i.test(msg)) {
+      try {
+        const rk = 'horizon_chunk_reload';
+        if (sessionStorage.getItem(rk) !== '1') {
+          sessionStorage.setItem(rk, '1');
+          window.location.reload();
+        }
+      } catch {
+        window.location.reload();
+      }
+    }
   }
 
   private handleRetry = (): void => {
+    const msg = this.state.errorMessage;
+    if (/ChunkLoadError|Loading chunk/i.test(msg)) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, errorMessage: '' });
     this.props.onReset?.();
   };
 
   render(): React.ReactNode {
     if (this.state.hasError) {
+      const isChunk = /ChunkLoadError|Loading chunk/i.test(this.state.errorMessage);
       return (
         <ErrorBoundaryFallback
           moduleId={this.props.moduleId}
           moduleTitle={this.props.moduleTitle}
           compact={this.props.compact}
-          errorMessage={this.state.errorMessage}
+          errorMessage={isChunk ? 'Wykryto aktualizację plików aplikacji (ChunkLoadError). Kliknij Uruchom ponownie, aby odświeżyć stronę.' : this.state.errorMessage}
           onRetry={this.handleRetry}
         />
       );

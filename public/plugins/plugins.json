@@ -1,0 +1,9 @@
+{
+  "plugins": [
+    {
+      "id": "ext-field-telemetry",
+      "url": "/plugins/ext-field-telemetry.js",
+      "enabled": true
+    }
+  ]
+}

@@ -8,6 +8,8 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import dynamic from 'next/dynamic';
+import { X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { APP_BRAND } from '@/lib/config/appBrand';
 import { useI18n } from '@/lib/i18n';
@@ -74,37 +76,102 @@ import type {
 import { TopHeader } from './TopHeader';
 import { ActivityRail } from './ActivityRail';
 import { MapViewport, type MapPickMode } from './MapViewport';
-import { ObservationToolsPanel } from './panels/ObservationToolsPanel';
-import { WorkspaceTreePanel } from './WorkspaceTreePanel';
-import { OperationManifestModal } from './OperationManifestModal';
-import { OperationModeModal } from './OperationModeModal';
-import { OperatorIdentityModal } from './OperatorIdentityModal';
-import { ChangelogModal } from './ChangelogModal';
-import { SyncConfigModal } from './SyncConfigModal';
-import { OptionsModal } from './OptionsModal';
 import '@/modules/weather';
 import '@/modules/visibility';
 import '@/modules/los';
-import {
-  MapDrawingModule,
-  SymbolLibraryPanel,
-  useDrawingStore,
-} from '@/modules/drawing';
-import {
-  LayerManagerModule,
-  TargetLayerPickerModal,
-} from '@/modules/layers';
+import { MapDrawingModule, useDrawingStore } from '@/modules/drawing';
 import '@/modules/chat';
 import '@/modules/gpsServer';
 import '@/modules/poi';
-import { PoiFloatingPanel, usePoiStore } from '@/modules/poi';
+import { usePoiStore } from '@/modules/poi';
 import { GridModule } from '@/modules/grid';
 import '@/modules/devTools';
 import '@/modules/pmtiles';
-import { pluginRegistry } from '@/lib/plugins/pluginRegistry';
+import '@/modules/deviceLocation';
+
+const ObservationToolsPanel = dynamic(
+  () =>
+    import('./panels/ObservationToolsPanel').then(
+      (m) => m.ObservationToolsPanel
+    ),
+  { ssr: false }
+);
+const WorkspaceTreePanel = dynamic(
+  () => import('./WorkspaceTreePanel').then((m) => m.WorkspaceTreePanel),
+  { ssr: false }
+);
+const SymbolLibraryPanel = dynamic(
+  () =>
+    import('@/modules/drawing/SymbolLibraryPanel').then(
+      (m) => m.SymbolLibraryPanel
+    ),
+  { ssr: false }
+);
+const LayerManagerModule = dynamic(
+  () =>
+    import('@/modules/layers/LayerManagerModule').then(
+      (m) => m.LayerManagerModule
+    ),
+  { ssr: false }
+);
+const TargetLayerPickerModal = dynamic(
+  () =>
+    import('@/modules/layers/TargetLayerPickerModal').then(
+      (m) => m.TargetLayerPickerModal
+    ),
+  { ssr: false }
+);
+const PoiFloatingPanel = dynamic(
+  () =>
+    import('@/modules/poi/PoiFloatingPanel').then((m) => m.PoiFloatingPanel),
+  { ssr: false }
+);
+const OperationManifestModal = dynamic(
+  () =>
+    import('./OperationManifestModal').then((m) => m.OperationManifestModal),
+  { ssr: false }
+);
+const OperationModeModal = dynamic(
+  () => import('./OperationModeModal').then((m) => m.OperationModeModal),
+  { ssr: false }
+);
+const OperatorIdentityModal = dynamic(
+  () =>
+    import('./OperatorIdentityModal').then((m) => m.OperatorIdentityModal),
+  { ssr: false }
+);
+const ChangelogModal = dynamic(
+  () => import('./ChangelogModal').then((m) => m.ChangelogModal),
+  { ssr: false }
+);
+const SyncConfigModal = dynamic(
+  () => import('./SyncConfigModal').then((m) => m.SyncConfigModal),
+  { ssr: false }
+);
+const OptionsModal = dynamic(
+  () => import('./OptionsModal').then((m) => m.OptionsModal),
+  { ssr: false }
+);
 import {
+  pluginRegistry,
+  resolvePluginTitle,
+  useRegisteredPlugins,
+  type HorizonPlugin,
+} from '@/lib/plugins/pluginRegistry';
+import {
+  initHoryzontSdkBridge,
+  SDK_FLY_TO_EVENT,
+  SDK_NOTIFY_EVENT,
+  updateHoryzontSdkEnvironment,
+  type SdkFlyToEventDetail,
+  type SdkNotifyEventDetail,
+} from '@/lib/plugins/horyzontSdkBridge';
+import { loadExternalRuntimePlugins } from '@/lib/plugins/runtimePluginLoader';
+import {
+  isExternalPluginId,
   useAppStore,
   type AppModuleId,
+  type ExternalPluginId,
   type WorkspaceCommandHandlers,
 } from '@/lib/store/appStore';
 import { contextMenuRegistry } from '@/ui/contextMenuRegistry';
@@ -132,14 +199,32 @@ import { useDevToolsStore } from '@/modules/devTools/devToolsStore';
 import {
   MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
   MobileLeftRail,
-  MobileRadialContextMenu,
   MobileRightEdgeTrigger,
   MobileSideDrawerHost,
-  MobileSystemActionsPanel,
   type MobileDrawerPanelId,
   type MobileDrawerSide,
   type MobileRailSlotDefinition,
 } from './mobile';
+
+const MobileRadialContextMenu = dynamic(
+  () =>
+    import('./mobile/MobileRadialContextMenu').then(
+      (m) => m.MobileRadialContextMenu
+    ),
+  { ssr: false }
+);
+const MobileSystemActionsPanel = dynamic(
+  () =>
+    import('./mobile/MobileSystemActionsPanel').then(
+      (m) => m.MobileSystemActionsPanel
+    ),
+  { ssr: false }
+);
+const MobileOptionsDrawer = dynamic(
+  () =>
+    import('./mobile/MobileOptionsDrawer').then((m) => m.MobileOptionsDrawer),
+  { ssr: false }
+);
 
 const LEFT_RAIL_PANELS = getPanelsForSlot('left_rail');
 
@@ -352,8 +437,20 @@ export function WorkspaceShell() {
   const [flyToTarget, setFlyToTarget] = useState<{
     lat: number;
     lon: number;
+    zoom?: number;
     ts: number;
   } | null>(null);
+
+  const registeredPlugins = useRegisteredPlugins();
+  const [activeExternalLeftId, setActiveExternalLeftId] =
+    useState<ExternalPluginId | null>(null);
+  const [openExternalFloatingIds, setOpenExternalFloatingIds] = useState<
+    ExternalPluginId[]
+  >([]);
+  const [activeExternalBottomId, setActiveExternalBottomId] =
+    useState<ExternalPluginId | null>(null);
+  const [sdkToast, setSdkToast] = useState<SdkNotifyEventDetail | null>(null);
+  const sdkToastTimerRef = useRef<number | null>(null);
 
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [optionsModalOpen, setOptionsModalOpen] = useState(false);
@@ -372,6 +469,95 @@ export function WorkspaceShell() {
       useAppStore.getState().hydrateDisabledModules(modules);
     });
   }, []);
+
+  // Initialize Host SDK bridge (window.__HORYZONT_SDK__) and load runtime external plugins
+  useEffect(() => {
+    initHoryzontSdkBridge();
+    void loadExternalRuntimePlugins();
+  }, []);
+
+  // Keep external plugins synced with active locale, theme, and shell mode
+  useEffect(() => {
+    updateHoryzontSdkEnvironment({
+      locale,
+      theme,
+      shellMode: activeShellMode,
+    });
+  }, [locale, theme, activeShellMode]);
+
+  // Listen to flyTo and notify commands emitted by external runtime plugins
+  useEffect(() => {
+    const handleSdkFlyTo = (ev: Event) => {
+      const detail = (ev as CustomEvent<SdkFlyToEventDetail>).detail;
+      if (!detail || !Number.isFinite(detail.lat) || !Number.isFinite(detail.lon)) {
+        return;
+      }
+      setFlyToTarget({
+        lat: detail.lat,
+        lon: detail.lon,
+        zoom: detail.zoom,
+        ts: Date.now(),
+      });
+    };
+    const handleSdkNotify = (ev: Event) => {
+      const detail = (ev as CustomEvent<SdkNotifyEventDetail>).detail;
+      if (!detail?.message) return;
+      setSdkToast(detail);
+      if (sdkToastTimerRef.current) {
+        window.clearTimeout(sdkToastTimerRef.current);
+      }
+      sdkToastTimerRef.current = window.setTimeout(() => {
+        setSdkToast(null);
+        sdkToastTimerRef.current = null;
+      }, 4200);
+    };
+    window.addEventListener(SDK_FLY_TO_EVENT, handleSdkFlyTo);
+    window.addEventListener(SDK_NOTIFY_EVENT, handleSdkNotify);
+    return () => {
+      window.removeEventListener(SDK_FLY_TO_EVENT, handleSdkFlyTo);
+      window.removeEventListener(SDK_NOTIFY_EVENT, handleSdkNotify);
+      if (sdkToastTimerRef.current) {
+        window.clearTimeout(sdkToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const enabledExternalPanelPlugins = useMemo(
+    () =>
+      registeredPlugins
+        .filter(
+          (p) =>
+            p.isExternal &&
+            Boolean(p.PanelComponent) &&
+            !disabledModules.includes(p.id)
+        )
+        .sort((a, b) => (a.order ?? 100) - (b.order ?? 100)),
+    [registeredPlugins, disabledModules]
+  );
+
+  const effectiveExternalLeftPlugin = useMemo(() => {
+    if (!activeExternalLeftId) return null;
+    return (
+      enabledExternalPanelPlugins.find((p) => p.id === activeExternalLeftId) ??
+      null
+    );
+  }, [activeExternalLeftId, enabledExternalPanelPlugins]);
+
+  const effectiveExternalFloatingPlugins = useMemo(() => {
+    if (openExternalFloatingIds.length === 0) return [];
+    const byId = new Map(enabledExternalPanelPlugins.map((p) => [p.id, p]));
+    return openExternalFloatingIds
+      .map((id) => byId.get(id))
+      .filter((p): p is HorizonPlugin => Boolean(p));
+  }, [openExternalFloatingIds, enabledExternalPanelPlugins]);
+
+  const effectiveExternalBottomPlugin = useMemo(() => {
+    if (!activeExternalBottomId || isMobileShell) return null;
+    return (
+      enabledExternalPanelPlugins.find((p) => p.id === activeExternalBottomId) ??
+      null
+    );
+  }, [activeExternalBottomId, enabledExternalPanelPlugins, isMobileShell]);
 
   // Automatically close open drawers, trays, or floating panels when their plugin is disabled
   useEffect(() => {
@@ -398,6 +584,10 @@ export function WorkspaceShell() {
   const effectiveMobileDrawer = useMemo(() => {
     if (!mobileDrawer) return null;
     const pid = mobileDrawer.panelId;
+    if (isExternalPluginId(pid)) {
+      const available = enabledExternalPanelPlugins.some((p) => p.id === pid);
+      return available ? mobileDrawer : null;
+    }
     const isDisabled =
       (pid === 'chat' && disabledModules.includes('chat')) ||
       (pid === 'gpsServer' && disabledModules.includes('gpsServer')) ||
@@ -405,7 +595,7 @@ export function WorkspaceShell() {
         disabledModules.includes('visibility') &&
         disabledModules.includes('los'));
     return isDisabled ? null : mobileDrawer;
-  }, [disabledModules, mobileDrawer]);
+  }, [disabledModules, mobileDrawer, enabledExternalPanelPlugins]);
 
   // Load persisted state from browser IndexedDB / localStorage on mount
   useEffect(() => {
@@ -2580,6 +2770,7 @@ export function WorkspaceShell() {
   }, []);
 
   const handleSelectPanelFromRail = useCallback((panelId: SidebarPanelId) => {
+    setActiveExternalLeftId(null);
     updateUiLayoutPreferences((prev) => {
       if (prev.drawerOpen && prev.activeTab === panelId) {
         return { ...prev, drawerOpen: false };
@@ -2588,7 +2779,57 @@ export function WorkspaceShell() {
     });
   }, []);
 
-  const renderSidebarPanel = (panelId: SidebarPanelId) => {
+  const handleToggleDesktopExternalPlugin = useCallback((plugin: HorizonPlugin) => {
+    if (!isExternalPluginId(plugin.id)) return;
+    const extId = plugin.id;
+    const placement = plugin.placement?.desktop ?? 'left_drawer';
+
+    if (placement === 'floating') {
+      setOpenExternalFloatingIds((prev) =>
+        prev.includes(extId) ? prev.filter((id) => id !== extId) : [...prev, extId]
+      );
+      return;
+    }
+
+    if (placement === 'bottom_tray') {
+      setActiveExternalBottomId((prev) => {
+        const next = prev === extId ? null : extId;
+        if (next) {
+          updateUiLayoutPreferences((layout) =>
+            layout.losTrayOpen ? { ...layout, losTrayOpen: false } : layout
+          );
+        }
+        return next;
+      });
+      return;
+    }
+
+    // Default desktop placement: left_drawer
+    setActiveExternalLeftId((prev) => {
+      const next = prev === extId ? null : extId;
+      if (next) {
+        updateUiLayoutPreferences((layout) =>
+          layout.drawerOpen ? { ...layout, drawerOpen: false } : layout
+        );
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleMobileExternalPlugin = useCallback((plugin: HorizonPlugin) => {
+    if (!isExternalPluginId(plugin.id)) return;
+    const extId: ExternalPluginId = plugin.id;
+    const side: MobileDrawerSide =
+      plugin.placement?.mobile === 'left_drawer' ? 'left' : 'right';
+    setOptionsModalOpen(false);
+    setMobileDrawer((prev) =>
+      prev && prev.side === side && prev.panelId === extId
+        ? null
+        : { side, panelId: extId }
+    );
+  }, []);
+
+  const renderSidebarPanel = (panelId: SidebarPanelId | ExternalPluginId) => {
     switch (panelId) {
       case 'visibility':
         if (
@@ -2643,7 +2884,7 @@ export function WorkspaceShell() {
     (bundle.syncConfig ?? syncConfig).backend === 'google_drive' &&
     (bundle.syncConfig ?? syncConfig).googleDriveConnected;
 
-  const rightAvailablePanels = useMemo<SidebarPanelId[]>(() => {
+  const rightAvailablePanels = useMemo<MobileDrawerPanelId[]>(() => {
     const candidates: SidebarPanelId[] = [
       'symbols',
       'workspace',
@@ -2651,7 +2892,7 @@ export function WorkspaceShell() {
       'chat',
       'gpsServer',
     ];
-    return candidates.filter((id) => {
+    const builtIn = candidates.filter((id) => {
       if (id === 'chat') return !disabledModules.includes('chat');
       if (id === 'gpsServer') return !disabledModules.includes('gpsServer');
       if (id === 'visibility') {
@@ -2662,13 +2903,18 @@ export function WorkspaceShell() {
       }
       return true;
     });
-  }, [disabledModules]);
+    const externalRight = enabledExternalPanelPlugins
+      .filter((p) => p.placement?.mobile !== 'left_drawer' && isExternalPluginId(p.id))
+      .map((p) => p.id as ExternalPluginId);
+    return [...builtIn, ...externalRight];
+  }, [disabledModules, enabledExternalPanelPlugins]);
 
   const handleTriggerMobileSlot = useCallback(
     (slot: MobileRailSlotDefinition) => {
       switch (slot.action.type) {
         case 'drawer': {
           const { side, panelId } = slot.action;
+          setOptionsModalOpen(false);
           setMobileDrawer((prev) =>
             prev && prev.side === side && prev.panelId === panelId
               ? null
@@ -2785,26 +3031,36 @@ export function WorkspaceShell() {
             optionsOpen={optionsModalOpen}
             showSlotIndices={showMobileDevIndices}
             hasSyncNotice={isDriveConnectedNotice}
-            onTriggerBrand={() =>
+            onTriggerBrand={() => {
+              setOptionsModalOpen(false);
               setMobileDrawer((prev) =>
                 prev ? null : { side: 'left', panelId: 'systemActions' }
-              )
-            }
+              );
+            }}
             onTriggerSlot={handleTriggerMobileSlot}
-            onToggleSystemMenu={() =>
+            onToggleSystemMenu={() => {
+              setOptionsModalOpen(false);
               setMobileDrawer((prev) =>
                 prev?.side === 'left' && prev.panelId === 'systemActions'
                   ? null
                   : { side: 'left', panelId: 'systemActions' }
-              )
+              );
+            }}
+            onOpenOptions={() =>
+              setOptionsModalOpen((prev) => {
+                const next = !prev;
+                if (next) setMobileDrawer(null);
+                return next;
+              })
             }
-            onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
+            externalPlugins={enabledExternalPanelPlugins}
+            onToggleExternalPlugin={handleToggleMobileExternalPlugin}
           />
         ) : (
           <ActivityRail
             panels={LEFT_RAIL_PANELS}
             activePanel={activeTab}
-            drawerOpen={drawerOpen}
+            drawerOpen={drawerOpen && !effectiveExternalLeftPlugin}
             layerManagerOpen={layerManagerOpen}
             onToggleLayerManager={() =>
               updateUiLayoutPreferences((prev) => ({
@@ -2830,12 +3086,13 @@ export function WorkspaceShell() {
               });
             }}
             losTrayOpen={losTrayOpen}
-            onToggleLosTray={() =>
+            onToggleLosTray={() => {
+              setActiveExternalBottomId(null);
               updateUiLayoutPreferences((prev) => ({
                 ...prev,
                 losTrayOpen: !prev.losTrayOpen,
-              }))
-            }
+              }));
+            }}
             gridPanelOpen={gridPanelOpen}
             onToggleGridPanel={() =>
               updateUiLayoutPreferences((prev) => ({
@@ -2845,33 +3102,78 @@ export function WorkspaceShell() {
             }
             optionsOpen={optionsModalOpen}
             onOpenOptions={() => setOptionsModalOpen((prev) => !prev)}
+            externalPlugins={enabledExternalPanelPlugins}
+            activeExternalLeftId={effectiveExternalLeftPlugin?.id ?? null}
+            openExternalFloatingIds={effectiveExternalFloatingPlugins.map((p) => p.id)}
+            activeExternalBottomId={effectiveExternalBottomPlugin?.id ?? null}
+            onToggleExternalPlugin={handleToggleDesktopExternalPlugin}
           />
         )}
 
         {/* Workspace Content Area: Optional Desktop Side Drawer + Shared Map Stage */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col lg:flex-row">
-          {!isMobileShell && drawerOpen && activeSidebarPanel && (
-            <aside
-              data-slot-id="left_rail"
-              className={`w-full ${
-                activeTab === 'workspace'
-                  ? 'lg:w-[460px] xl:w-[500px]'
-                  : 'lg:w-[390px] xl:w-[410px]'
-              } relative z-20 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col min-h-0 max-h-[55vh] lg:max-h-none`}
-            >
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                className="flex-1 min-h-0 flex flex-col"
+          {!isMobileShell &&
+            ((drawerOpen && activeSidebarPanel) || effectiveExternalLeftPlugin) && (
+              <aside
+                data-slot-id="left_rail"
+                className={`w-full ${
+                  !effectiveExternalLeftPlugin && activeTab === 'workspace'
+                    ? 'lg:w-[460px] xl:w-[500px]'
+                    : 'lg:w-[390px] xl:w-[410px]'
+                } relative z-20 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col min-h-0 max-h-[55vh] lg:max-h-none`}
               >
-                <ErrorBoundary key={activeTab} moduleId={activeTab}>
-                  {activeSidebarPanel}
-                </ErrorBoundary>
-              </motion.div>
-            </aside>
-          )}
+                {effectiveExternalLeftPlugin ? (
+                  <motion.div
+                    key={effectiveExternalLeftPlugin.id}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex-1 min-h-0 flex flex-col"
+                  >
+                    <div className="h-10 shrink-0 px-3 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-baseline gap-1.5">
+                        <span className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
+                          {resolvePluginTitle(effectiveExternalLeftPlugin, locale, t)}
+                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)] shrink-0">
+                          · {t('options.plugins.externalTag')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveExternalLeftId(null)}
+                        aria-label={t('app.closeLabel')}
+                        className="w-8 h-8 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto">
+                      <ErrorBoundary
+                        key={effectiveExternalLeftPlugin.id}
+                        moduleId={effectiveExternalLeftPlugin.id}
+                      >
+                        {effectiveExternalLeftPlugin.PanelComponent && (
+                          <effectiveExternalLeftPlugin.PanelComponent />
+                        )}
+                      </ErrorBoundary>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={activeTab}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex-1 min-h-0 flex flex-col"
+                  >
+                    <ErrorBoundary key={activeTab} moduleId={activeTab}>
+                      {activeSidebarPanel}
+                    </ErrorBoundary>
+                  </motion.div>
+                )}
+              </aside>
+            )}
 
           {/* Right Workspace Column: main_stage + bottom_tray */}
           <section className="flex-1 min-w-0 min-h-0 flex flex-col">
@@ -2950,7 +3252,7 @@ export function WorkspaceShell() {
                         suppressInteractions={slotCtx.suppressInteractions}
                       />
                     </ErrorBoundary>
-                    {pluginRegistry.getAll().map((p) => {
+                    {registeredPlugins.map((p) => {
                       if (disabledModules.includes(p.id)) return null;
                       const OverlayComp = p.MapOverlayComponent;
                       if (!OverlayComp) return null;
@@ -3027,6 +3329,12 @@ export function WorkspaceShell() {
                       {renderMobileDrawerBody()}
                     </ErrorBoundary>
                   </MobileSideDrawerHost>
+                  {optionsModalOpen && (
+                    <MobileOptionsDrawer
+                      open={optionsModalOpen}
+                      onClose={() => setOptionsModalOpen(false)}
+                    />
+                  )}
 
                   {mobileRadialToast && (
                     <div
@@ -3038,6 +3346,82 @@ export function WorkspaceShell() {
                     </div>
                   )}
                 </>
+              )}
+
+              {/* Desktop Floating Windows for External Runtime Plugins */}
+              {!isMobileShell && effectiveExternalFloatingPlugins.length > 0 && (
+                <div className="pointer-events-none absolute top-3 right-3 bottom-3 z-[26] flex flex-col items-end gap-2.5 max-w-[calc(100%-24px)] overflow-y-auto">
+                  {effectiveExternalFloatingPlugins.map((plugin) => {
+                    const PanelComp = plugin.PanelComponent;
+                    if (!PanelComp) return null;
+                    return (
+                      <section
+                        key={plugin.id}
+                        data-slot-id="external_floating_panel"
+                        data-external-plugin-id={plugin.id}
+                        aria-label={resolvePluginTitle(plugin, locale, t)}
+                        className="pointer-events-auto w-[330px] max-w-full max-h-[calc(100%-12px)] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-[var(--shadow-popover)] flex flex-col overflow-hidden shrink-0"
+                      >
+                        <div className="h-9 shrink-0 px-3 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex items-baseline gap-1.5">
+                            <span className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
+                              {resolvePluginTitle(plugin, locale, t)}
+                            </span>
+                            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)] shrink-0">
+                              · {t('options.plugins.externalTag')}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenExternalFloatingIds((prev) =>
+                                prev.filter((id) => id !== plugin.id)
+                              )
+                            }
+                            aria-label={t('app.closeLabel')}
+                            className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex-1 min-h-0 overflow-y-auto">
+                          <ErrorBoundary moduleId={plugin.id} compact>
+                            <PanelComp />
+                          </ErrorBoundary>
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* SDK Notification Toast */}
+              {sdkToast && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-[49] max-w-[min(420px,calc(100%-24px))] px-3 py-2 rounded-[6px] border bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-popover)] flex items-center gap-2.5 text-xs ${
+                    sdkToast.level === 'success'
+                      ? 'border-[var(--status-clear)]'
+                      : sdkToast.level === 'error'
+                        ? 'border-[var(--status-blocked)]'
+                        : sdkToast.level === 'warning'
+                          ? 'border-[var(--status-warning)]'
+                          : 'border-[var(--border-strong)]'
+                  }`}
+                >
+                  <span className="font-mono text-xs leading-snug break-words">
+                    {sdkToast.message}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSdkToast(null)}
+                    aria-label={t('app.closeLabel')}
+                    className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               )}
 
               <div
@@ -3056,58 +3440,108 @@ export function WorkspaceShell() {
                 </ErrorBoundary>
               </div>
             )}
+
+            {!isMobileShell &&
+              !losTrayOpen &&
+              effectiveExternalBottomPlugin &&
+              effectiveExternalBottomPlugin.PanelComponent && (
+                <div
+                  data-slot-id="bottom_tray"
+                  data-external-plugin-id={effectiveExternalBottomPlugin.id}
+                  className="h-[210px] shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-primary)] flex flex-col"
+                >
+                  <div className="h-8 shrink-0 px-3 border-b border-[var(--border-subtle)] bg-[var(--canvas-bg)] flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-baseline gap-1.5">
+                      <span className="font-[family-name:var(--font-display)] text-xs font-medium text-[var(--text-primary)] truncate">
+                        {resolvePluginTitle(effectiveExternalBottomPlugin, locale, t)}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)] shrink-0">
+                        · {t('options.plugins.externalTag')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveExternalBottomId(null)}
+                      aria-label={t('app.closeLabel')}
+                      className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-y-auto">
+                    <ErrorBoundary
+                      moduleId={effectiveExternalBottomPlugin.id}
+                      compact
+                    >
+                      <effectiveExternalBottomPlugin.PanelComponent />
+                    </ErrorBoundary>
+                  </div>
+                </div>
+              )}
           </section>
         </div>
       </main>
 
-      <OperationManifestModal
-        open={hqModalOpen}
-        manifest={bundle.operationManifest}
-        roster={bundle.operationRoster}
-        onClose={() => setHqModalOpen(false)}
-        onSaveManifest={handleUpdateOperationManifest}
-      />
-      <OperationModeModal
-        open={modeModalOpen}
-        currentMode={bundle.workspaceMode ?? 'hq_create'}
-        currentOperationName={bundle.operationName}
-        currentUserId={bundle.operatorIdentity.uid}
-        currentCallsign={bundle.operatorIdentity.displayName}
-        syncConfig={bundle.syncConfig ?? syncConfig}
-        onClose={() => {
-          setModeModalOpen(false);
-          if (!bundle.modeSelected) {
-            setBundle((prev) => ({ ...prev, modeSelected: true }));
-          }
-        }}
-        onCreateHqOperation={handleCreateHqOperation}
-        onJoinFieldOperation={handleJoinFieldOperation}
-      />
-      <OperatorIdentityModal
-        open={identityModalOpen}
-        onClose={() => setIdentityModalOpen(false)}
-        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-        identityLocked={Boolean(bundle.identityLocked)}
-        operatorIdentity={bundle.operatorIdentity}
-        operationManifest={bundle.operationManifest}
-        onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
-      />
-      <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
-      <OptionsModal
-        open={optionsModalOpen}
-        onClose={() => setOptionsModalOpen(false)}
-      />
-      <SyncConfigModal
-        open={syncModalOpen}
-        syncConfig={bundle.syncConfig ?? syncConfig}
-        workspaceMode={bundle.workspaceMode ?? 'hq_create'}
-        onClose={() => setSyncModalOpen(false)}
-        onSaveSyncConfig={(nextConfig) => {
-          setSyncConfig(nextConfig);
-          setBundle((prev) => ({ ...prev, syncConfig: nextConfig }));
-        }}
-        onSyncWorkspace={handleSyncWorkspaceToBackend}
-      />
+      {hqModalOpen && (
+        <OperationManifestModal
+          open={hqModalOpen}
+          manifest={bundle.operationManifest}
+          roster={bundle.operationRoster}
+          onClose={() => setHqModalOpen(false)}
+          onSaveManifest={handleUpdateOperationManifest}
+        />
+      )}
+      {modeModalOpen && (
+        <OperationModeModal
+          open={modeModalOpen}
+          currentMode={bundle.workspaceMode ?? 'hq_create'}
+          currentOperationName={bundle.operationName}
+          currentUserId={bundle.operatorIdentity.uid}
+          currentCallsign={bundle.operatorIdentity.displayName}
+          syncConfig={bundle.syncConfig ?? syncConfig}
+          onClose={() => {
+            setModeModalOpen(false);
+            if (!bundle.modeSelected) {
+              setBundle((prev) => ({ ...prev, modeSelected: true }));
+            }
+          }}
+          onCreateHqOperation={handleCreateHqOperation}
+          onJoinFieldOperation={handleJoinFieldOperation}
+        />
+      )}
+      {identityModalOpen && (
+        <OperatorIdentityModal
+          open={identityModalOpen}
+          onClose={() => setIdentityModalOpen(false)}
+          workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+          identityLocked={Boolean(bundle.identityLocked)}
+          operatorIdentity={bundle.operatorIdentity}
+          operationManifest={bundle.operationManifest}
+          onUpdateOperatorIdentity={handleUpdateOperatorIdentity}
+        />
+      )}
+      {changelogOpen && (
+        <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+      )}
+      {!isMobileShell && optionsModalOpen && (
+        <OptionsModal
+          open={optionsModalOpen}
+          onClose={() => setOptionsModalOpen(false)}
+        />
+      )}
+      {syncModalOpen && (
+        <SyncConfigModal
+          open={syncModalOpen}
+          syncConfig={bundle.syncConfig ?? syncConfig}
+          workspaceMode={bundle.workspaceMode ?? 'hq_create'}
+          onClose={() => setSyncModalOpen(false)}
+          onSaveSyncConfig={(nextConfig) => {
+            setSyncConfig(nextConfig);
+            setBundle((prev) => ({ ...prev, syncConfig: nextConfig }));
+          }}
+          onSyncWorkspace={handleSyncWorkspaceToBackend}
+        />
+      )}
       <ErrorBoundary moduleId="layers" compact>
         <TargetLayerPickerModal />
       </ErrorBoundary>
