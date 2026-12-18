@@ -479,12 +479,6 @@ export function WorkspaceShell() {
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
   const [lastDiskSyncAt, setLastDiskSyncAt] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (mobileDrawer || optionsModalOpen) {
-      setMobileMapMenuOpen(false);
-    }
-  }, [mobileDrawer, optionsModalOpen]);
-
   const diskHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
   const syncInFlightRef = useRef(false);
 
@@ -570,6 +564,7 @@ export function WorkspaceShell() {
       const extId = plugin.id as ExternalPluginId;
       if (isMobileShell) {
         const side = plugin.placement?.mobile === 'left_drawer' ? 'left' : 'right';
+        setMobileMapMenuOpen(false);
         setMobileDrawer({ side, panelId: extId });
         return;
       }
@@ -715,16 +710,6 @@ export function WorkspaceShell() {
       null,
     [mobileMapMenuItems, mobileMapActiveId]
   );
-
-  useEffect(() => {
-    if (!mobileMapMenuOpen) return;
-    if (
-      !mobileMapActiveId ||
-      !mobileMapMenuItems.some((item) => item.id === mobileMapActiveId)
-    ) {
-      setMobileMapActiveId(mobileMapMenuItems[0]?.id ?? null);
-    }
-  }, [mobileMapMenuOpen, mobileMapActiveId, mobileMapMenuItems]);
 
   useEffect(() => {
     if (
@@ -2972,6 +2957,7 @@ export function WorkspaceShell() {
     const side: MobileDrawerSide =
       plugin.placement?.mobile === 'left_drawer' ? 'left' : 'right';
     setOptionsModalOpen(false);
+    setMobileMapMenuOpen(false);
     setMobileDrawer((prev) =>
       prev && prev.side === side && prev.panelId === extId
         ? null
@@ -3036,6 +3022,7 @@ export function WorkspaceShell() {
 
   const handleTriggerMobileSlot = useCallback(
     (slot: MobileRailSlotDefinition) => {
+      setMobileMapMenuOpen(false);
       switch (slot.action.type) {
         case 'drawer': {
           const { side, panelId } = slot.action;
@@ -3183,6 +3170,7 @@ export function WorkspaceShell() {
             hasSyncNotice={isDriveConnectedNotice}
             onTriggerBrand={() => {
               setOptionsModalOpen(false);
+              setMobileMapMenuOpen(false);
               setMobileDrawer((prev) =>
                 prev ? null : { side: 'left', panelId: 'systemActions' }
               );
@@ -3190,6 +3178,7 @@ export function WorkspaceShell() {
             onTriggerSlot={handleTriggerMobileSlot}
             onToggleSystemMenu={() => {
               setOptionsModalOpen(false);
+              setMobileMapMenuOpen(false);
               setMobileDrawer((prev) =>
                 prev?.side === 'left' && prev.panelId === 'systemActions'
                   ? null
@@ -3207,9 +3196,17 @@ export function WorkspaceShell() {
               })
             }
             onToggleMapMenu={() => {
+              const nextOpen = !mobileMapMenuOpen;
               setOptionsModalOpen(false);
               setMobileDrawer(null);
-              setMobileMapMenuOpen((prev) => !prev);
+              if (
+                nextOpen &&
+                (!mobileMapActiveId ||
+                  !mobileMapMenuItems.some((item) => item.id === mobileMapActiveId))
+              ) {
+                setMobileMapActiveId(mobileMapMenuItems[0]?.id ?? null);
+              }
+              setMobileMapMenuOpen(nextOpen);
             }}
             externalPlugins={mobileRailExternalPlugins}
             onToggleExternalPlugin={handleToggleMobileExternalPlugin}
@@ -3460,12 +3457,13 @@ export function WorkspaceShell() {
                 <>
                   <MobileRightEdgeTrigger
                     visible={!effectiveMobileDrawer}
-                    onOpenRightDrawer={() =>
+                    onOpenRightDrawer={() => {
+                      setMobileMapMenuOpen(false);
                       setMobileDrawer({
                         side: 'right',
                         panelId: MOBILE_RIGHT_DRAWER_DEFAULT_PANEL,
-                      })
-                    }
+                      });
+                    }}
                   />
                   <MobileSideDrawerHost
                     side={effectiveMobileDrawer?.side ?? null}
